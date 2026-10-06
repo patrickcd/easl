@@ -1,0 +1,124 @@
+{% extends "easlweb/base.html" %}
+
+{% block title %}New Task Record — EASL Portal{% endblock %}
+
+{% block content %}
+<h1>Log Task Record</h1>
+
+<article>
+    <form method="post">
+        {% csrf_token %}
+
+        <!-- Project -->
+        <div>
+            {{ form.project.label_tag }}
+            {{ form.project }}
+            {{ form.project.errors }}
+        </div>
+
+        <!-- Client search -->
+        <div>
+            <label for="client-search">Client</label>
+            <input type="search" id="client-search" name="client_search" placeholder="Search by name or chain ID…"
+                   hx-get="{% url 'client-search' %}"
+                   hx-target="#client-results"
+                   hx-trigger="keyup changed delay:300ms"
+                   autocomplete="off">
+            <div id="client-results"></div>
+            <div id="client-selected">
+                {% if selected_client %}
+                <p style="margin-bottom:0;">Selected: <strong>{{ selected_client.display_name }}</strong>
+                    <button type="button" class="outline contrast" onclick="clearClient()" style="padding:0.25rem 0.5rem;font-size:0.85rem;">Clear</button>
+                </p>
+                {% endif %}
+            </div>
+            {{ form.client }}
+        </div>
+
+        <!-- Target -->
+        <div>
+            {{ form.target.label_tag }}
+            {{ form.target }}
+            {{ form.target.errors }}
+        </div>
+
+        <!-- Date -->
+        <div>
+            {{ form.date.label_tag }}
+            {{ form.date }}
+            {{ form.date.errors }}
+        </div>
+
+        <!-- Task Type -->
+        <div>
+            {{ form.task_type.label_tag }}
+            {{ form.task_type }}
+            {{ form.task_type.errors }}
+        </div>
+
+        <!-- Interaction Type -->
+        <div>
+            {{ form.interaction_type.label_tag }}
+            {{ form.interaction_type }}
+            {{ form.interaction_type.errors }}
+        </div>
+
+        <!-- Sessions Taken -->
+        <div>
+            {{ form.sessions_taken.label_tag }}
+            {{ form.sessions_taken }}
+            {{ form.sessions_taken.errors }}
+        </div>
+
+        <!-- Details -->
+        <div>
+            {{ form.details.label_tag }}
+            {{ form.details }}
+            {{ form.details.errors }}
+        </div>
+
+        <!-- Duration -->
+        <div>
+            {{ form.duration_mins.label_tag }}
+            {{ form.duration_mins }}
+            {{ form.duration_mins.errors }}
+        </div>
+
+        <!-- Chargeable -->
+        <div>
+            {{ form.is_chargeable.label_tag }}
+            {{ form.is_chargeable }}
+            {{ form.is_chargeable.errors }}
+        </div>
+
+        <!-- Cancelled -->
+        <div>
+            {{ form.is_cancelled.label_tag }}
+            {{ form.is_cancelled }}
+            {{ form.is_cancelled.errors }}
+        </div>
+
+        <footer>
+            <button type="submit">Save Task Record</button>
+            <a href="{% url 'home' %}" role="button" class="outline">Cancel</a>
+        </footer>
+    </form>
+</article>
+
+<script>
+function selectClient(btn) {
+    document.getElementById('id_client').value = btn.dataset.id;
+    document.getElementById('client-selected').innerHTML =
+        '<p style="margin-bottom:0;">Selected: <strong>' + btn.dataset.name + '</strong> ' +
+        '<button type="button" class="outline contrast" onclick="clearClient()" style="padding:0.25rem 0.5rem;font-size:0.85rem;">Clear</button></p>';
+    document.getElementById('client-results').innerHTML = '';
+    document.getElementById('client-search').value = '';
+}
+function clearClient() {
+    document.getElementById('id_client').value = '';
+    document.getElementById('client-selected').innerHTML = '';
+    document.getElementById('client-search').value = '';
+    document.getElementById('client-results').innerHTML = '';
+}
+</script>
+{% endblock %}

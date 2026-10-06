@@ -1,0 +1,27 @@
+{% extends "easlweb/base.html" %}
+
+{% block title %}Home — EASL Portal{% endblock %}
+
+{% block content %}
+<h1>Case Management Portal</h1>
+
+<article>
+    <header>
+        <h2>Quick Links</h2>
+    </header>
+    <div class="grid">
+        <a href="{% url 'task-create' %}">
+            <article>
+                <h3>📝 Task Record</h3>
+                <p>Log a new encounter or activity.</p>
+            </article>
+        </a>
+        <a href="{% url 'admin:index' %}">
+            <article>
+                <h3>⚙️ Administration</h3>
+                <p>Manage clients, projects, staff, and data.</p>
+            </article>
+        </a>
+    </div>
+</article>
+{% endblock %}

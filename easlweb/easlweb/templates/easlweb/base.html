@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}EASL Portal{% endblock %}</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+    <style>
+      :root {
+        --pico-font-size: 16px;
+        --pico-spacing: 1rem;
+        --pico-form-element-spacing-vertical: 0.5rem;
+        --pico-form-element-spacing-horizontal: 0.75rem;
+      }
+      h1 { --pico-font-size: 1.75rem; }
+      h2 { --pico-font-size: 1.5rem; }
+      h3 { --pico-font-size: 1.25rem; }
+      nav { padding: 0.5rem 0; }
+      nav ul { margin-bottom: 0; }
+      nav strong { font-size: 1.1rem; }
+      article { padding: 1rem; margin-bottom: 1rem; }
+      footer { margin-top: 1rem; padding-top: 0.75rem; }
+      .client-results { list-style: none; padding-left: 0; margin-bottom: 0; }
+      .client-results li { margin-bottom: 0.25rem; }
+      .client-results button { width: 100%; text-align: left; padding: 0.4rem 0.75rem; font-size: 0.95rem; }
+    </style>
+    <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+</head>
+<body>
+    <nav class="container-fluid">
+        <ul>
+            <li><strong>EASL</strong></li>
+        </ul>
+        <ul>
+            {% if user.is_authenticated %}
+                <li><a href="{% url 'home' %}">Home</a></li>
+                <li><a href="{% url 'task-create' %}">Task Record</a></li>
+                <li><a href="{% url 'admin:index' %}">Administration</a></li>
+                <li><form method="post" action="{% url 'logout' %}" style="display:inline;">{% csrf_token %}<button type="submit" class="outline">Log out ({{ user.username }})</button></form></li>
+            {% else %}
+                <li><a href="{% url 'login' %}">Log in</a></li>
+            {% endif %}
+        </ul>
+    </nav>
+    <main class="container">
+        {% block content %}{% endblock %}
+    </main>
+</body>
+</html>
