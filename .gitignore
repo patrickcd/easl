@@ -11,3 +11,4 @@ wheels/
 
 *_solution*
 *.sqlite3
+staticfiles

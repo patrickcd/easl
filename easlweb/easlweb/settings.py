@@ -16,6 +16,9 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
@@ -25,7 +28,7 @@ SECRET_KEY = "django-insecure-el+fj75-1irmmt1^dr)+7#mj-i&6iy7o^z=$w5@b(c#kue8loy
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = ['easl.hauteluce.net']
 
 
 # Application definition
