@@ -43,9 +43,13 @@ class TaskRecordInline(admin.TabularInline):
 
 
 class UserAdmin(BaseUserAdmin):
-    list_display = ("username", "email", "get_full_name", "user_type", "is_staff")
+    list_display = ("username", "email_address", "first_name", "last_name", "user_type", "is_staff")
     list_filter = ("user_type", "is_staff", "is_superuser")
-    fieldsets = BaseUserAdmin.fieldsets + (
+    fieldsets = (
+        (None, {"fields": ("username", "password")}),
+        ("Personal info", {"fields": ("first_name", "last_name", "email_address")}),
+        ("Permissions", {"fields": ("is_active", "is_staff", "is_superuser", "groups", "user_permissions")}),
+        ("Important dates", {"fields": ("last_login", "date_joined")}),
         (
             "EASL Professional Info",
             {
@@ -58,17 +62,23 @@ class UserAdmin(BaseUserAdmin):
             },
         ),
     )
-    add_fieldsets = BaseUserAdmin.add_fieldsets + (
+    add_fieldsets = (
         (
-            "EASL Professional Info",
-            {"fields": ("user_type", "profession", "hours_per_week")},
+            None,
+            {
+                "classes": ("wide",),
+                "fields": (
+                    "username",
+                    "email_address",
+                    "password1",
+                    "password2",
+                    "user_type",
+                    "profession",
+                    "hours_per_week",
+                ),
+            },
         ),
     )
-
-    def get_full_name(self, obj):
-        return obj.get_full_name() or obj.username
-
-    get_full_name.short_description = "Full Name"
 
 
 # --- Main Admins ---
@@ -123,4 +133,4 @@ class CaseNoteAdmin(admin.ModelAdmin):
 
 
 # Register User with our custom admin
-admin.register(User, UserAdmin)
+admin.site.register(User, UserAdmin)
