@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -36,6 +36,11 @@
                 <li><a href="{% url 'home' %}">Home</a></li>
                 <li><a href="{% url 'task-create' %}">Task Record</a></li>
                 <li><a href="{% url 'admin:index' %}">Administration</a></li>
+                <li>
+                  <button id="theme-toggle" class="outline" aria-label="Toggle theme" title="Toggle theme">
+                    <span id="theme-icon">◐</span>
+                  </button>
+                </li>
                 <li><form method="post" action="{% url 'logout' %}" style="display:inline;">{% csrf_token %}<button type="submit" class="outline">Log out ({{ user.username }})</button></form></li>
             {% else %}
                 <li><a href="{% url 'login' %}">Log in</a></li>
@@ -45,5 +50,74 @@
     <main class="container">
         {% block content %}{% endblock %}
     </main>
+
+    <script>
+      (function () {
+        const html = document.documentElement;
+        const toggleBtn = document.getElementById('theme-toggle');
+        const iconSpan = document.getElementById('theme-icon');
+
+        function getStoredTheme() {
+          try {
+            return localStorage.getItem('easl-theme');
+          } catch (e) {
+            return null;
+          }
+        }
+
+        function setStoredTheme(theme) {
+          try {
+            localStorage.setItem('easl-theme', theme);
+          } catch (e) {
+            // ignore
+          }
+        }
+
+        function applyTheme(theme) {
+          if (theme === 'dark') {
+            html.setAttribute('data-theme', 'dark');
+            if (iconSpan) iconSpan.textContent = '☀️';
+          } else if (theme === 'light') {
+            html.setAttribute('data-theme', 'light');
+            if (iconSpan) iconSpan.textContent = '🌙';
+          } else {
+            // Auto: remove attribute so Pico follows system preference
+            html.removeAttribute('data-theme');
+            if (iconSpan) iconSpan.textContent = '◐';
+          }
+        }
+
+        function getSystemTheme() {
+          return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+
+        function initTheme() {
+          const stored = getStoredTheme();
+          if (stored) {
+            applyTheme(stored);
+          } else {
+            // Default to dark if no preference stored
+            applyTheme('dark');
+          }
+        }
+
+        function toggleTheme() {
+          const current = html.getAttribute('data-theme');
+          if (current === 'dark') {
+            setStoredTheme('light');
+            applyTheme('light');
+          } else {
+            setStoredTheme('dark');
+            applyTheme('dark');
+          }
+        }
+
+        initTheme();
+
+        if (toggleBtn) {
+          toggleBtn.addEventListener('click', toggleTheme);
+        }
+      })();
+    </script>
 </body>
 </html>
