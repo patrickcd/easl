@@ -200,11 +200,12 @@ class Command(BaseCommand):
             project = random.choice(projects)
             staff = random.choice(users)
 
+            naive_date = fake.date_time_between(start_date="-30d", end_date="now")
             tr = TaskRecord.objects.create(
                 project=project,
                 client=client,
                 staff=staff,
-                date=fake.date_time_between(start_date="-30d", end_date="now"),
+                date=timezone.make_aware(naive_date),
                 task_type=random.choice(task_types),
                 interaction_type=random.choice(interaction_types),
                 details=fake.paragraph(),
