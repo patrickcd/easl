@@ -1,0 +1,43 @@
+"""Client search and detail endpoints."""
+
+from django.db.models import Q
+from ninja import Router
+
+from easlweb.models import Client
+
+from .schemas import ClientOut
+
+router = Router()
+
+
+def _client_to_dict(client: Client) -> dict:
+    return {
+        "id": client.id,
+        "display_name": client.display_name,
+        "first_name": client.first_name,
+        "last_name": client.last_name,
+        "alias": client.alias,
+        "identity_status": client.identity_status,
+        "dob": client.dob,
+        "borough_name": client.borough.name if client.borough else None,
+        "chain_id": client.chain_id,
+    }
+
+
+@router.get("", response=list[ClientOut])
+def search_clients(request, q: str = ""):
+    if not q or len(q) < 2:
+        return []
+    qs = Client.objects.filter(
+        Q(first_name__icontains=q)
+        | Q(last_name__icontains=q)
+        | Q(alias__icontains=q)
+        | Q(chain_id__icontains=q)
+    ).select_related("borough")[:20]
+    return [_client_to_dict(c) for c in qs]
+
+
+@router.get("/{client_id}/", response=ClientOut)
+def get_client(request, client_id: int):
+    client = Client.objects.select_related("borough").get(id=client_id)
+    return _client_to_dict(client)

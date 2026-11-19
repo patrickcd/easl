@@ -1,5 +1,6 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
+from django.contrib.auth.forms import UserChangeForm, UserCreationForm
 
 from .models import (
     Borough,
@@ -39,11 +40,35 @@ class TaskRecordInline(admin.TabularInline):
     fields = ("date", "task_type", "interaction_type", "details")
 
 
+# --- Custom User Forms ---
+
+
+class EASLUserChangeForm(UserChangeForm):
+    class Meta(UserChangeForm.Meta):
+        model = User
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["is_staff"].label = "Administrator"
+
+
+class EASLUserCreationForm(UserCreationForm):
+    class Meta(UserCreationForm.Meta):
+        model = User
+        fields = ("username", "email_address", "is_staff")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["is_staff"].label = "Administrator"
+
+
 # --- Custom User Admin ---
 
 
 class UserAdmin(BaseUserAdmin):
-    list_display = ("username", "email_address", "first_name", "last_name", "user_type", "is_staff")
+    form = EASLUserChangeForm
+    add_form = EASLUserCreationForm
+    list_display = ("username", "email_address", "first_name", "last_name", "user_type", "administrator")
     list_filter = ("user_type", "is_staff", "is_superuser")
     fieldsets = (
         (None, {"fields": ("username", "password")}),
@@ -72,6 +97,7 @@ class UserAdmin(BaseUserAdmin):
                     "email_address",
                     "password1",
                     "password2",
+                    "is_staff",
                     "user_type",
                     "profession",
                     "hours_per_week",
@@ -79,6 +105,13 @@ class UserAdmin(BaseUserAdmin):
             },
         ),
     )
+
+    def administrator(self, obj):
+        return obj.is_staff
+
+    administrator.short_description = "Administrator"
+    administrator.boolean = True
+    administrator.admin_order_field = "is_staff"
 
 
 # --- Main Admins ---

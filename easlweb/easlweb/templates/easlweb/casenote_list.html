@@ -1,0 +1,52 @@
+{% extends "easlweb/base.html" %}
+
+{% block title %}Case Notes — EASL Portal{% endblock %}
+
+{% block content %}
+<h1>My Case Notes</h1>
+
+<p><a href="{% url 'note-create' %}" role="button">+ New Case Note</a></p>
+
+{% if notes %}
+  {% for note in notes %}
+  <article>
+    <header style="display:flex; justify-content:space-between; align-items:center;">
+      <div>
+        <strong>{{ note.client.display_name }}</strong>
+        <small style="color:var(--pico-muted-color);"> · {{ note.timestamp|date:"j M Y H:i" }}</small>
+      </div>
+      <div>
+        <span class="outline" style="font-size:0.8rem; padding:0.2rem 0.5rem;">{{ note.get_category_display }}</span>
+        {% if note.risk_level == 'CRITICAL' %}
+          <span style="font-size:0.8rem; padding:0.2rem 0.5rem; background:#dc2626; color:white; border-radius:0.25rem;">{{ note.get_risk_level_display }}</span>
+        {% elif note.risk_level == 'HIGH' %}
+          <span style="font-size:0.8rem; padding:0.2rem 0.5rem; background:#ea580c; color:white; border-radius:0.25rem;">{{ note.get_risk_level_display }}</span>
+        {% else %}
+          <span class="outline" style="font-size:0.8rem; padding:0.2rem 0.5rem;">{{ note.get_risk_level_display }}</span>
+        {% endif %}
+      </div>
+    </header>
+    <p style="white-space:pre-wrap; margin-bottom:0;">{{ note.content|linebreaksbr }}</p>
+    {% if note.task_record %}
+    <footer>
+      <small>Linked task: {{ note.task_record.project.name }} · {{ note.task_record.date|date:"j M Y" }}</small>
+    </footer>
+    {% endif %}
+  </article>
+  {% endfor %}
+
+  {% if page_obj.has_other_pages %}
+  <nav style="display:flex; justify-content:center; gap:1rem; margin-top:1.5rem;">
+    {% if page_obj.has_previous %}
+      <a href="?page={{ page_obj.previous_page_number }}">← Previous</a>
+    {% endif %}
+    <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+    {% if page_obj.has_next %}
+      <a href="?page={{ page_obj.next_page_number }}">Next →</a>
+    {% endif %}
+  </nav>
+  {% endif %}
+{% else %}
+  <p><em>No case notes yet.</em></p>
+{% endif %}
+{% endblock %}

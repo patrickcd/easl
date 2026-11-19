@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from django import forms
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -6,19 +8,22 @@ from django.http import HttpResponse
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.utils.html import escape
-from django.views.generic import CreateView, TemplateView
+from django.views.generic import CreateView, ListView, TemplateView
 
-from easlweb.models import Client, Target, TaskRecord
+from easlweb.models import CaseNote, Client, Target, TaskRecord
 
 
 class HomeView(LoginRequiredMixin, TemplateView):
     template_name = "easlweb/home.html"
 
 
+# --- Task Records ---
+
+
 class TaskRecordForm(forms.ModelForm):
     class Meta:
         model = TaskRecord
-        fields = [  # noqa: RUF012
+        fields = [
             "project",
             "client",
             "target",
@@ -31,7 +36,7 @@ class TaskRecordForm(forms.ModelForm):
             "is_chargeable",
             "is_cancelled",
         ]
-        widgets = {  # noqa: RUF012
+        widgets = {
             "details": forms.Textarea(attrs={"rows": 4}),
             "date": forms.DateTimeInput(attrs={"type": "datetime-local"}),
         }
@@ -44,7 +49,6 @@ class TaskRecordForm(forms.ModelForm):
         self.fields["details"].required = False
         self.fields["duration_mins"].required = False
 
-        # Populate target choices if project is already known
         project_id = None
         if self.data.get("project"):
             project_id = self.data.get("project")
@@ -91,17 +95,91 @@ class TaskRecordCreateView(LoginRequiredMixin, CreateView):
             if client_id:
                 try:
                     context["selected_client"] = Client.objects.get(pk=client_id)
-                except Client.DoesNotExist, ValueError:
+                except (Client.DoesNotExist, ValueError):
                     pass
         return context
 
     def form_valid(self, form):
         form.instance.staff = self.request.user
-        # Auto-populate duration from session count if given
         sessions = form.cleaned_data.get("sessions_taken")
         if sessions and not form.cleaned_data.get("duration_mins"):
             form.instance.duration_mins = TaskRecord.SESSION_MINUTES.get(sessions, 0)
         return super().form_valid(form)
+
+
+# --- Case Notes ---
+
+
+class CaseNoteForm(forms.ModelForm):
+    class Meta:
+        model = CaseNote
+        fields = ["client", "task_record", "category", "risk_level", "content"]
+        widgets = {
+            "content": forms.Textarea(attrs={"rows": 8}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        user = kwargs.pop("user", None)
+        super().__init__(*args, **kwargs)
+        self.fields["client"].widget = forms.HiddenInput()
+        self.fields["client"].required = True
+        self.fields["task_record"].required = False
+        self.fields["content"].required = True
+        # Limit task_record to the user's own recent tasks
+        if user:
+            self.fields["task_record"].queryset = (
+                TaskRecord.objects.filter(staff=user)
+                .order_by("-date")
+                .select_related("project")
+            )
+        else:
+            self.fields["task_record"].queryset = TaskRecord.objects.none()
+
+
+class CaseNoteListView(LoginRequiredMixin, ListView):
+    model = CaseNote
+    template_name = "easlweb/casenote_list.html"
+    context_object_name = "notes"
+    paginate_by = 25
+    ordering = ["-timestamp"]
+
+    def get_queryset(self):
+        return (
+            CaseNote.objects.filter(author=self.request.user)
+            .select_related("client", "task_record__project")
+            .order_by("-timestamp")
+        )
+
+
+class CaseNoteCreateView(LoginRequiredMixin, CreateView):
+    model = CaseNote
+    form_class = CaseNoteForm
+    template_name = "easlweb/casenote_form.html"
+    success_url = reverse_lazy("note-list")
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["user"] = self.request.user
+        return kwargs
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        form = context.get("form")
+        if form:
+            client_id = form.data.get("client")
+            if client_id:
+                try:
+                    context["selected_client"] = Client.objects.get(pk=client_id)
+                except (Client.DoesNotExist, ValueError):
+                    pass
+        return context
+
+    def form_valid(self, form):
+        form.instance.author = self.request.user
+        return super().form_valid(form)
+
+
+# --- HTMX helpers ---
 
 
 @login_required
@@ -144,3 +222,16 @@ def client_search(request):
         )
     html += "</ul>"
     return HttpResponse(html)
+
+
+# --- SPA catch-all ---
+
+SPA_INDEX = Path(__file__).resolve().parent.parent.parent / "easlui" / "dist" / "index.html"
+
+
+def serve_spa(request, path=""):
+    """Serve the Vue SPA index.html for all /field/ routes.
+
+    Vue Router handles client-side routing; we just return the same HTML.
+    """
+    return HttpResponse(SPA_INDEX.read_text(), content_type="text/html")

@@ -1,0 +1,83 @@
+{% extends "easlweb/base.html" %}
+
+{% block title %}New Case Note — EASL Portal{% endblock %}
+
+{% block content %}
+<h1>Write Case Note</h1>
+
+<article>
+    <form method="post">
+        {% csrf_token %}
+
+        <!-- Client search -->
+        <div>
+            <label for="client-search">Client</label>
+            <input type="search" id="client-search" name="client_search" placeholder="Search by name or chain ID…"
+                   hx-get="{% url 'client-search' %}"
+                   hx-target="#client-results"
+                   hx-trigger="keyup changed delay:300ms"
+                   autocomplete="off">
+            <div id="client-results"></div>
+            <div id="client-selected">
+                {% if selected_client %}
+                <p style="margin-bottom:0;">Selected: <strong>{{ selected_client.display_name }}</strong>
+                    <button type="button" class="outline contrast" onclick="clearClient()" style="padding:0.25rem 0.5rem;font-size:0.85rem;">Clear</button>
+                </p>
+                {% endif %}
+            </div>
+            {{ form.client }}
+            {{ form.client.errors }}
+        </div>
+
+        <!-- Category -->
+        <div>
+            {{ form.category.label_tag }}
+            {{ form.category }}
+            {{ form.category.errors }}
+        </div>
+
+        <!-- Risk Level -->
+        <div>
+            {{ form.risk_level.label_tag }}
+            {{ form.risk_level }}
+            {{ form.risk_level.errors }}
+        </div>
+
+        <!-- Linked Task -->
+        <div>
+            {{ form.task_record.label_tag }}
+            {{ form.task_record }}
+            {{ form.task_record.errors }}
+        </div>
+
+        <!-- Content -->
+        <div>
+            {{ form.content.label_tag }}
+            {{ form.content }}
+            {{ form.content.errors }}
+        </div>
+
+        <footer>
+            <button type="submit">Save Case Note</button>
+            <a href="{% url 'note-list' %}" role="button" class="outline">Cancel</a>
+        </footer>
+    </form>
+</article>
+
+<script>
+function selectClient(btn) {
+    document.getElementById('id_client').value = btn.dataset.id;
+    document.getElementById('client-selected').innerHTML =
+        '<p style="margin-bottom:0;">Selected: <strong>' + btn.dataset.name + '</strong> ' +
+        '<button type="button" class="outline contrast" onclick="clearClient()" style="padding:0.25rem 0.5rem;font-size:0.85rem;">Clear</button></p>';
+    document.getElementById('client-results').innerHTML = '';
+    document.getElementById('client-search').value = '';
+}
+function clearClient() {
+    document.getElementById('id_client').value = '';
+    document.getElementById('client-selected').innerHTML = '';
+    document.getElementById('client-search').value = '';
+    document.getElementById('client-results').innerHTML = '';
+}
+</script>
+{% endblock %}

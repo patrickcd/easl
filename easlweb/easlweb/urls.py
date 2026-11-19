@@ -1,18 +1,26 @@
 from django.contrib import admin
 from django.contrib.auth import views as auth_views
 from django.urls import path
+from django.views.generic import RedirectView
 
+from easlweb.api import api
 from easlweb.views import (
+    CaseNoteCreateView,
+    CaseNoteListView,
     HomeView,
     TaskRecordCreateView,
     client_search,
+    serve_spa,
     target_options,
 )
 
 urlpatterns = [
     path("", HomeView.as_view(), name="home"),
     path("easldb/", admin.site.urls),
+    path("api/", api.urls),
     path("task/new/", TaskRecordCreateView.as_view(), name="task-create"),
+    path("notes/", CaseNoteListView.as_view(), name="note-list"),
+    path("notes/new/", CaseNoteCreateView.as_view(), name="note-create"),
     path("targets/options/", target_options, name="target-options"),
     path("clients/search/", client_search, name="client-search"),
     path(
@@ -21,4 +29,8 @@ urlpatterns = [
         name="login",
     ),
     path("logout/", auth_views.LogoutView.as_view(next_page="home"), name="logout"),
+    path("favicon.png", RedirectView.as_view(url="/static/favicon.png", permanent=False)),
+    # SPA catch-all — must come last
+    path("field/", serve_spa, name="field-app"),
+    path("field/<path:path>", serve_spa),
 ]
