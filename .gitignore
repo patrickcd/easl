@@ -12,3 +12,6 @@ wheels/
 *_solution*
 *.sqlite3
 staticfiles
+node_modules
+.python-version
+.vscode

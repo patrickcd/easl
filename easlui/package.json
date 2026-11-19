@@ -1,0 +1,30 @@
+{
+  "name": "easlui",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vue-tsc && rsbuild build",
+    "dev": "rsbuild",
+    "lint": "rslint",
+    "preview": "rsbuild preview"
+  },
+  "dependencies": {
+    "@vant/auto-import-resolver": "^1.3.0",
+    "pinia": "^4.0.3",
+    "unplugin-auto-import": "^21.1.0",
+    "unplugin-vue-components": "^32.1.0",
+    "vant": "^4.10.2",
+    "vue": "^3.5.43",
+    "vue-router": "^5.3.1"
+  },
+  "devDependencies": {
+    "@hey-api/openapi-ts": "^0.99.0",
+    "@rsbuild/core": "^2.2.12",
+    "@rsbuild/plugin-vue": "^2.0.1",
+    "@rslint/core": "^0.9.0",
+    "@types/node": "^24.19.1",
+    "typescript": "^6.0.3",
+    "vue-tsc": "^3.3.12"
+  }
+}
