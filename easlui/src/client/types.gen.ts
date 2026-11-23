@@ -232,7 +232,10 @@ export type TaskRecordOut = {
      */
     id: number;
     project: ProjectRef;
-    client?: ClientRef | null;
+    /**
+     * Clients
+     */
+    clients?: Array<ClientRef>;
     staff: UserRef;
     target?: TargetRef | null;
     /**
@@ -278,9 +281,9 @@ export type TaskRecordIn = {
      */
     project_id: number;
     /**
-     * Client Id
+     * Client Ids
      */
-    client_id?: number | null;
+    client_ids?: Array<number>;
     /**
      * Target Id
      */
@@ -345,7 +348,11 @@ export type CaseNoteOut = {
      * Id
      */
     id: number;
-    client: ClientRef;
+    project?: ProjectRef | null;
+    /**
+     * Clients
+     */
+    clients?: Array<ClientRef>;
     author: UserRef;
     task_record?: TaskRecordOut | null;
     /**
@@ -371,9 +378,13 @@ export type CaseNoteOut = {
  */
 export type CaseNoteIn = {
     /**
-     * Client Id
+     * Project Id
      */
-    client_id: number;
+    project_id?: number | null;
+    /**
+     * Client Ids
+     */
+    client_ids?: Array<number>;
     /**
      * Task Record Id
      */

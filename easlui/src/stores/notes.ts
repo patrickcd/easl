@@ -4,7 +4,7 @@ import {
   easlwebApiNotesListNotes,
   easlwebApiNotesCreateNote,
 } from '@/client/sdk.gen';
-import type { CaseNoteOut, CaseNoteIn } from '@/client/types.gen';
+import type { CaseNoteOut, CaseNoteIn, ClientRef } from '@/client/types.gen';
 
 interface DraftNote {
   id: string;
@@ -40,7 +40,8 @@ export const useNoteStore = defineStore('notes', () => {
       .filter((d: DraftNote) => !d.synced)
       .map((d: DraftNote) => ({
         id: d.id,
-        client: { id: d.payload.client_id, display_name: 'Draft' } as CaseNoteOut['client'],
+        project: d.payload.project_id ? { id: d.payload.project_id, name: 'Draft' } as CaseNoteOut['project'] : null,
+        clients: (d.payload.client_ids ?? []).map((cid: number) => ({ id: cid, display_name: 'Draft' }) as ClientRef),
         author: { id: 0, username: 'You', full_name: 'You' } as CaseNoteOut['author'],
         task_record: null,
         timestamp: d.createdAt,

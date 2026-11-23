@@ -26,14 +26,10 @@ def _task_to_dict(task: TaskRecord) -> dict:
             "id": task.project_id,
             "name": task.project.name,
         },
-        "client": (
-            {
-                "id": task.client_id,
-                "display_name": task.client.display_name,
-            }
-            if task.client_id
-            else None
-        ),
+        "clients": [
+            {"id": c.id, "display_name": c.display_name}
+            for c in task.clients.all()
+        ],
         "staff": {
             "id": task.staff_id,
             "username": task.staff.username,
@@ -60,9 +56,11 @@ def _task_to_dict(task: TaskRecord) -> dict:
 
 @router.get("", response=list[TaskRecordOut])
 def list_tasks(request, filters: Query[TaskFilter]):
-    qs = TaskRecord.objects.select_related(
-        "project", "client", "staff", "target"
-    ).order_by("-date")
+    qs = (
+        TaskRecord.objects.select_related("project", "staff", "target")
+        .prefetch_related("clients")
+        .order_by("-date")
+    )
     if filters.mine:
         qs = qs.filter(staff=request.auth)
     if filters.project_id:
@@ -73,7 +71,7 @@ def list_tasks(request, filters: Query[TaskFilter]):
 @router.get("/{task_id}/", response=TaskRecordOut)
 def get_task(request, task_id: int):
     task = get_object_or_404(
-        TaskRecord.objects.select_related("project", "client", "staff", "target"),
+        TaskRecord.objects.select_related("project", "staff", "target").prefetch_related("clients"),
         id=task_id,
     )
     return _task_to_dict(task)
@@ -85,7 +83,7 @@ def create_task(request, payload: TaskRecordIn):
     data = payload.dict()
 
     project_id = data.pop("project_id")
-    client_id = data.pop("client_id", None)
+    client_ids = data.pop("client_ids", [])
     target_id = data.pop("target_id", None)
     sessions_taken = data.pop("sessions_taken", None)
     date_val: datetime = data.pop("date")
@@ -96,8 +94,6 @@ def create_task(request, payload: TaskRecordIn):
         date=date_val,
         **data,
     )
-    if client_id is not None:
-        task.client_id = client_id
     if target_id is not None:
         task.target_id = target_id
     if sessions_taken:
@@ -106,6 +102,8 @@ def create_task(request, payload: TaskRecordIn):
             task.duration_mins = TaskRecord.SESSION_MINUTES.get(sessions_taken, 0)
 
     task.save()
+    if client_ids:
+        task.clients.set(client_ids)
     task.refresh_from_db()
     return _task_to_dict(task)
 
@@ -116,7 +114,7 @@ def update_task(request, task_id: int, payload: TaskRecordIn):
     data = payload.dict()
 
     project_id = data.pop("project_id")
-    client_id = data.pop("client_id", None)
+    client_ids = data.pop("client_ids", [])
     target_id = data.pop("target_id", None)
     sessions_taken = data.pop("sessions_taken", None)
     date_val: datetime = data.pop("date")
@@ -126,8 +124,6 @@ def update_task(request, task_id: int, payload: TaskRecordIn):
 
     task.project_id = project_id
     task.date = date_val
-    if client_id is not None:
-        task.client_id = client_id
     if target_id is not None:
         task.target_id = target_id
     if sessions_taken:
@@ -136,5 +132,6 @@ def update_task(request, task_id: int, payload: TaskRecordIn):
             task.duration_mins = TaskRecord.SESSION_MINUTES.get(sessions_taken, 0)
 
     task.save()
+    task.clients.set(client_ids)
     task.refresh_from_db()
     return _task_to_dict(task)

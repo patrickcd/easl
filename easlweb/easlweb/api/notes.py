@@ -22,10 +22,15 @@ class NoteFilter(Schema):
 def _note_to_dict(note: CaseNote) -> dict:
     return {
         "id": note.id,
-        "client": {
-            "id": note.client_id,
-            "display_name": note.client.display_name,
-        },
+        "project": (
+            {"id": note.project_id, "name": note.project.name}
+            if note.project_id
+            else None
+        ),
+        "clients": [
+            {"id": c.id, "display_name": c.display_name}
+            for c in note.clients.all()
+        ],
         "author": {
             "id": note.author_id,
             "username": note.author.username,
@@ -41,13 +46,21 @@ def _note_to_dict(note: CaseNote) -> dict:
 
 @router.get("", response=list[CaseNoteOut])
 def list_notes(request, filters: Query[NoteFilter]):
-    qs = CaseNote.objects.select_related(
-        "client", "author", "task_record__project", "task_record__client", "task_record__target", "task_record__staff"
-    ).order_by("-timestamp")
+    qs = (
+        CaseNote.objects.select_related(
+            "project",
+            "author",
+            "task_record__project",
+            "task_record__target",
+            "task_record__staff",
+        )
+        .prefetch_related("clients", "attachments")
+        .order_by("-timestamp")
+    )
     if filters.mine:
         qs = qs.filter(author=request.auth)
     if filters.client_id:
-        qs = qs.filter(client_id=filters.client_id)
+        qs = qs.filter(clients__id=filters.client_id)
     return [_note_to_dict(n) for n in qs[: filters.limit]]
 
 
@@ -55,8 +68,12 @@ def list_notes(request, filters: Query[NoteFilter]):
 def get_note(request, note_id: int):
     note = get_object_or_404(
         CaseNote.objects.select_related(
-            "client", "author", "task_record__project", "task_record__client", "task_record__target", "task_record__staff"
-        ),
+            "project",
+            "author",
+            "task_record__project",
+            "task_record__target",
+            "task_record__staff",
+        ).prefetch_related("clients"),
         id=note_id,
     )
     return _note_to_dict(note)
@@ -66,14 +83,19 @@ def get_note(request, note_id: int):
 def create_note(request, payload: CaseNoteIn):
     user = request.auth
     data = payload.dict()
-    client_id = data.pop("client_id")
+    project_id = data.pop("project_id", None)
+    client_ids = data.pop("client_ids", [])
     task_record_id = data.pop("task_record_id", None)
 
-    note = CaseNote(author=user, client_id=client_id, **data)
+    note = CaseNote(author=user, **data)
+    if project_id is not None:
+        note.project_id = project_id
     if task_record_id is not None:
         note.task_record_id = task_record_id
 
     note.save()
+    if client_ids:
+        note.clients.set(client_ids)
     note.refresh_from_db()
     return _note_to_dict(note)
 
@@ -82,18 +104,23 @@ def create_note(request, payload: CaseNoteIn):
 def update_note(request, note_id: int, payload: CaseNoteIn):
     note = get_object_or_404(CaseNote, id=note_id, author=request.auth)
     data = payload.dict()
-    client_id = data.pop("client_id")
+    project_id = data.pop("project_id", None)
+    client_ids = data.pop("client_ids", [])
     task_record_id = data.pop("task_record_id", None)
 
     for attr, value in data.items():
         setattr(note, attr, value)
 
-    note.client_id = client_id
+    if project_id is not None:
+        note.project_id = project_id
+    else:
+        note.project_id = None
     if task_record_id is not None:
         note.task_record_id = task_record_id
     else:
         note.task_record_id = None
 
     note.save()
+    note.clients.set(client_ids)
     note.refresh_from_db()
     return _note_to_dict(note)

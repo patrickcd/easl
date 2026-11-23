@@ -44,11 +44,11 @@
         @select="onTargetSelect"
       />
 
-      <!-- Client search -->
+      <!-- Client search (multi-select) -->
       <van-field
         v-model="clientQuery"
-        label="Client"
-        placeholder="Search client name..."
+        label="Clients"
+        placeholder="Search and add clients..."
         @update:model-value="onClientSearch"
       />
       <van-cell-group v-if="clientResults.length" inset>
@@ -57,14 +57,22 @@
           :key="c.id"
           :title="c.display_name"
           clickable
-          @click="selectClient(c)"
+          @click="addClient(c)"
         />
       </van-cell-group>
-      <van-cell v-if="form.client_id" :title="selectedClientName" center>
-        <template #right-icon>
-          <van-icon name="cross" @click="clearClient" />
-        </template>
-      </van-cell>
+      <van-cell-group v-if="selectedClients.length" inset class="selected-clients">
+        <van-cell
+          v-for="c in selectedClients"
+          :key="c.id"
+          :title="c.display_name"
+          center
+          class="client-pill"
+        >
+          <template #right-icon>
+            <van-icon name="cross" @click="removeClient(c.id)" />
+          </template>
+        </van-cell>
+      </van-cell-group>
 
       <!-- Date -->
       <van-field
@@ -178,7 +186,7 @@ import { showToast } from 'vant';
 import { useTaskStore } from '@/stores/tasks';
 import { useProjectStore } from '@/stores/projects';
 import { easlwebApiClientsSearchClients } from '@/client/sdk.gen';
-import type { ClientOut, TaskRecordIn } from '@/client/types.gen';
+import type { TaskRecordIn, ClientRef } from '@/client/types.gen';
 
 const router = useRouter();
 const route = useRoute();
@@ -192,7 +200,7 @@ const saving = ref(false);
 
 const form = ref<TaskRecordIn>({
   project_id: 0,
-  client_id: null,
+  client_ids: [],
   target_id: null,
   date: new Date().toISOString(),
   task_type: '',
@@ -211,7 +219,6 @@ const displayDate = ref('');
 const displayTaskType = ref('');
 const displayInteractionType = ref('');
 const displaySession = ref('');
-const selectedClientName = ref('');
 
 // Visibility
 const showProjectPicker = ref(false);
@@ -228,9 +235,10 @@ const datePickerValue = ref<string[]>([
   String(new Date().getDate()).padStart(2, '0'),
 ]);
 
-// Client search
+// Client multi-select
 const clientQuery = ref('');
-const clientResults = ref<ClientOut[]>([]);
+const clientResults = ref<ClientRef[]>([]);
+const selectedClients = ref<ClientRef[]>([]);
 
 // Option definitions
 interface OptionItem {
@@ -327,16 +335,18 @@ async function onClientSearch(val: string) {
   }
 }
 
-function selectClient(client: ClientOut) {
-  form.value.client_id = client.id;
-  selectedClientName.value = client.display_name;
+function addClient(client: ClientRef) {
+  if (!selectedClients.value.find((c) => c.id === client.id)) {
+    selectedClients.value.push(client);
+    form.value.client_ids = selectedClients.value.map((c) => c.id);
+  }
   clientQuery.value = '';
   clientResults.value = [];
 }
 
-function clearClient() {
-  form.value.client_id = null;
-  selectedClientName.value = '';
+function removeClient(id: number) {
+  selectedClients.value = selectedClients.value.filter((c) => c.id !== id);
+  form.value.client_ids = selectedClients.value.map((c) => c.id);
 }
 
 function onDateConfirm({ selectedValues }: any) {
@@ -397,7 +407,7 @@ onMounted(() => {
     if (task) {
       form.value = {
         project_id: task.project.id,
-        client_id: task.client?.id ?? null,
+        client_ids: (task.clients ?? []).map((c) => c.id),
         target_id: task.target?.id ?? null,
         date: task.date,
         task_type: task.task_type,
@@ -416,7 +426,7 @@ onMounted(() => {
       if (task.sessions_taken) {
         displaySession.value = sessionOptions.find((s) => s.value === task.sessions_taken)?.text ?? '';
       }
-      if (task.client) selectedClientName.value = task.client.display_name;
+      selectedClients.value = [...(task.clients ?? [])];
     }
   }
 
@@ -447,5 +457,17 @@ onMounted(() => {
 .actions {
   margin-top: 1.5rem;
   padding: 0 1rem;
+}
+.selected-clients {
+  margin-top: 0.5rem;
+}
+.selected-clients .client-pill {
+  background: #e8f4fd;
+  border: 1px solid #b3d8f7;
+  border-radius: 999px;
+  margin-bottom: 0.35rem;
+}
+.selected-clients .client-pill:last-child {
+  margin-bottom: 0;
 }
 </style>

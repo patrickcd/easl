@@ -32,7 +32,8 @@ class TaskRecordListView(LoginRequiredMixin, ListView):
     def get_queryset(self):
         return (
             TaskRecord.objects.filter(staff=self.request.user)
-            .select_related("project", "client")
+            .select_related("project")
+            .prefetch_related("clients")
             .order_by("-date")
         )
 
@@ -42,7 +43,6 @@ class TaskRecordForm(forms.ModelForm):
         model = TaskRecord
         fields = [
             "project",
-            "client",
             "target",
             "date",
             "task_type",
@@ -60,16 +60,12 @@ class TaskRecordForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["client"].widget = forms.HiddenInput()
-        self.fields["client"].required = False
         self.fields["target"].required = False
         self.fields["details"].required = False
         self.fields["duration_mins"].required = False
 
         # Apply UIKit classes to all visible widgets
         for name, field in self.fields.items():
-            if name == "client":
-                continue
             if isinstance(field.widget, forms.CheckboxInput):
                 field.widget.attrs.setdefault("class", "uk-checkbox")
             elif isinstance(field.widget, (forms.Select, forms.SelectMultiple)):
@@ -122,20 +118,23 @@ class TaskRecordCreateView(LoginRequiredMixin, CreateView):
         context = super().get_context_data(**kwargs)
         form = context.get("form")
         if form:
-            client_id = form.data.get("client")
-            if client_id:
-                try:
-                    context["selected_client"] = Client.objects.get(pk=client_id)
-                except (Client.DoesNotExist, ValueError):
-                    pass
+            client_ids_str = form.data.get("client_ids", "")
+            if client_ids_str:
+                ids = [int(x) for x in client_ids_str.split(",") if x.strip()]
+                context["selected_clients"] = Client.objects.filter(id__in=ids)
         return context
 
     def form_valid(self, form):
-        form.instance.staff = self.request.user
+        response = super().form_valid(form)
+        client_ids_str = self.request.POST.get("client_ids", "")
+        client_ids = [int(x) for x in client_ids_str.split(",") if x.strip()]
+        self.object.clients.set(client_ids)
+
         sessions = form.cleaned_data.get("sessions_taken")
         if sessions and not form.cleaned_data.get("duration_mins"):
-            form.instance.duration_mins = TaskRecord.SESSION_MINUTES.get(sessions, 0)
-        return super().form_valid(form)
+            self.object.duration_mins = TaskRecord.SESSION_MINUTES.get(sessions, 0)
+            self.object.save()
+        return response
 
 
 # --- Case Notes ---
@@ -144,7 +143,13 @@ class TaskRecordCreateView(LoginRequiredMixin, CreateView):
 class CaseNoteForm(forms.ModelForm):
     class Meta:
         model = CaseNote
-        fields = ["client", "task_record", "category", "risk_level", "content"]
+        fields = [
+            "project",
+            "task_record",
+            "category",
+            "risk_level",
+            "content",
+        ]
         widgets = {
             "content": forms.Textarea(attrs={"rows": 8, "class": "uk-textarea"}),
         }
@@ -152,15 +157,12 @@ class CaseNoteForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         user = kwargs.pop("user", None)
         super().__init__(*args, **kwargs)
-        self.fields["client"].widget = forms.HiddenInput()
-        self.fields["client"].required = True
+        self.fields["project"].required = False
         self.fields["task_record"].required = False
         self.fields["content"].required = True
 
         # Apply UIKit classes to all visible widgets
         for name, field in self.fields.items():
-            if name == "client":
-                continue
             if isinstance(field.widget, forms.CheckboxInput):
                 field.widget.attrs.setdefault("class", "uk-checkbox")
             elif isinstance(field.widget, (forms.Select, forms.SelectMultiple)):
@@ -191,8 +193,8 @@ class CaseNoteListView(LoginRequiredMixin, ListView):
     def get_queryset(self):
         return (
             CaseNote.objects.filter(author=self.request.user)
-            .select_related("client", "task_record__project")
-            .prefetch_related("attachments")
+            .select_related("project", "task_record__project")
+            .prefetch_related("clients", "attachments")
             .order_by("-timestamp")
         )
 
@@ -212,17 +214,18 @@ class CaseNoteCreateView(LoginRequiredMixin, CreateView):
         context = super().get_context_data(**kwargs)
         form = context.get("form")
         if form:
-            client_id = form.data.get("client")
-            if client_id:
-                try:
-                    context["selected_client"] = Client.objects.get(pk=client_id)
-                except (Client.DoesNotExist, ValueError):
-                    pass
+            client_ids_str = form.data.get("client_ids", "")
+            if client_ids_str:
+                ids = [int(x) for x in client_ids_str.split(",") if x.strip()]
+                context["selected_clients"] = Client.objects.filter(id__in=ids)
         return context
 
     def form_valid(self, form):
-        form.instance.author = self.request.user
         response = super().form_valid(form)
+        client_ids_str = self.request.POST.get("client_ids", "")
+        client_ids = [int(x) for x in client_ids_str.split(",") if x.strip()]
+        self.object.clients.set(client_ids)
+
         # Handle file attachments
         for uploaded in self.request.FILES.getlist("attachments"):
             CaseNoteAttachment.objects.create(

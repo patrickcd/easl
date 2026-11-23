@@ -11,7 +11,7 @@
             v-for="task in taskStore.allItems"
             :key="String(task.id)"
             :title="taskTypeLabel(String(task.task_type))"
-            :label="formatDate(String(task.date)) + (task.client?.display_name ? ' · ' + task.client.display_name : '')"
+            :label="formatDate(String(task.date)) + (task.clients?.length ? ' · ' + task.clients.map((c: any) => c.display_name).join(', ') : '')"
             clickable
             @click="onTaskClick(task)"
           >

@@ -13,7 +13,7 @@
   <div class="uk-card uk-card-default uk-card-body uk-card-small uk-margin-bottom">
     <div class="uk-flex uk-flex-between uk-flex-middle uk-margin-small-bottom">
       <div>
-        <strong class="uk-text-emphasis">{{ note.client.display_name }}</strong>
+        <strong class="uk-text-emphasis">{% if note.project %}{{ note.project.name }}{% else %}No project{% endif %}</strong>
         <span class="uk-text-muted">· {{ note.timestamp|date:"j M Y H:i" }}</span>
       </div>
       <div class="uk-flex uk-flex-middle uk-gap-small">
@@ -28,6 +28,9 @@
       </div>
     </div>
 
+    {% if note.clients.all %}
+    <p class="uk-margin-remove-bottom uk-margin-small-top"><strong>Clients:</strong> {% for c in note.clients.all %}{{ c.display_name }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+    {% endif %}
     <p class="uk-margin-remove-bottom" style="white-space:pre-wrap;">{{ note.content|linebreaksbr }}</p>
 
     {% if note.task_record %}

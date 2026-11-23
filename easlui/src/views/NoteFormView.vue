@@ -10,12 +10,28 @@
     />
 
     <van-form @submit="onSubmit" class="form">
-      <!-- Client search -->
+      <!-- Project -->
+      <van-field
+        v-model="displayProject"
+        is-link
+        readonly
+        label="Project"
+        placeholder="Select project (optional)"
+        @click="showProjectPicker = true"
+      />
+      <van-popup v-model:show="showProjectPicker" round position="bottom">
+        <van-picker
+          :columns="projectColumns"
+          @confirm="onProjectConfirm"
+          @cancel="showProjectPicker = false"
+        />
+      </van-popup>
+
+      <!-- Client multi-select -->
       <van-field
         v-model="clientQuery"
-        label="Client"
-        placeholder="Search client name..."
-        :rules="[{ required: true, message: 'Select a client' }]"
+        label="Clients"
+        placeholder="Search and add clients..."
         @update:model-value="onClientSearch"
       />
       <van-cell-group v-if="clientResults.length" inset>
@@ -24,14 +40,22 @@
           :key="c.id"
           :title="c.display_name"
           clickable
-          @click="selectClient(c)"
+          @click="addClient(c)"
         />
       </van-cell-group>
-      <van-cell v-if="form.client_id" :title="selectedClientName" center>
-        <template #right-icon>
-          <van-icon name="cross" @click="clearClient" />
-        </template>
-      </van-cell>
+      <van-cell-group v-if="selectedClients.length" inset class="selected-clients">
+        <van-cell
+          v-for="c in selectedClients"
+          :key="c.id"
+          :title="c.display_name"
+          center
+          class="client-pill"
+        >
+          <template #right-icon>
+            <van-icon name="cross" @click="removeClient(c.id)" />
+          </template>
+        </van-cell>
+      </van-cell-group>
 
       <!-- Category -->
       <van-field
@@ -116,35 +140,40 @@ import { useRouter } from 'vue-router';
 import { showToast } from 'vant';
 import { useNoteStore } from '@/stores/notes';
 import { useTaskStore } from '@/stores/tasks';
+import { useProjectStore } from '@/stores/projects';
 import { easlwebApiClientsSearchClients } from '@/client/sdk.gen';
-import type { ClientOut, CaseNoteIn } from '@/client/types.gen';
+import type { CaseNoteIn, ClientRef } from '@/client/types.gen';
 import type { TaskRecordOut } from '@/client/types.gen';
 
 const router = useRouter();
 const noteStore = useNoteStore();
 const taskStore = useTaskStore();
+const projectStore = useProjectStore();
 
 const saving = ref(false);
 
 const form = ref<CaseNoteIn>({
-  client_id: 0,
+  project_id: null,
+  client_ids: [],
   task_record_id: null,
   category: '',
   risk_level: '',
   content: '',
 });
 
+const displayProject = ref('');
 const displayCategory = ref('');
 const displayRisk = ref('');
 const displayTask = ref('');
-const selectedClientName = ref('');
 
+const showProjectPicker = ref(false);
 const showCategoryPicker = ref(false);
 const showRiskPicker = ref(false);
 const showTaskPicker = ref(false);
 
 const clientQuery = ref('');
-const clientResults = ref<ClientOut[]>([]);
+const clientResults = ref<ClientRef[]>([]);
+const selectedClients = ref<ClientRef[]>([]);
 
 const categoryActions = [
   { name: 'Clinical / Psychiatric', value: 'CLINICAL' },
@@ -158,6 +187,10 @@ const riskActions = [
   { name: 'High', value: 'HIGH' },
   { name: 'Critical', value: 'CRITICAL' },
 ];
+
+const projectColumns = computed(() =>
+  [{ text: 'No project', value: 0 }, ...projectStore.projects.map((p) => ({ text: p.name, value: p.id }))]
+);
 
 const recentTasks = computed(() => taskStore.tasks.slice(0, 10));
 const taskActions = computed(() =>
@@ -180,16 +213,26 @@ async function onClientSearch(val: string) {
   }
 }
 
-function selectClient(client: ClientOut) {
-  form.value.client_id = client.id;
-  selectedClientName.value = client.display_name;
+function addClient(client: ClientRef) {
+  if (!selectedClients.value.find((c) => c.id === client.id)) {
+    selectedClients.value.push(client);
+    form.value.client_ids = selectedClients.value.map((c) => c.id);
+  }
   clientQuery.value = '';
   clientResults.value = [];
 }
 
-function clearClient() {
-  form.value.client_id = 0;
-  selectedClientName.value = '';
+function removeClient(id: number) {
+  selectedClients.value = selectedClients.value.filter((c) => c.id !== id);
+  form.value.client_ids = selectedClients.value.map((c) => c.id);
+}
+
+function onProjectConfirm({ selectedOptions }: any) {
+  const opt = selectedOptions[0];
+  const id = Number(opt.value);
+  form.value.project_id = id || null;
+  displayProject.value = opt.text;
+  showProjectPicker.value = false;
 }
 
 function onCategorySelect(action: any) {
@@ -225,6 +268,7 @@ async function onSubmit() {
 }
 
 onMounted(() => {
+  projectStore.fetchProjects();
   taskStore.fetchTasks();
 });
 </script>
@@ -239,5 +283,17 @@ onMounted(() => {
 .actions {
   margin-top: 1.5rem;
   padding: 0 1rem;
+}
+.selected-clients {
+  margin-top: 0.5rem;
+}
+.selected-clients .client-pill {
+  background: #e8f4fd;
+  border: 1px solid #b3d8f7;
+  border-radius: 999px;
+  margin-bottom: 0.35rem;
+}
+.selected-clients .client-pill:last-child {
+  margin-bottom: 0;
 }
 </style>

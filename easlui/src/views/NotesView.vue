@@ -67,10 +67,11 @@
       <div class="detail-meta">
         <van-tag :type="riskTagType(detailNote?.risk_level)">{{ detailNote?.risk_level }}</van-tag>
         <span class="detail-cat">{{ categoryLabel(String(detailNote?.category)) }}</span>
+        <span v-if="detailNote?.project?.name" class="detail-cat">· {{ detailNote.project.name }}</span>
       </div>
       <p class="detail-content">{{ detailNote?.content }}</p>
-      <p v-if="detailNote?.client?.display_name" class="detail-footer">
-        {{ detailNote.client.display_name }} · {{ formatDate(String(detailNote.timestamp)) }}
+      <p v-if="detailNote?.clients?.length" class="detail-footer">
+        {{ detailNote.clients.map((c: any) => c.display_name).join(', ') }} · {{ formatDate(String(detailNote.timestamp)) }}
       </p>
     </div>
   </van-dialog>
@@ -89,7 +90,12 @@ const fabOffset = ref({ x: window.innerWidth - 64, y: window.innerHeight - 120 }
 const showDetail = ref(false);
 const detailNote = ref<Record<string, any> | null>(null);
 
-const detailTitle = computed(() => detailNote.value?.client?.display_name || 'Note');
+const detailTitle = computed(() => {
+  if (detailNote.value?.clients?.length) {
+    return detailNote.value.clients.map((c: any) => c.display_name).join(', ');
+  }
+  return detailNote.value?.project?.name || 'Note';
+});
 
 const hasDrafts = computed(() => noteStore.drafts.some((d) => !d.synced));
 

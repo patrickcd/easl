@@ -28,16 +28,17 @@ class TargetInline(admin.TabularInline):
 
 
 class CaseNoteInline(admin.TabularInline):
-    model = CaseNote
+    model = CaseNote.clients.through
     extra = 0
-    fields = ("timestamp", "category", "risk_level", "content")
-    readonly_fields = ("timestamp",)
+    verbose_name = "Case Note"
+    verbose_name_plural = "Case Notes"
 
 
 class TaskRecordInline(admin.TabularInline):
-    model = TaskRecord
+    model = TaskRecord.clients.through
     extra = 0
-    fields = ("date", "task_type", "interaction_type", "details")
+    verbose_name = "Task Record"
+    verbose_name_plural = "Task Records"
 
 
 # --- Custom User Forms ---
@@ -152,17 +153,27 @@ class ClientAdmin(admin.ModelAdmin):
 
 @admin.register(TaskRecord)
 class TaskRecordAdmin(admin.ModelAdmin):
-    list_display = ("date", "client", "project", "task_type", "staff", "is_chargeable")
+    list_display = ("date", "client_list", "project", "task_type", "staff", "is_chargeable")
     list_filter = ("task_type", "interaction_type", "project", "staff", "date")
-    search_fields = ("details", "client__last_name", "client__alias")
+    search_fields = ("details",)
     date_hierarchy = "date"
+    filter_horizontal = ("clients",)
+
+    def client_list(self, obj):
+        return ", ".join(c.display_name for c in obj.clients.all()) or "—"
+    client_list.short_description = "Clients"
 
 
 @admin.register(CaseNote)
 class CaseNoteAdmin(admin.ModelAdmin):
-    list_display = ("timestamp", "client", "author", "category", "risk_level")
-    list_filter = ("category", "risk_level", "timestamp", "client")
-    search_fields = ("content", "client__last_name", "client__alias")
+    list_display = ("timestamp", "client_list", "project", "author", "category", "risk_level")
+    list_filter = ("category", "risk_level", "timestamp", "project")
+    search_fields = ("content",)
+    filter_horizontal = ("clients",)
+
+    def client_list(self, obj):
+        return ", ".join(c.display_name for c in obj.clients.all()) or "—"
+    client_list.short_description = "Clients"
 
 
 # Register User with our custom admin

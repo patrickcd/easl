@@ -88,7 +88,7 @@ class ClientOut(Schema):
 class TaskRecordOut(Schema):
     id: int
     project: ProjectRef
-    client: Optional[ClientRef] = None
+    clients: list[ClientRef] = []
     staff: UserRef
     target: Optional[TargetRef] = None
     date: datetime
@@ -103,7 +103,7 @@ class TaskRecordOut(Schema):
 
 class TaskRecordIn(Schema):
     project_id: int
-    client_id: Optional[int] = None
+    client_ids: list[int] = []
     target_id: Optional[int] = None
     date: datetime
     task_type: str
@@ -120,7 +120,8 @@ class TaskRecordIn(Schema):
 
 class CaseNoteOut(Schema):
     id: int
-    client: ClientRef
+    project: Optional[ProjectRef] = None
+    clients: list[ClientRef] = []
     author: UserRef
     task_record: Optional[TaskRecordOut] = None
     timestamp: datetime
@@ -130,7 +131,8 @@ class CaseNoteOut(Schema):
 
 
 class CaseNoteIn(Schema):
-    client_id: int
+    project_id: Optional[int] = None
+    client_ids: list[int] = []
     task_record_id: Optional[int] = None
     category: str
     risk_level: str

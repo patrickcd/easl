@@ -141,11 +141,9 @@ class TaskRecord(models.Model):
     }
 
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name="tasks")
-    client = models.ForeignKey(
+    clients = models.ManyToManyField(
         Client,
-        on_delete=models.CASCADE,
         related_name="task_records",
-        null=True,
         blank=True,
     )
     staff = models.ForeignKey(
@@ -192,8 +190,17 @@ class CaseNote(models.Model):
         HIGH = "HIGH", "High"
         CRITICAL = "CRITICAL", "Critical"
 
-    client = models.ForeignKey(
-        Client, on_delete=models.CASCADE, related_name="case_notes"
+    project = models.ForeignKey(
+        Project,
+        on_delete=models.CASCADE,
+        related_name="case_notes",
+        null=True,
+        blank=True,
+    )
+    clients = models.ManyToManyField(
+        Client,
+        related_name="case_notes",
+        blank=True,
     )
     author = models.ForeignKey(
         User, on_delete=models.PROTECT, related_name="written_notes"
@@ -214,7 +221,7 @@ class CaseNote(models.Model):
     content = models.TextField()
 
     def __str__(self):
-        return f"Note by {self.author.last_name} for {self.client.display_name} ({self.timestamp})"
+        return f"Note by {self.author.last_name} ({self.timestamp})"
 
 
 class CaseNoteAttachment(models.Model):
