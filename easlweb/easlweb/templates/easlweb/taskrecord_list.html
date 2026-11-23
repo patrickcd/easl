@@ -17,13 +17,13 @@
         <span class="uk-text-muted">· {{ task.date|date:"j M Y H:i" }}</span>
       </div>
       <div class="uk-flex uk-flex-middle uk-gap-small">
-        <span class="uk-label">{{ task.get_task_type_display }}</span>
+        <span class="uk-label uk-margin-small-right">{{ task.get_task_type_display }}</span>
         {% if task.is_cancelled %}
-          <span class="uk-label uk-label-danger">Cancelled</span>
+          <span class="uk-label uk-label-danger uk-margin-small-right">Cancelled</span>
         {% elif task.is_chargeable %}
-          <span class="uk-label uk-label-success">Chargeable</span>
+          <span class="uk-label uk-label-success uk-margin-small-right">Chargeable</span>
         {% else %}
-          <span class="uk-label">Non-chargeable</span>
+          <span class="uk-label uk-margin-small-right">Non-chargeable</span>
         {% endif %}
       </div>
     </div>

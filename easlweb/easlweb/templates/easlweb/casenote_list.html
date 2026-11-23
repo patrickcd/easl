@@ -17,13 +17,13 @@
         <span class="uk-text-muted">· {{ note.timestamp|date:"j M Y H:i" }}</span>
       </div>
       <div class="uk-flex uk-flex-middle uk-gap-small">
-        <span class="uk-label">{{ note.get_category_display }}</span>
+        <span class="uk-label uk-margin-small-right">{{ note.get_category_display }}</span>
         {% if note.risk_level == 'CRITICAL' %}
-          <span class="uk-label uk-label-danger">{{ note.get_risk_level_display }}</span>
+          <span class="uk-label uk-label-danger uk-margin-small-right">{{ note.get_risk_level_display }}</span>
         {% elif note.risk_level == 'HIGH' %}
-          <span class="uk-label uk-label-warning">{{ note.get_risk_level_display }}</span>
+          <span class="uk-label uk-label-warning uk-margin-small-right">{{ note.get_risk_level_display }}</span>
         {% else %}
-          <span class="uk-label">{{ note.get_risk_level_display }}</span>
+          <span class="uk-label uk-margin-small-right">{{ note.get_risk_level_display }}</span>
         {% endif %}
       </div>
     </div>

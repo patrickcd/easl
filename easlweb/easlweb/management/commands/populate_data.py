@@ -47,7 +47,7 @@ class Command(BaseCommand):
         self._create_targets(fake, projects)
         clients = self._create_clients(fake, boroughs)
         task_records = self._create_task_records(fake, clients, projects, users)
-        self._create_case_notes(fake, task_records, clients, users)
+        self._create_case_notes(fake, task_records, clients, users, projects)
 
         self.stdout.write(
             self.style.SUCCESS("Successfully populated database with dummy data.")
@@ -251,7 +251,7 @@ class Command(BaseCommand):
         self.stdout.write(f"Created {len(task_records)} task records.")
         return task_records
 
-    def _create_case_notes(self, fake, task_records, clients, users):
+    def _create_case_notes(self, fake, task_records, clients, users, projects):
         note_categories = [n[0] for n in CaseNote.NoteCategory.choices]
         risk_levels = [r[0] for r in CaseNote.RiskLevel.choices]
         linked_count = 0
@@ -263,6 +263,7 @@ class Command(BaseCommand):
                 TaskRecord.TaskType.OTHER,
             ):
                 cn = CaseNote.objects.create(
+                    project=tr.project,
                     author=tr.staff,
                     task_record=tr,
                     category=random.choice(note_categories),
@@ -281,6 +282,7 @@ class Command(BaseCommand):
         standalone_count = 40
         for _ in range(standalone_count):
             cn = CaseNote.objects.create(
+                project=random.choice(projects),
                 author=random.choice(users),
                 task_record=None,
                 category=random.choice(note_categories),
