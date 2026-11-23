@@ -305,6 +305,7 @@ def attachment_download(request, pk):
 SPA_INDEX = Path(__file__).resolve().parent.parent.parent / "easlui" / "dist" / "index.html"
 
 
+@login_required
 def serve_spa(request, path=""):
     """Serve the Vue SPA index.html for all /field/ routes.
 
