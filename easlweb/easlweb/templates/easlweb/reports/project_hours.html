@@ -1,0 +1,93 @@
+{% extends "easlweb/base.html" %}
+
+{% block title %}Project Hours Report — EASL Portal{% endblock %}
+
+{% block content %}
+<h1 class="uk-heading-small">Project Hours by Quarter</h1>
+<p class="uk-text-muted">Total chargeable task hours grouped by calendar quarter. Excludes cancelled records.</p>
+
+{% if not quarters %}
+<div class="uk-alert-primary" uk-alert>
+    <p>No task data available yet. Records with <code>duration_mins &gt; 0</code> will appear here.</p>
+</div>
+{% else %}
+
+<div class="uk-card uk-card-default uk-card-body uk-margin">
+    <canvas id="hoursChart" height="100"></canvas>
+</div>
+
+<div class="uk-margin">
+    <h3 class="uk-heading-bullet">Data Summary</h3>
+    <div class="uk-overflow-auto">
+        <table class="uk-table uk-table-small uk-table-striped uk-table-hover">
+            <thead>
+                <tr>
+                    <th>Quarter</th>
+                    {% for name in project_names %}
+                    <th>{{ name }}</th>
+                    {% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in table_rows %}
+                <tr>
+                    <td class="uk-text-bold">{{ row.quarter }}</td>
+                    {% for v in row.values %}
+                    <td>{{ v }}</td>
+                    {% endfor %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script>
+    const ctx = document.getElementById('hoursChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: {{ chart_labels_json|safe }},
+            datasets: {{ chart_datasets_json|safe }},
+        },
+        options: {
+            responsive: true,
+            interaction: {
+                mode: 'index',
+                intersect: false,
+            },
+            plugins: {
+                title: {
+                    display: true,
+                    text: 'Task Hours per Project by Quarter',
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            return context.dataset.label + ': ' + context.parsed.y + ' hrs';
+                        }
+                    }
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    title: {
+                        display: true,
+                        text: 'Hours',
+                    }
+                },
+                x: {
+                    title: {
+                        display: true,
+                        text: 'Quarter',
+                    }
+                }
+            }
+        }
+    });
+</script>
+
+{% endif %}
+{% endblock %}

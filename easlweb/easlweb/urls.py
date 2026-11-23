@@ -10,6 +10,7 @@ from easlweb.views import (
     CaseNoteCreateView,
     CaseNoteListView,
     HomeView,
+    ProjectHoursReportView,
     TaskRecordCreateView,
     TaskRecordListView,
     attachment_download,
@@ -33,6 +34,7 @@ urlpatterns = [
     ),
     path("targets/options/", target_options, name="target-options"),
     path("clients/search/", client_search, name="client-search"),
+    path("reports/project-hours/", ProjectHoursReportView.as_view(), name="report-project-hours"),
     path(
         "login/",
         auth_views.LoginView.as_view(template_name="easlweb/login.html"),

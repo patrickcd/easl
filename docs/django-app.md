@@ -66,9 +66,9 @@ We utilize a custom Django `User` model to support differentiated access levels 
 #### 3. Activity Layer (The Transactional Record)
 This layer bridges the people with the organizational context.
 
-* **Task Record (The "Encounter")**: Represents the *event*. It records who did what, when, where, and for how long. It links a `Staff` member, a `Project`, and (optionly) a `Client` and a `Target`.
-* **Case Note (The "Narrative")**: Represents the *clinical observation*. It provides the detailed qualitative data required for compliance. Every note is strictly tied to a `Client` and an `Author`, and can optionally be linked to a `Task Record` for audit purposes.
+* **Task Record (The "Encounter")**: Represents the *event*. It records who did what, when, where, and for how long. It links a `Staff` member, a `Project`, and optionally one or more `Clients` and a `Target`. Supports project-level tasks with no client attached.
+* **Case Note (The "Narrative")**: Represents the *clinical observation*. It provides the detailed qualitative data required for compliance. Every note is tied to an `Author`, can optionally link to a `Project`, and can reference one or more `Clients`. Optionally linked to a `Task Record` for audit purposes.
 
 ### Key Design Patterns
-* **Relational Integrity**: Use of Foreign Keys ensures that no task can exist without a project, and no clinical note can exist without a client.
+* **Relational Integrity**: Foreign Keys ensure that no task can exist without a project. Many-to-Many `clients` fields on both `TaskRecord` and `CaseNote` allow for flexible client linkage (zero, one, or many per record).
 * **Admin UX via Inlines**: To provide caseworkers and managers with immediate context, the Django Admin uses `TabularInline` heavily. Viewing a Client profile immediately reveals their entire chronological history of Task Records and Case Notes on a single screen.

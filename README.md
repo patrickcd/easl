@@ -57,13 +57,15 @@ The SPA expects the API at the same origin (`credentials: 'include'`). In develo
 Contract → Project → Target        (funding / KPI context)
                 ↕
               Client                (central persistent entity)
-                ↓
-    TaskRecord ← → CaseNote        (encounters & narratives)
-           ↑              ↑
-       User (staff)    User (author)
+                ↕
+    TaskRecord ↔ CaseNote         (encounters & narratives)
+           ↑  ↕        ↑  ↕
+       User (staff)  User (author)   (project FK on CaseNote)
 ```
 
 - `Client` supports aliases, progressive identity confirmation, and duplicate merging (TODO).
+- `TaskRecord` → `clients` is **ManyToMany** (supports project-level tasks with zero, one, or many clients).
+- `CaseNote` → `clients` is **ManyToMany** and links to an optional `Project` (supports project-wide notes with zero, one, or many clients).
 - `CaseNote` has `CaseNoteAttachment` (separate model, future-proofed for SharePoint/Azure Blob).
 
 **API** (Django Ninja, auto-generated OpenAPI):
@@ -74,21 +76,21 @@ Contract → Project → Target        (funding / KPI context)
 | `GET /api/projects/` | List projects + targets |
 | `GET /api/clients/?q=...` | Fuzzy client search |
 | `GET /api/task-records/` | List tasks (query: `mine`, `limit`, `project_id`) |
-| `POST /api/task-records/` | Create task |
-| `PATCH /api/task-records/{id}/` | Update task |
+| `POST /api/task-records/` | Create task (payload: `client_ids` array) |
+| `PATCH /api/task-records/{id}/` | Update task (payload: `client_ids` array) |
 | `GET /api/case-notes/` | List notes (query: `mine`, `limit`, `client_id`) |
-| `POST /api/case-notes/` | Create note |
-| `PATCH /api/case-notes/{id}/` | Update note |
+| `POST /api/case-notes/` | Create note (`client_ids`, optional `project_id`) |
+| `PATCH /api/case-notes/{id}/` | Update note (`client_ids`, `project_id`) |
 
-**Web Views** (HTMX + PicoCSS, for desktop/laptop power users):
+**Web Views** (HTMX + UIKit, for desktop/laptop power users):
 
 | URL | View |
 | :--- | :--- |
 | `/` | Home dashboard |
 | `/tasks/` | My Tasks list (paginated) |
-| `/task/new/` | Create task form |
+| `/task/new/` | Create task form (multi-client) |
 | `/notes/` | My Case Notes list (paginated) |
-| `/notes/new/` | Create case note form (with multi-file attachments) |
+| `/notes/new/` | Create case note form (multi-client, optional project, multi-file attachments) |
 | `/attachments/{pk}/download/` | Download attachment (auth-gated) |
 | `/easldb/` | Django Admin (inlines for client history) |
 
@@ -108,9 +110,9 @@ Mobile-first field app for street / hostel workers.
 | :--- | :--- | :--- |
 | `/field/` | `HomeView.vue` | Quick actions + connection/draft status |
 | `/field/tasks` | `TasksView.vue` | Pull-to-refresh list + FAB |
-| `/field/tasks/new` | `TaskFormView.vue` | Create/edit task (project, client, date, type, etc.) |
+| `/field/tasks/new` | `TaskFormView.vue` | Create/edit task (project, multiple clients, date, type, etc.) |
 | `/field/notes` | `NotesView.vue` | Pull-to-refresh list + detail dialog |
-| `/field/notes/new` | `NoteFormView.vue` | Quick note (client, category, risk, content, linked task) |
+| `/field/notes/new` | `NoteFormView.vue` | Quick note (project, multiple clients, category, risk, content, linked task) |
 
 **Stores** (`./src/stores/`):
 - `auth.ts` — fetch current user
@@ -137,6 +139,8 @@ python manage.py migrate
 
 Recent migrations:
 - `0003_casenoteattachment.py` — added `CaseNoteAttachment` model
+- `0004_clients_m2m_and_project.py` — `TaskRecord` & `CaseNote` `client` FK → `clients` M2M; added `CaseNote.project` FK
+- `0005_fix_related_names.py` — state-only cleanup of related_names after M2M migration
 
 ---
 
@@ -170,7 +174,7 @@ npx @hey-api/openapi-ts -i openapi.json -o src/client
 
 ### Adding new web views
 
-Pattern: add `MyXxxView` in `easlweb/views.py` → wire URL in `easlweb/urls.py` → create template in `templates/easlweb/`. The existing views use `LoginRequiredMixin`, PicoCSS styling, and HTMX for dynamic partials.
+Pattern: add `MyXxxView` in `easlweb/views.py` → wire URL in `easlweb/urls.py` → create template in `templates/easlweb/`. The existing views use `LoginRequiredMixin`, UIKit styling, and HTMX for dynamic partials.
 
 ### Adding API endpoints
 

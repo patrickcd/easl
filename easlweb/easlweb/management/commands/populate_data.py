@@ -26,12 +26,17 @@ class Command(BaseCommand):
             action="store_true",
             help="Delete all existing data before populating.",
         )
+        parser.add_argument(
+            "--keep-users",
+            action="store_true",
+            help="When clearing, preserve the User and Session tables so logins survive.",
+        )
 
     def handle(self, *args, **options):
         fake = Faker()
 
         if options["clear"]:
-            self._clear_database()
+            self._clear_database(keep_users=options["keep_users"])
 
         self.stdout.write("Generating dummy data... This may take a moment.")
 
@@ -48,7 +53,7 @@ class Command(BaseCommand):
             self.style.SUCCESS("Successfully populated database with dummy data.")
         )
 
-    def _clear_database(self):
+    def _clear_database(self, keep_users=False):
         with transaction.atomic():
             self.stdout.write("Clearing existing data...")
             CaseNote.objects.all().delete()
@@ -58,7 +63,8 @@ class Command(BaseCommand):
             Client.objects.all().delete()
             Contract.objects.all().delete()
             Borough.objects.all().delete()
-            User.objects.all().delete()
+            if not keep_users:
+                User.objects.all().delete()
             self.stdout.write(self.style.SUCCESS("Database cleared."))
 
     def _create_boroughs(self, fake, count=5):
@@ -84,6 +90,11 @@ class Command(BaseCommand):
         return contracts
 
     def _create_users(self, fake, count=10):
+        existing = list(User.objects.all())
+        if existing:
+            self.stdout.write(f"Reusing {len(existing)} existing users (keep-users).")
+            return existing
+
         users = []
         admin_user = User.objects.create_superuser(
             username="admin",
@@ -190,9 +201,10 @@ class Command(BaseCommand):
         self.stdout.write(f"Created {len(clients)} clients.")
         return clients
 
-    def _create_task_records(self, fake, clients, projects, users, count=50):
+    def _create_task_records(self, fake, clients, projects, users, count=400):
         task_types = [t[0] for t in TaskRecord.TaskType.choices]
         interaction_types = [i[0] for i in TaskRecord.InteractionType.choices]
+        session_choices = [s[0] for s in TaskRecord.SessionCount.choices if s[0] != "0"]
         task_records = []
 
         for _ in range(count):
@@ -200,18 +212,34 @@ class Command(BaseCommand):
             project = random.choice(projects)
             staff = random.choice(users)
 
-            naive_date = fake.date_time_between(start_date="-30d", end_date="now")
+            naive_date = fake.date_time_between(
+                start_date="-18M", end_date="now"
+            )
+
+            # Mix explicit minutes and legacy session counts
+            if random.random() > 0.3:
+                duration_mins = random.randint(15, 240)
+                sessions_taken = None
+            else:
+                sessions_taken = random.choice(session_choices)
+                duration_mins = TaskRecord.SESSION_MINUTES.get(sessions_taken, 0)
+
             tr = TaskRecord.objects.create(
                 project=project,
-                client=client,
                 staff=staff,
                 date=timezone.make_aware(naive_date),
                 task_type=random.choice(task_types),
                 interaction_type=random.choice(interaction_types),
                 details=fake.paragraph(),
-                duration_mins=random.randint(15, 120),
-                is_chargeable=fake.boolean(),
+                sessions_taken=sessions_taken,
+                duration_mins=duration_mins,
+                is_chargeable=fake.boolean(chance_of_getting_true=85),
             )
+            # clients is M2M
+            assigned_clients = random.sample(
+                clients, k=min(len(clients), random.randint(1, 3))
+            )
+            tr.clients.set(assigned_clients)
 
             project_targets = Target.objects.filter(project=project)
             if project_targets.exists() and random.random() > 0.5:
@@ -234,27 +262,34 @@ class Command(BaseCommand):
                 TaskRecord.TaskType.POST_INCIDENT,
                 TaskRecord.TaskType.OTHER,
             ):
-                CaseNote.objects.create(
-                    client=tr.client,
+                cn = CaseNote.objects.create(
                     author=tr.staff,
                     task_record=tr,
                     category=random.choice(note_categories),
                     risk_level=random.choice(risk_levels),
                     content=fake.paragraph(nb_sentences=5),
                 )
+                # clients is M2M on CaseNote
+                tr_clients = list(tr.clients.all())
+                if tr_clients:
+                    cn.clients.set(random.sample(
+                        tr_clients, k=min(len(tr_clients), random.randint(1, 2))
+                    ))
                 linked_count += 1
 
         # Create standalone Case Notes (not linked to any Task Record)
-        standalone_count = 10
+        standalone_count = 40
         for _ in range(standalone_count):
-            CaseNote.objects.create(
-                client=random.choice(clients),
+            cn = CaseNote.objects.create(
                 author=random.choice(users),
                 task_record=None,
                 category=random.choice(note_categories),
                 risk_level=random.choice(risk_levels),
                 content=fake.paragraph(nb_sentences=5),
             )
+            cn.clients.set(random.sample(
+                clients, k=min(len(clients), random.randint(1, 2))
+            ))
 
         total = linked_count + standalone_count
         self.stdout.write(

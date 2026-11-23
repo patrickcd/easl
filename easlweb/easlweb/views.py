@@ -1,4 +1,6 @@
+import json
 import mimetypes
+from collections import defaultdict
 from pathlib import Path
 
 from django import forms
@@ -301,6 +303,78 @@ def attachment_download(request, pk):
     if attachment.mime_type:
         response["Content-Type"] = attachment.mime_type
     return response
+
+
+class ProjectHoursReportView(LoginRequiredMixin, TemplateView):
+    template_name = "easlweb/reports/project_hours.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+
+        qs = (
+            TaskRecord.objects.filter(is_cancelled=False, duration_mins__gt=0)
+            .select_related("project")
+            .values("date", "project__name", "duration_mins")
+        )
+
+        by_project = defaultdict(lambda: defaultdict(float))
+        all_quarters = set()
+
+        for row in qs:
+            year = row["date"].year
+            quarter = (row["date"].month - 1) // 3 + 1
+            q_label = f"{year} Q{quarter}"
+            all_quarters.add((year, quarter))
+            by_project[row["project__name"]][q_label] += row["duration_mins"] / 60.0
+
+        if not all_quarters:
+            context["chart_labels_json"] = json.dumps([])
+            context["chart_datasets_json"] = json.dumps([])
+            context["table_rows"] = []
+            context["quarters"] = []
+            context["project_names"] = []
+            return context
+
+        sorted_quarters = sorted(all_quarters)
+        labels = [f"{y} Q{q}" for y, q in sorted_quarters]
+
+        colours = [
+            "rgba(54, 162, 235, 1)",
+            "rgba(255, 99, 132, 1)",
+            "rgba(75, 192, 192, 1)",
+            "rgba(255, 159, 64, 1)",
+            "rgba(153, 102, 255, 1)",
+            "rgba(255, 205, 86, 1)",
+            "rgba(201, 203, 207, 1)",
+        ]
+
+        datasets = []
+        project_names = sorted(by_project.keys())
+        for idx, project_name in enumerate(project_names):
+            colour = colours[idx % len(colours)]
+            values = [round(by_project[project_name].get(label, 0), 1) for label in labels]
+            datasets.append(
+                {
+                    "label": project_name,
+                    "data": values,
+                    "borderColor": colour,
+                    "backgroundColor": colour.replace("1)", "0.2)"),
+                    "fill": False,
+                    "tension": 0.1,
+                }
+            )
+
+        table_rows = []
+        for label in labels:
+            values = [round(by_project[pn].get(label, 0), 1) for pn in project_names]
+            table_rows.append({"quarter": label, "values": values})
+
+        context["chart_labels_json"] = json.dumps(labels)
+        context["chart_datasets_json"] = json.dumps(datasets)
+        context["table_rows"] = table_rows
+        context["quarters"] = labels
+        context["project_names"] = project_names
+        return context
 
 
 # --- SPA catch-all ---
