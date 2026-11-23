@@ -3,59 +3,62 @@
 {% block title %}Case Notes — EASL Portal{% endblock %}
 
 {% block content %}
-<h1>My Case Notes</h1>
-
-<p><a href="{% url 'note-create' %}" role="button">+ New Case Note</a></p>
+<div class="uk-flex uk-flex-between uk-flex-middle uk-margin-bottom">
+    <h1 class="uk-heading-small uk-margin-remove-bottom">Case Notes</h1>
+    <a href="{% url 'note-create' %}" class="uk-button uk-button-primary">+ New Case Note</a>
+</div>
 
 {% if notes %}
   {% for note in notes %}
-  <article>
-    <header style="display:flex; justify-content:space-between; align-items:center;">
+  <div class="uk-card uk-card-default uk-card-body uk-card-small uk-margin-bottom">
+    <div class="uk-flex uk-flex-between uk-flex-middle uk-margin-small-bottom">
       <div>
-        <strong>{{ note.client.display_name }}</strong>
-        <small style="color:var(--pico-muted-color);"> · {{ note.timestamp|date:"j M Y H:i" }}</small>
+        <strong class="uk-text-emphasis">{{ note.client.display_name }}</strong>
+        <span class="uk-text-muted">· {{ note.timestamp|date:"j M Y H:i" }}</span>
       </div>
-      <div>
-        <span class="outline" style="font-size:0.8rem; padding:0.2rem 0.5rem;">{{ note.get_category_display }}</span>
+      <div class="uk-flex uk-flex-middle uk-gap-small">
+        <span class="uk-label">{{ note.get_category_display }}</span>
         {% if note.risk_level == 'CRITICAL' %}
-          <span style="font-size:0.8rem; padding:0.2rem 0.5rem; background:#dc2626; color:white; border-radius:0.25rem;">{{ note.get_risk_level_display }}</span>
+          <span class="uk-label uk-label-danger">{{ note.get_risk_level_display }}</span>
         {% elif note.risk_level == 'HIGH' %}
-          <span style="font-size:0.8rem; padding:0.2rem 0.5rem; background:#ea580c; color:white; border-radius:0.25rem;">{{ note.get_risk_level_display }}</span>
+          <span class="uk-label uk-label-warning">{{ note.get_risk_level_display }}</span>
         {% else %}
-          <span class="outline" style="font-size:0.8rem; padding:0.2rem 0.5rem;">{{ note.get_risk_level_display }}</span>
+          <span class="uk-label">{{ note.get_risk_level_display }}</span>
         {% endif %}
       </div>
-    </header>
-    <p style="white-space:pre-wrap; margin-bottom:0;">{{ note.content|linebreaksbr }}</p>
+    </div>
+
+    <p class="uk-margin-remove-bottom" style="white-space:pre-wrap;">{{ note.content|linebreaksbr }}</p>
+
     {% if note.task_record %}
-    <footer>
-      <small>Linked task: {{ note.task_record.project.name }} · {{ note.task_record.date|date:"j M Y" }}</small>
-    </footer>
+    <hr class="uk-divider-small uk-margin-small-top uk-margin-small-bottom">
+    <p class="uk-text-meta uk-margin-remove-bottom">Linked task: {{ note.task_record.project.name }} · {{ note.task_record.date|date:"j M Y" }}</p>
     {% endif %}
+
     {% if note.attachments.all %}
-    <footer style="margin-top:0.5rem;">
-      <small>📎 
-        {% for att in note.attachments.all %}
-          <a href="{% url 'attachment-download' att.pk %}">{{ att.original_filename }}</a>{% if not forloop.last %}, {% endif %}
-        {% endfor %}
-      </small>
-    </footer>
+    <hr class="uk-divider-small uk-margin-small-top uk-margin-small-bottom">
+    <p class="uk-text-meta uk-margin-remove-bottom">
+      <span uk-icon="icon: download"></span>
+      {% for att in note.attachments.all %}
+        <a href="{% url 'attachment-download' att.pk %}">{{ att.original_filename }}</a>{% if not forloop.last %}, {% endif %}
+      {% endfor %}
+    </p>
     {% endif %}
-  </article>
+  </div>
   {% endfor %}
 
   {% if page_obj.has_other_pages %}
-  <nav style="display:flex; justify-content:center; gap:1rem; margin-top:1.5rem;">
+  <ul class="uk-pagination uk-flex-center" uk-margin>
     {% if page_obj.has_previous %}
-      <a href="?page={{ page_obj.previous_page_number }}">← Previous</a>
+      <li><a href="?page={{ page_obj.previous_page_number }}"><span uk-pagination-previous></span></a></li>
     {% endif %}
-    <span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+    <li class="uk-active"><span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>
     {% if page_obj.has_next %}
-      <a href="?page={{ page_obj.next_page_number }}">Next →</a>
+      <li><a href="?page={{ page_obj.next_page_number }}"><span uk-pagination-next></span></a></li>
     {% endif %}
-  </nav>
+  </ul>
   {% endif %}
 {% else %}
-  <p><em>No case notes yet.</em></p>
+  <p class="uk-text-muted"><em>No case notes yet.</em></p>
 {% endif %}
 {% endblock %}

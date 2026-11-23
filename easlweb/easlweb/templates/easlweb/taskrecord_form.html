@@ -3,114 +3,141 @@
 {% block title %}New Task Record — EASL Portal{% endblock %}
 
 {% block content %}
-<h1>Log Task Record</h1>
+<h1 class="uk-heading-small">Log Task Record</h1>
 
-<article>
-    <form method="post">
+<div class="uk-card uk-card-default uk-card-body">
+    <form method="post" class="uk-form-stacked">
         {% csrf_token %}
 
-        <!-- Project -->
-        <div>
-            {{ form.project.label_tag }}
-            {{ form.project }}
-            {{ form.project.errors }}
+        <div class="uk-margin">
+            <label class="uk-form-label" for="{{ form.project.id_for_label }}">Project</label>
+            <div class="uk-form-controls">
+                {{ form.project }}
+            </div>
+            {% if form.project.errors %}
+                <div class="uk-text-danger uk-text-small">{{ form.project.errors }}</div>
+            {% endif %}
         </div>
 
-        <!-- Client search -->
-        <div>
-            <label for="client-search">Client</label>
-            <input type="search" id="client-search" name="client_search" placeholder="Search by name or chain ID…"
-                   hx-get="{% url 'client-search' %}"
-                   hx-target="#client-results"
-                   hx-trigger="keyup changed delay:300ms"
-                   autocomplete="off">
+        <div class="uk-margin">
+            <label class="uk-form-label" for="client-search">Client</label>
+            <div class="uk-form-controls">
+                <input class="uk-input" type="search" id="client-search" name="client_search" placeholder="Search by name or chain ID…"
+                       hx-get="{% url 'client-search' %}"
+                       hx-target="#client-results"
+                       hx-trigger="keyup changed delay:300ms"
+                       autocomplete="off">
+            </div>
             <div id="client-results"></div>
-            <div id="client-selected">
+            <div id="client-selected" class="uk-margin-small-top">
                 {% if selected_client %}
-                <p style="margin-bottom:0;">Selected: <strong>{{ selected_client.display_name }}</strong>
-                    <button type="button" class="outline contrast" onclick="clearClient()" style="padding:0.25rem 0.5rem;font-size:0.85rem;">Clear</button>
+                <p class="uk-margin-remove-bottom">Selected: <strong>{{ selected_client.display_name }}</strong>
+                    <button type="button" class="uk-button uk-button-small uk-button-default" onclick="clearClient()">Clear</button>
                 </p>
                 {% endif %}
             </div>
             {{ form.client }}
         </div>
 
-        <!-- Target -->
-        <div>
-            {{ form.target.label_tag }}
-            {{ form.target }}
-            {{ form.target.errors }}
+        <div class="uk-margin">
+            <label class="uk-form-label" for="{{ form.target.id_for_label }}">Target</label>
+            <div class="uk-form-controls">
+                {{ form.target }}
+            </div>
+            {% if form.target.errors %}
+                <div class="uk-text-danger uk-text-small">{{ form.target.errors }}</div>
+            {% endif %}
         </div>
 
-        <!-- Date -->
-        <div>
-            {{ form.date.label_tag }}
-            {{ form.date }}
-            {{ form.date.errors }}
+        <div class="uk-margin">
+            <label class="uk-form-label" for="{{ form.date.id_for_label }}">Date</label>
+            <div class="uk-form-controls">
+                {{ form.date }}
+            </div>
+            {% if form.date.errors %}
+                <div class="uk-text-danger uk-text-small">{{ form.date.errors }}</div>
+            {% endif %}
         </div>
 
-        <!-- Task Type -->
-        <div>
-            {{ form.task_type.label_tag }}
-            {{ form.task_type }}
-            {{ form.task_type.errors }}
+        <div class="uk-margin">
+            <label class="uk-form-label" for="{{ form.task_type.id_for_label }}">Task Type</label>
+            <div class="uk-form-controls">
+                {{ form.task_type }}
+            </div>
+            {% if form.task_type.errors %}
+                <div class="uk-text-danger uk-text-small">{{ form.task_type.errors }}</div>
+            {% endif %}
         </div>
 
-        <!-- Interaction Type -->
-        <div>
-            {{ form.interaction_type.label_tag }}
-            {{ form.interaction_type }}
-            {{ form.interaction_type.errors }}
+        <div class="uk-margin">
+            <label class="uk-form-label" for="{{ form.interaction_type.id_for_label }}">Interaction Type</label>
+            <div class="uk-form-controls">
+                {{ form.interaction_type }}
+            </div>
+            {% if form.interaction_type.errors %}
+                <div class="uk-text-danger uk-text-small">{{ form.interaction_type.errors }}</div>
+            {% endif %}
         </div>
 
-        <!-- Sessions Taken -->
-        <div>
-            {{ form.sessions_taken.label_tag }}
-            {{ form.sessions_taken }}
-            {{ form.sessions_taken.errors }}
+        <div class="uk-margin">
+            <label class="uk-form-label" for="{{ form.sessions_taken.id_for_label }}">Sessions Taken</label>
+            <div class="uk-form-controls">
+                {{ form.sessions_taken }}
+            </div>
+            {% if form.sessions_taken.errors %}
+                <div class="uk-text-danger uk-text-small">{{ form.sessions_taken.errors }}</div>
+            {% endif %}
         </div>
 
-        <!-- Details -->
-        <div>
-            {{ form.details.label_tag }}
-            {{ form.details }}
-            {{ form.details.errors }}
+        <div class="uk-margin">
+            <label class="uk-form-label" for="{{ form.details.id_for_label }}">Details</label>
+            <div class="uk-form-controls">
+                {{ form.details }}
+            </div>
+            {% if form.details.errors %}
+                <div class="uk-text-danger uk-text-small">{{ form.details.errors }}</div>
+            {% endif %}
         </div>
 
-        <!-- Duration -->
-        <div>
-            {{ form.duration_mins.label_tag }}
-            {{ form.duration_mins }}
-            {{ form.duration_mins.errors }}
+        <div class="uk-margin">
+            <label class="uk-form-label" for="{{ form.duration_mins.id_for_label }}">Duration (mins)</label>
+            <div class="uk-form-controls">
+                {{ form.duration_mins }}
+            </div>
+            {% if form.duration_mins.errors %}
+                <div class="uk-text-danger uk-text-small">{{ form.duration_mins.errors }}</div>
+            {% endif %}
         </div>
 
-        <!-- Chargeable -->
-        <div>
-            {{ form.is_chargeable.label_tag }}
-            {{ form.is_chargeable }}
-            {{ form.is_chargeable.errors }}
+        <div class="uk-margin uk-grid-small uk-child-width-auto uk-grid">
+            <label class="uk-form-label uk-width-1-1">Chargeable</label>
+            <label>{{ form.is_chargeable }} {{ form.is_chargeable.label }}</label>
         </div>
+        {% if form.is_chargeable.errors %}
+            <div class="uk-text-danger uk-text-small">{{ form.is_chargeable.errors }}</div>
+        {% endif %}
 
-        <!-- Cancelled -->
-        <div>
-            {{ form.is_cancelled.label_tag }}
-            {{ form.is_cancelled }}
-            {{ form.is_cancelled.errors }}
+        <div class="uk-margin uk-grid-small uk-child-width-auto uk-grid">
+            <label class="uk-form-label uk-width-1-1">Cancelled</label>
+            <label>{{ form.is_cancelled }} {{ form.is_cancelled.label }}</label>
         </div>
+        {% if form.is_cancelled.errors %}
+            <div class="uk-text-danger uk-text-small">{{ form.is_cancelled.errors }}</div>
+        {% endif %}
 
-        <footer>
-            <button type="submit">Save Task Record</button>
-            <a href="{% url 'home' %}" role="button" class="outline">Cancel</a>
-        </footer>
+        <div class="uk-margin uk-flex uk-flex-right uk-flex-middle uk-gap-small">
+            <a href="{% url 'home' %}" class="uk-button uk-button-default">Cancel</a>
+            <button type="submit" class="uk-button uk-button-primary">Save Task Record</button>
+        </div>
     </form>
-</article>
+</div>
 
 <script>
 function selectClient(btn) {
     document.getElementById('id_client').value = btn.dataset.id;
     document.getElementById('client-selected').innerHTML =
-        '<p style="margin-bottom:0;">Selected: <strong>' + btn.dataset.name + '</strong> ' +
-        '<button type="button" class="outline contrast" onclick="clearClient()" style="padding:0.25rem 0.5rem;font-size:0.85rem;">Clear</button></p>';
+        '<p class="uk-margin-remove-bottom">Selected: <strong>' + btn.dataset.name + '</strong> ' +
+        '<button type="button" class="uk-button uk-button-small uk-button-default" onclick="clearClient()">Clear</button></p>';
     document.getElementById('client-results').innerHTML = '';
     document.getElementById('client-search').value = '';
 }

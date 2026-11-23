@@ -54,8 +54,8 @@ class TaskRecordForm(forms.ModelForm):
             "is_cancelled",
         ]
         widgets = {
-            "details": forms.Textarea(attrs={"rows": 4}),
-            "date": forms.DateTimeInput(attrs={"type": "datetime-local"}),
+            "details": forms.Textarea(attrs={"rows": 4, "class": "uk-textarea"}),
+            "date": forms.DateTimeInput(attrs={"type": "datetime-local", "class": "uk-input"}),
         }
 
     def __init__(self, *args, **kwargs):
@@ -65,6 +65,19 @@ class TaskRecordForm(forms.ModelForm):
         self.fields["target"].required = False
         self.fields["details"].required = False
         self.fields["duration_mins"].required = False
+
+        # Apply UIKit classes to all visible widgets
+        for name, field in self.fields.items():
+            if name == "client":
+                continue
+            if isinstance(field.widget, forms.CheckboxInput):
+                field.widget.attrs.setdefault("class", "uk-checkbox")
+            elif isinstance(field.widget, (forms.Select, forms.SelectMultiple)):
+                field.widget.attrs.setdefault("class", "uk-select")
+            elif isinstance(field.widget, forms.Textarea):
+                field.widget.attrs.setdefault("class", "uk-textarea")
+            else:
+                field.widget.attrs.setdefault("class", "uk-input")
 
         project_id = None
         if self.data.get("project"):
@@ -85,6 +98,7 @@ class TaskRecordForm(forms.ModelForm):
 
         self.fields["project"].widget.attrs.update(
             {
+                "class": "uk-select",
                 "hx-get": reverse("target-options"),
                 "hx-target": "#id_target",
                 "hx-trigger": "change",
@@ -132,7 +146,7 @@ class CaseNoteForm(forms.ModelForm):
         model = CaseNote
         fields = ["client", "task_record", "category", "risk_level", "content"]
         widgets = {
-            "content": forms.Textarea(attrs={"rows": 8}),
+            "content": forms.Textarea(attrs={"rows": 8, "class": "uk-textarea"}),
         }
 
     def __init__(self, *args, **kwargs):
@@ -142,6 +156,20 @@ class CaseNoteForm(forms.ModelForm):
         self.fields["client"].required = True
         self.fields["task_record"].required = False
         self.fields["content"].required = True
+
+        # Apply UIKit classes to all visible widgets
+        for name, field in self.fields.items():
+            if name == "client":
+                continue
+            if isinstance(field.widget, forms.CheckboxInput):
+                field.widget.attrs.setdefault("class", "uk-checkbox")
+            elif isinstance(field.widget, (forms.Select, forms.SelectMultiple)):
+                field.widget.attrs.setdefault("class", "uk-select")
+            elif isinstance(field.widget, forms.Textarea):
+                field.widget.attrs.setdefault("class", "uk-textarea")
+            else:
+                field.widget.attrs.setdefault("class", "uk-input")
+
         # Limit task_record to the user's own recent tasks
         if user:
             self.fields["task_record"].queryset = (
@@ -216,14 +244,14 @@ def target_options(request):
     project_id = request.GET.get("project")
     if not project_id:
         return HttpResponse(
-            '<select name="target" id="id_target" disabled>'
+            '<select name="target" id="id_target" class="uk-select" disabled>'
             '<option value="">Select Project First</option>'
             "</select>"
         )
     options = '<option value="">---------</option>'
     for t in Target.objects.filter(project_id=project_id).order_by("name"):
         options += f'<option value="{t.pk}">{escape(t.name)}</option>'
-    return HttpResponse(f'<select name="target" id="id_target">{options}</select>')
+    return HttpResponse(f'<select name="target" id="id_target" class="uk-select">{options}</select>')
 
 
 @login_required
@@ -246,7 +274,7 @@ def client_search(request):
     for c in clients:
         name = escape(c.display_name)
         html += (
-            f'<li><button type="button" class="outline contrast" data-id="{c.pk}" '
+            f'<li><button type="button" class="uk-button uk-button-default uk-width-1-1 uk-text-left" data-id="{c.pk}" '
             f'data-name="{name}" onclick="selectClient(this)">{name}</button></li>'
         )
     html += "</ul>"

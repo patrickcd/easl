@@ -4,121 +4,49 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block title %}EASL Portal{% endblock %}</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/uikit@3.21.16/dist/css/uikit.min.css" />
+    <script src="https://cdn.jsdelivr.net/npm/uikit@3.21.16/dist/js/uikit.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/uikit@3.21.16/dist/js/uikit-icons.min.js"></script>
+    <script src="https://unpkg.com/htmx.org@2.0.4"></script>
     <style>
-      :root {
-        --pico-font-size: 16px;
-        --pico-spacing: 1rem;
-        --pico-form-element-spacing-vertical: 0.5rem;
-        --pico-form-element-spacing-horizontal: 0.75rem;
-      }
-      h1 { --pico-font-size: 1.75rem; }
-      h2 { --pico-font-size: 1.5rem; }
-      h3 { --pico-font-size: 1.25rem; }
-      nav { padding: 0.5rem 0; }
-      nav ul { margin-bottom: 0; }
-      nav strong { font-size: 1.1rem; }
-      article { padding: 1rem; margin-bottom: 1rem; }
-      footer { margin-top: 1rem; padding-top: 0.75rem; }
+      html { background-color: #f8f9fa; }
       .client-results { list-style: none; padding-left: 0; margin-bottom: 0; }
       .client-results li { margin-bottom: 0.25rem; }
-      .client-results button { width: 100%; text-align: left; padding: 0.4rem 0.75rem; font-size: 0.95rem; }
+      .client-results button { text-align: left; }
     </style>
-    <script src="https://unpkg.com/htmx.org@2.0.4"></script>
 </head>
 <body>
-    <nav class="container-fluid">
-        <ul>
-            <li><strong>EASL</strong></li>
-        </ul>
-        <ul>
-            {% if user.is_authenticated %}
-                <li><a href="{% url 'home' %}">Home</a></li>
-                <li><a href="{% url 'task-list' %}">Tasks</a></li>
-                <li><a href="{% url 'note-list' %}">Notes</a></li>
-                <li><a href="{% url 'admin:index' %}">Admin</a></li>
-                <li><form method="post" action="{% url 'logout' %}" style="display:inline;">{% csrf_token %}<button type="submit" class="outline">Log out</button></form></li>
-            {% else %}
-                <li><a href="{% url 'login' %}">Log in</a></li>
-            {% endif %}
-        </ul>
+    <nav class="uk-navbar-container uk-navbar-transparent" uk-navbar style="border-bottom: 1px solid #e5e7eb;">
+        <div class="uk-navbar-left">
+            <a class="uk-navbar-item uk-logo" href="{% url 'home' %}">EASL</a>
+        </div>
+        <div class="uk-navbar-right">
+            <ul class="uk-navbar-nav">
+                {% if user.is_authenticated %}
+                    <li><a href="{% url 'home' %}">Home</a></li>
+                    <li><a href="{% url 'task-list' %}">Tasks</a></li>
+                    <li><a href="{% url 'note-list' %}">Notes</a></li>
+                    <li><a href="{% url 'field-app' %}">Mobile</a></li>
+                    <li><a href="{% url 'admin:index' %}">Admin</a></li>
+                    <li>
+                        <form method="post" action="{% url 'logout' %}">{% csrf_token %}
+                            <button class="uk-button uk-button-text uk-margin-small-left uk-margin-small-right" type="submit">Log out</button>
+                        </form>
+                    </li>
+                {% else %}
+                    <li><a href="{% url 'login' %}">Log in</a></li>
+                {% endif %}
+            </ul>
+        </div>
     </nav>
-    <main class="container">
+
+    <main class="uk-container uk-container-small uk-padding">
         {% block content %}{% endblock %}
     </main>
-    <footer>
-      <button id="theme-toggle" class="outline" aria-label="Toggle theme" title="Toggle theme">
-        <span id="theme-icon">◐</span>
-      </button>
+
+    <footer class="uk-container uk-container-small uk-text-center uk-text-muted uk-padding-small">
+        <hr class="uk-divider-small">
+        <p class="uk-text-small">EASL Case Management Portal</p>
     </footer>
-
-    <script>
-      (function () {
-        const html = document.documentElement;
-        const toggleBtn = document.getElementById('theme-toggle');
-        const iconSpan = document.getElementById('theme-icon');
-
-        function getStoredTheme() {
-          try {
-            return localStorage.getItem('easl-theme');
-          } catch (e) {
-            return null;
-          }
-        }
-
-        function setStoredTheme(theme) {
-          try {
-            localStorage.setItem('easl-theme', theme);
-          } catch (e) {
-            // ignore
-          }
-        }
-
-        function applyTheme(theme) {
-          if (theme === 'dark') {
-            html.setAttribute('data-theme', 'dark');
-            if (iconSpan) iconSpan.textContent = '☀️';
-          } else if (theme === 'light') {
-            html.setAttribute('data-theme', 'light');
-            if (iconSpan) iconSpan.textContent = '🌙';
-          } else {
-            // Auto: remove attribute so Pico follows system preference
-            html.removeAttribute('data-theme');
-            if (iconSpan) iconSpan.textContent = '◐';
-          }
-        }
-
-        function getSystemTheme() {
-          return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-        }
-
-        function initTheme() {
-          const stored = getStoredTheme();
-          if (stored) {
-            applyTheme(stored);
-          } else {
-            // Default to dark if no preference stored
-            applyTheme('dark');
-          }
-        }
-
-        function toggleTheme() {
-          const current = html.getAttribute('data-theme');
-          if (current === 'dark') {
-            setStoredTheme('light');
-            applyTheme('light');
-          } else {
-            setStoredTheme('dark');
-            applyTheme('dark');
-          }
-        }
-
-        initTheme();
-
-        if (toggleBtn) {
-          toggleBtn.addEventListener('click', toggleTheme);
-        }
-      })();
-    </script>
 </body>
 </html>
