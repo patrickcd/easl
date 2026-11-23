@@ -5,6 +5,7 @@ from django.contrib.auth.forms import UserChangeForm, UserCreationForm
 from .models import (
     Borough,
     CaseNote,
+    CaseNoteAttachment,
     Client,
     Contract,
     Project,
@@ -39,6 +40,13 @@ class TaskRecordInline(admin.TabularInline):
     extra = 0
     verbose_name = "Task Record"
     verbose_name_plural = "Task Records"
+
+
+class AttachmentInline(admin.TabularInline):
+    model = CaseNoteAttachment
+    extra = 0
+    fields = ("original_filename", "description", "size_bytes", "uploaded_at")
+    readonly_fields = ("size_bytes", "uploaded_at")
 
 
 # --- Custom User Forms ---
@@ -170,10 +178,26 @@ class CaseNoteAdmin(admin.ModelAdmin):
     list_filter = ("category", "risk_level", "timestamp", "project")
     search_fields = ("content",)
     filter_horizontal = ("clients",)
+    inlines = [AttachmentInline]
 
     def client_list(self, obj):
         return ", ".join(c.display_name for c in obj.clients.all()) or "—"
     client_list.short_description = "Clients"
+
+
+@admin.register(CaseNoteAttachment)
+class CaseNoteAttachmentAdmin(admin.ModelAdmin):
+    list_display = ("original_filename", "case_note", "uploaded_by", "uploaded_at", "size_kb")
+    list_filter = ("uploaded_at", "mime_type", "storage_backend")
+    search_fields = ("original_filename", "description", "case_note__content")
+    readonly_fields = ("mime_type", "size_bytes", "uploaded_at")
+    date_hierarchy = "uploaded_at"
+
+    def size_kb(self, obj):
+        if obj.size_bytes:
+            return f"{obj.size_bytes / 1024:.1f} KB"
+        return "—"
+    size_kb.short_description = "Size"
 
 
 # Register User with our custom admin
