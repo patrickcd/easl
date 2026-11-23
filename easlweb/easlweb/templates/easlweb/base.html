@@ -34,7 +34,7 @@
         <ul>
             {% if user.is_authenticated %}
                 <li><a href="{% url 'home' %}">Home</a></li>
-                <li><a href="{% url 'task-create' %}">Tasks</a></li>
+                <li><a href="{% url 'task-list' %}">Tasks</a></li>
                 <li><a href="{% url 'note-list' %}">Notes</a></li>
                 <li><a href="{% url 'admin:index' %}">Admin</a></li>
                 <li><form method="post" action="{% url 'logout' %}" style="display:inline;">{% csrf_token %}<button type="submit" class="outline">Log out</button></form></li>

@@ -6,7 +6,7 @@
 <h1>Write Case Note</h1>
 
 <article>
-    <form method="post">
+    <form method="post" enctype="multipart/form-data">
         {% csrf_token %}
 
         <!-- Client search -->
@@ -55,6 +55,13 @@
             {{ form.content.label_tag }}
             {{ form.content }}
             {{ form.content.errors }}
+        </div>
+
+        <!-- Attachments -->
+        <div>
+            <label for="id_attachments">Attachments</label>
+            <input type="file" name="attachments" id="id_attachments" multiple>
+            <small style="color:var(--pico-muted-color);">Hold Ctrl/Cmd to select multiple files.</small>
         </div>
 
         <footer>

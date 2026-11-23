@@ -1,16 +1,18 @@
+import mimetypes
 from pathlib import Path
 
 from django import forms
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.exceptions import PermissionDenied
 from django.db import models
-from django.http import HttpResponse
+from django.http import FileResponse, HttpResponse
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.utils.html import escape
 from django.views.generic import CreateView, ListView, TemplateView
 
-from easlweb.models import CaseNote, Client, Target, TaskRecord
+from easlweb.models import CaseNote, CaseNoteAttachment, Client, Target, TaskRecord
 
 
 class HomeView(LoginRequiredMixin, TemplateView):
@@ -18,6 +20,21 @@ class HomeView(LoginRequiredMixin, TemplateView):
 
 
 # --- Task Records ---
+
+
+class TaskRecordListView(LoginRequiredMixin, ListView):
+    model = TaskRecord
+    template_name = "easlweb/taskrecord_list.html"
+    context_object_name = "tasks"
+    paginate_by = 25
+    ordering = ["-date"]
+
+    def get_queryset(self):
+        return (
+            TaskRecord.objects.filter(staff=self.request.user)
+            .select_related("project", "client")
+            .order_by("-date")
+        )
 
 
 class TaskRecordForm(forms.ModelForm):
@@ -147,6 +164,7 @@ class CaseNoteListView(LoginRequiredMixin, ListView):
         return (
             CaseNote.objects.filter(author=self.request.user)
             .select_related("client", "task_record__project")
+            .prefetch_related("attachments")
             .order_by("-timestamp")
         )
 
@@ -176,7 +194,18 @@ class CaseNoteCreateView(LoginRequiredMixin, CreateView):
 
     def form_valid(self, form):
         form.instance.author = self.request.user
-        return super().form_valid(form)
+        response = super().form_valid(form)
+        # Handle file attachments
+        for uploaded in self.request.FILES.getlist("attachments"):
+            CaseNoteAttachment.objects.create(
+                case_note=self.object,
+                file=uploaded,
+                original_filename=uploaded.name,
+                mime_type=uploaded.content_type or mimetypes.guess_type(uploaded.name)[0] or "",
+                size_bytes=uploaded.size,
+                uploaded_by=self.request.user,
+            )
+        return response
 
 
 # --- HTMX helpers ---
@@ -222,6 +251,25 @@ def client_search(request):
         )
     html += "</ul>"
     return HttpResponse(html)
+
+
+@login_required
+def attachment_download(request, pk):
+    """Serve an attached file, enforcing basic access control."""
+    attachment = CaseNoteAttachment.objects.select_related("case_note__author").get(pk=pk)
+    note = attachment.case_note
+    # Restrict to note author, superuser, or staff
+    if request.user != note.author and not request.user.is_staff:
+        raise PermissionDenied("You do not have permission to download this file.")
+    response = FileResponse(
+        attachment.file.open("rb"),
+        as_attachment=True,
+        filename=attachment.original_filename,
+    )
+    # Content-Type is guessed by FileResponse from filename, but we can override
+    if attachment.mime_type:
+        response["Content-Type"] = attachment.mime_type
+    return response
 
 
 # --- SPA catch-all ---

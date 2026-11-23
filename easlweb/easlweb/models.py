@@ -215,3 +215,35 @@ class CaseNote(models.Model):
 
     def __str__(self):
         return f"Note by {self.author.last_name} for {self.client.display_name} ({self.timestamp})"
+
+
+class CaseNoteAttachment(models.Model):
+    case_note = models.ForeignKey(
+        CaseNote, on_delete=models.CASCADE, related_name="attachments"
+    )
+    file = models.FileField(upload_to="casenote_attachments/%Y/%m/")
+    original_filename = models.CharField(max_length=255)
+    mime_type = models.CharField(max_length=100, blank=True)
+    size_bytes = models.PositiveIntegerField(null=True, blank=True)
+    description = models.TextField(blank=True)
+    uploaded_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, blank=True
+    )
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    # Future-proofing for SharePoint / Azure Blob
+    storage_backend = models.CharField(max_length=50, default="django_filesystem")
+    external_id = models.CharField(
+        max_length=255,
+        blank=True,
+        help_text="SharePoint item ID or blob reference",
+    )
+    external_url = models.URLField(
+        blank=True, help_text="Direct link to external storage"
+    )
+
+    class Meta:
+        ordering = ["-uploaded_at"]
+
+    def __str__(self):
+        return self.original_filename

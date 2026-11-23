@@ -32,6 +32,15 @@
       <small>Linked task: {{ note.task_record.project.name }} · {{ note.task_record.date|date:"j M Y" }}</small>
     </footer>
     {% endif %}
+    {% if note.attachments.all %}
+    <footer style="margin-top:0.5rem;">
+      <small>📎 
+        {% for att in note.attachments.all %}
+          <a href="{% url 'attachment-download' att.pk %}">{{ att.original_filename }}</a>{% if not forloop.last %}, {% endif %}
+        {% endfor %}
+      </small>
+    </footer>
+    {% endif %}
   </article>
   {% endfor %}
 
