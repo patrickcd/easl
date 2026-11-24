@@ -127,6 +127,7 @@ class TaskRecordCreateView(LoginRequiredMixin, CreateView):
         return context
 
     def form_valid(self, form):
+        form.instance.staff = self.request.user
         response = super().form_valid(form)
         client_ids_str = self.request.POST.get("client_ids", "")
         client_ids = [int(x) for x in client_ids_str.split(",") if x.strip()]
@@ -223,6 +224,7 @@ class CaseNoteCreateView(LoginRequiredMixin, CreateView):
         return context
 
     def form_valid(self, form):
+        form.instance.author = self.request.user
         response = super().form_valid(form)
         client_ids_str = self.request.POST.get("client_ids", "")
         client_ids = [int(x) for x in client_ids_str.split(",") if x.strip()]
