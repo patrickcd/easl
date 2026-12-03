@@ -38,7 +38,7 @@
     <hr class="uk-divider-small uk-margin-small-top uk-margin-small-bottom">
     <p class="uk-text-meta uk-margin-remove-bottom">
       {{ task.get_interaction_type_display }}
-      {% if task.duration_mins %}· {{ task.duration_mins }} mins{% endif %}
+      {% if task.sessions_taken %}· {{ task.get_sessions_taken_display }}{% endif %}
       {% if task.target %}· Target: {{ task.target.name }}{% endif %}
     </p>
   </div>

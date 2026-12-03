@@ -9,12 +9,21 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.db import models
 from django.http import FileResponse, HttpResponse
+from django.shortcuts import get_object_or_404
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.utils.html import escape
 from django.views.generic import CreateView, ListView, TemplateView
 
-from easlweb.models import CaseNote, CaseNoteAttachment, Client, Target, TaskRecord
+from easlweb.models import (
+    CaseNote,
+    CaseNoteAttachment,
+    Client,
+    Project,
+    Target,
+    TaskRecord,
+)
+from easlweb.report_generator import generate_borough_report
 
 
 class HomeView(LoginRequiredMixin, TemplateView):
@@ -51,20 +60,20 @@ class TaskRecordForm(forms.ModelForm):
             "interaction_type",
             "details",
             "sessions_taken",
-            "duration_mins",
             "is_chargeable",
             "is_cancelled",
         ]
         widgets = {
             "details": forms.Textarea(attrs={"rows": 4, "class": "uk-textarea"}),
-            "date": forms.DateTimeInput(attrs={"type": "datetime-local", "class": "uk-input"}),
+            "date": forms.DateTimeInput(
+                attrs={"type": "datetime-local", "class": "uk-input"}
+            ),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["target"].required = False
         self.fields["details"].required = False
-        self.fields["duration_mins"].required = False
 
         # Apply UIKit classes to all visible widgets
         for name, field in self.fields.items():
@@ -133,10 +142,6 @@ class TaskRecordCreateView(LoginRequiredMixin, CreateView):
         client_ids = [int(x) for x in client_ids_str.split(",") if x.strip()]
         self.object.clients.set(client_ids)
 
-        sessions = form.cleaned_data.get("sessions_taken")
-        if sessions and not form.cleaned_data.get("duration_mins"):
-            self.object.duration_mins = TaskRecord.SESSION_MINUTES.get(sessions, 0)
-            self.object.save()
         return response
 
 
@@ -150,7 +155,6 @@ class CaseNoteForm(forms.ModelForm):
             "project",
             "task_record",
             "category",
-            "risk_level",
             "content",
         ]
         widgets = {
@@ -236,7 +240,9 @@ class CaseNoteCreateView(LoginRequiredMixin, CreateView):
                 case_note=self.object,
                 file=uploaded,
                 original_filename=uploaded.name,
-                mime_type=uploaded.content_type or mimetypes.guess_type(uploaded.name)[0] or "",
+                mime_type=uploaded.content_type
+                or mimetypes.guess_type(uploaded.name)[0]
+                or "",
                 size_bytes=uploaded.size,
                 uploaded_by=self.request.user,
             )
@@ -258,7 +264,9 @@ def target_options(request):
     options = '<option value="">---------</option>'
     for t in Target.objects.filter(project_id=project_id).order_by("name"):
         options += f'<option value="{t.pk}">{escape(t.name)}</option>'
-    return HttpResponse(f'<select name="target" id="id_target" class="uk-select">{options}</select>')
+    return HttpResponse(
+        f'<select name="target" id="id_target" class="uk-select">{options}</select>'
+    )
 
 
 @login_required
@@ -291,7 +299,9 @@ def client_search(request):
 @login_required
 def attachment_download(request, pk):
     """Serve an attached file, enforcing basic access control."""
-    attachment = CaseNoteAttachment.objects.select_related("case_note__author").get(pk=pk)
+    attachment = CaseNoteAttachment.objects.select_related("case_note__author").get(
+        pk=pk
+    )
     note = attachment.case_note
     # Restrict to note author, superuser, or staff
     if request.user != note.author and not request.user.is_staff:
@@ -307,6 +317,60 @@ def attachment_download(request, pk):
     return response
 
 
+class BoroughReportForm(forms.Form):
+    period_start = forms.DateField(
+        widget=forms.DateInput(attrs={"type": "date", "class": "uk-input"}),
+        label="Period Start",
+    )
+    period_end = forms.DateField(
+        widget=forms.DateInput(attrs={"type": "date", "class": "uk-input"}),
+        label="Period End",
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        today = timezone.now().date()
+        three_months_ago = today.replace(day=1) - timezone.timedelta(days=1)
+        three_months_ago = three_months_ago.replace(day=1)
+        self.fields["period_start"].initial = three_months_ago
+        self.fields["period_end"].initial = today
+
+
+class BoroughReportView(LoginRequiredMixin, TemplateView):
+    template_name = "easlweb/reports/borough_report.html"
+
+    def get(self, request, *args, **kwargs):
+        form = BoroughReportForm(request.GET or None)
+        project = get_object_or_404(Project, id=self.kwargs["project_id"])
+
+        if request.GET and form.is_valid():
+            buf = generate_borough_report(
+                project,
+                form.cleaned_data["period_start"],
+                form.cleaned_data["period_end"],
+            )
+            filename = (
+                f"EASL_Monitoring_Report_{project.name.replace(' ', '_')}_"
+                f"{form.cleaned_data['period_start']}.docx"
+            )
+            response = HttpResponse(
+                buf.read(),
+                content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            )
+            response["Content-Disposition"] = f'attachment; filename="{filename}"'
+            return response
+
+        return self.render_to_response(self.get_context_data(form=form, project=project))
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        if "project" not in context:
+            context["project"] = get_object_or_404(Project, id=self.kwargs["project_id"])
+        if "form" not in context:
+            context["form"] = BoroughReportForm(self.request.GET or None)
+        return context
+
+
 class ProjectHoursReportView(LoginRequiredMixin, TemplateView):
     template_name = "easlweb/reports/project_hours.html"
 
@@ -314,9 +378,9 @@ class ProjectHoursReportView(LoginRequiredMixin, TemplateView):
         context = super().get_context_data(**kwargs)
 
         qs = (
-            TaskRecord.objects.filter(is_cancelled=False, duration_mins__gt=0)
+            TaskRecord.objects.filter(is_cancelled=False, sessions_taken__isnull=False)
             .select_related("project")
-            .values("date", "project__name", "duration_mins")
+            .values("date", "project__name", "sessions_taken")
         )
 
         by_project = defaultdict(lambda: defaultdict(float))
@@ -327,7 +391,9 @@ class ProjectHoursReportView(LoginRequiredMixin, TemplateView):
             quarter = (row["date"].month - 1) // 3 + 1
             q_label = f"{year} Q{quarter}"
             all_quarters.add((year, quarter))
-            by_project[row["project__name"]][q_label] += row["duration_mins"] / 60.0
+            by_project[row["project__name"]][q_label] += (
+                TaskRecord.SESSION_MINUTES.get(row["sessions_taken"], 0) / 60.0
+            )
 
         if not all_quarters:
             context["chart_labels_json"] = json.dumps([])
@@ -354,7 +420,9 @@ class ProjectHoursReportView(LoginRequiredMixin, TemplateView):
         project_names = sorted(by_project.keys())
         for idx, project_name in enumerate(project_names):
             colour = colours[idx % len(colours)]
-            values = [round(by_project[project_name].get(label, 0), 1) for label in labels]
+            values = [
+                round(by_project[project_name].get(label, 0), 1) for label in labels
+            ]
             datasets.append(
                 {
                     "label": project_name,
@@ -376,12 +444,23 @@ class ProjectHoursReportView(LoginRequiredMixin, TemplateView):
         context["table_rows"] = table_rows
         context["quarters"] = labels
         context["project_names"] = project_names
+        context["projects"] = Project.objects.all().order_by("name")
         return context
+
+
+class DashboardView(LoginRequiredMixin, TemplateView):
+    template_name = "easlweb/reports/dashboard.html"
 
 
 # --- SPA catch-all ---
 
-SPA_INDEX = Path(__file__).resolve().parent.parent.parent / "easlui" / "dist" / "index.html"
+SPA_INDEX = (
+    Path(__file__).resolve().parent.parent.parent / "easlui" / "dist" / "index.html"
+)
+
+DASHBOARD_INDEX = (
+    Path(__file__).resolve().parent.parent.parent / "dashboard" / "dist" / "index.html"
+)
 
 
 @login_required
@@ -391,3 +470,9 @@ def serve_spa(request, path=""):
     Vue Router handles client-side routing; we just return the same HTML.
     """
     return HttpResponse(SPA_INDEX.read_text(), content_type="text/html")
+
+
+@login_required
+def serve_dashboard(request, path=""):
+    """Serve the dashboard Vue SPA index.html for all /dashboard/ routes."""
+    return HttpResponse(DASHBOARD_INDEX.read_text(), content_type="text/html")

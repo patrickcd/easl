@@ -21,7 +21,6 @@ def me(request):
         "profession": user.profession,
         "hours_per_week": user.hours_per_week,
         "assigned_projects": [
-            {"id": p.id, "name": p.name}
-            for p in user.assigned_projects.all()
+            {"id": p.id, "name": p.name} for p in user.assigned_projects.all()
         ],
     }

@@ -1,53 +1,86 @@
 <!DOCTYPE html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}EASL Portal{% endblock %}</title>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>
+      {% block title %}
+        EASL Portal
+      {% endblock %}
+    </title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/uikit@3.21.16/dist/css/uikit.min.css" />
     <script src="https://cdn.jsdelivr.net/npm/uikit@3.21.16/dist/js/uikit.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/uikit@3.21.16/dist/js/uikit-icons.min.js"></script>
     <script src="https://unpkg.com/htmx.org@2.0.4"></script>
     <style>
-      html { background-color: #f8f9fa; }
-      .client-results { list-style: none; padding-left: 0; margin-bottom: 0; }
-      .client-results li { margin-bottom: 0.25rem; }
-      .client-results button { text-align: left; }
+      html {
+        background-color: #f8f9fa;
+      }
+      .client-results {
+        list-style: none;
+        padding-left: 0;
+        margin-bottom: 0;
+      }
+      .client-results li {
+        margin-bottom: 0.25rem;
+      }
+      .client-results button {
+        text-align: left;
+      }
     </style>
-</head>
-<body>
+  </head>
+  <body>
     <nav class="uk-navbar-container uk-navbar-transparent" uk-navbar style="border-bottom: 1px solid #e5e7eb;">
-        <div class="uk-navbar-left">
-            <a class="uk-navbar-item uk-logo" href="{% url 'home' %}">EASL</a>
-        </div>
-        <div class="uk-navbar-right">
-            <ul class="uk-navbar-nav">
-                {% if user.is_authenticated %}
-                    <li><a href="{% url 'home' %}">Home</a></li>
-                    <li><a href="{% url 'task-list' %}">Tasks</a></li>
-                    <li><a href="{% url 'note-list' %}">Notes</a></li>
-                    <li><a href="{% url 'report-project-hours' %}">Reports</a></li>
-                    <li><a href="{% url 'field-app' %}">Mobile</a></li>
-                    <li><a href="{% url 'admin:index' %}">Admin</a></li>
-                    <li>
-                        <form method="post" action="{% url 'logout' %}">{% csrf_token %}
-                            <button class="uk-button uk-button-text uk-margin-small-left uk-margin-small-right" type="submit">Log out</button>
-                        </form>
-                    </li>
-                {% else %}
-                    <li><a href="{% url 'login' %}">Log in</a></li>
-                {% endif %}
-            </ul>
-        </div>
+      <div class="uk-navbar-left">
+        <a class="uk-navbar-item uk-logo" href="{% url 'home' %}">EASL</a>
+      </div>
+      <div class="uk-navbar-right">
+        <ul class="uk-navbar-nav">
+          {% if user.is_authenticated %}
+            <li>
+              <a href="{% url 'home' %}">Home</a>
+            </li>
+            <li>
+              <a href="{% url 'task-list' %}">Tasks</a>
+            </li>
+            <li>
+              <a href="{% url 'note-list' %}">Notes</a>
+            </li>
+            <li>
+              <a href="{% url 'report-dashboard' %}">Dashboard</a>
+            </li>
+            <li>
+              <a href="{% url 'report-project-hours' %}">Reports</a>
+            </li>
+            <li>
+              <a href="{% url 'field-app' %}">Mobile</a>
+            </li>
+            <li>
+              <a href="{% url 'admin:index' %}">Admin</a>
+            </li>
+            <li>
+              <form method="post" action="{% url 'logout' %}">
+                {% csrf_token %}
+                <button class="uk-button uk-button-text uk-margin-small-left uk-margin-small-right" type="submit">Log out</button>
+              </form>
+            </li>
+          {% else %}
+            <li>
+              <a href="{% url 'login' %}">Log in</a>
+            </li>
+          {% endif %}
+        </ul>
+      </div>
     </nav>
 
     <main class="uk-container uk-container-small uk-padding">
-        {% block content %}{% endblock %}
+      {% block content %}
+      {% endblock %}
     </main>
 
     <footer class="uk-container uk-container-small uk-text-center uk-text-muted uk-padding-small">
-        <hr class="uk-divider-small">
-        <p class="uk-text-small">EASL Case Management Portal</p>
+      <hr class="uk-divider-small" />
+      <p class="uk-text-small">EASL Case Management Portal</p>
     </footer>
-</body>
+  </body>
 </html>

@@ -33,8 +33,11 @@ def list_projects(request):
             "lead_practitioner": {
                 "id": p.lead_practitioner.id,
                 "username": p.lead_practitioner.username,
-                "full_name": p.lead_practitioner.get_full_name() or p.lead_practitioner.username,
-            } if p.lead_practitioner else None,
+                "full_name": p.lead_practitioner.get_full_name()
+                or p.lead_practitioner.username,
+            }
+            if p.lead_practitioner
+            else None,
             "chain_borough_required": p.chain_borough_required,
             "targets": [_target_to_dict(t) for t in p.targets.all()],
         }

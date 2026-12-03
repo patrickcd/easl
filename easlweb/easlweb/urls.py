@@ -7,14 +7,17 @@ from django.views.generic import RedirectView
 
 from easlweb.api import api
 from easlweb.views import (
+    BoroughReportView,
     CaseNoteCreateView,
     CaseNoteListView,
+    DashboardView,
     HomeView,
     ProjectHoursReportView,
     TaskRecordCreateView,
     TaskRecordListView,
     attachment_download,
     client_search,
+    serve_dashboard,
     serve_spa,
     target_options,
 )
@@ -34,14 +37,33 @@ urlpatterns = [
     ),
     path("targets/options/", target_options, name="target-options"),
     path("clients/search/", client_search, name="client-search"),
-    path("reports/project-hours/", ProjectHoursReportView.as_view(), name="report-project-hours"),
+    path(
+        "reports/project-hours/",
+        ProjectHoursReportView.as_view(),
+        name="report-project-hours",
+    ),
+    path(
+        "reports/borough/<int:project_id>/",
+        BoroughReportView.as_view(),
+        name="report-borough",
+    ),
+    path(
+        "reports/dashboard/",
+        DashboardView.as_view(),
+        name="report-dashboard",
+    ),
     path(
         "login/",
         auth_views.LoginView.as_view(template_name="easlweb/login.html"),
         name="login",
     ),
     path("logout/", auth_views.LogoutView.as_view(next_page="home"), name="logout"),
-    path("favicon.png", RedirectView.as_view(url="/static/favicon.png", permanent=False)),
+    path(
+        "favicon.png", RedirectView.as_view(url="/static/favicon.png", permanent=False)
+    ),
+    # Dashboard SPA catch-all
+    path("dashboard/", serve_dashboard, name="dashboard-app"),
+    path("dashboard/<path:path>", serve_dashboard),
     # SPA catch-all — must come last
     path("field/", serve_spa, name="field-app"),
     path("field/<path:path>", serve_spa),

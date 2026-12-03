@@ -212,17 +212,9 @@ class Command(BaseCommand):
             project = random.choice(projects)
             staff = random.choice(users)
 
-            naive_date = fake.date_time_between(
-                start_date="-18M", end_date="now"
-            )
+            naive_date = fake.date_time_between(start_date="-18M", end_date="now")
 
-            # Mix explicit minutes and legacy session counts
-            if random.random() > 0.3:
-                duration_mins = random.randint(15, 240)
-                sessions_taken = None
-            else:
-                sessions_taken = random.choice(session_choices)
-                duration_mins = TaskRecord.SESSION_MINUTES.get(sessions_taken, 0)
+            sessions_taken = random.choice(session_choices)
 
             tr = TaskRecord.objects.create(
                 project=project,
@@ -232,7 +224,6 @@ class Command(BaseCommand):
                 interaction_type=random.choice(interaction_types),
                 details=fake.paragraph(),
                 sessions_taken=sessions_taken,
-                duration_mins=duration_mins,
                 is_chargeable=fake.boolean(chance_of_getting_true=85),
             )
             # clients is M2M
@@ -253,7 +244,6 @@ class Command(BaseCommand):
 
     def _create_case_notes(self, fake, task_records, clients, users, projects):
         note_categories = [n[0] for n in CaseNote.NoteCategory.choices]
-        risk_levels = [r[0] for r in CaseNote.RiskLevel.choices]
         linked_count = 0
 
         # Only create Case Notes for specific Task Types
@@ -267,15 +257,16 @@ class Command(BaseCommand):
                     author=tr.staff,
                     task_record=tr,
                     category=random.choice(note_categories),
-                    risk_level=random.choice(risk_levels),
                     content=fake.paragraph(nb_sentences=5),
                 )
                 # clients is M2M on CaseNote
                 tr_clients = list(tr.clients.all())
                 if tr_clients:
-                    cn.clients.set(random.sample(
-                        tr_clients, k=min(len(tr_clients), random.randint(1, 2))
-                    ))
+                    cn.clients.set(
+                        random.sample(
+                            tr_clients, k=min(len(tr_clients), random.randint(1, 2))
+                        )
+                    )
                 linked_count += 1
 
         # Create standalone Case Notes (not linked to any Task Record)
@@ -286,12 +277,11 @@ class Command(BaseCommand):
                 author=random.choice(users),
                 task_record=None,
                 category=random.choice(note_categories),
-                risk_level=random.choice(risk_levels),
                 content=fake.paragraph(nb_sentences=5),
             )
-            cn.clients.set(random.sample(
-                clients, k=min(len(clients), random.randint(1, 2))
-            ))
+            cn.clients.set(
+                random.sample(clients, k=min(len(clients), random.randint(1, 2)))
+            )
 
         total = linked_count + standalone_count
         self.stdout.write(

@@ -51,7 +51,9 @@ class Migration(migrations.Migration):
             ),
         ),
         # 2. Migrate existing data
-        migrations.RunPython(migrate_client_data, reverse_code=migrations.RunPython.noop),
+        migrations.RunPython(
+            migrate_client_data, reverse_code=migrations.RunPython.noop
+        ),
         # 3. Drop old FK columns
         migrations.RemoveField(
             model_name="taskrecord",

@@ -14,9 +14,6 @@
             <template #right-icon>
               <div class="tag-wrap">
                 <van-tag v-if="note.isDraft" type="warning">Draft</van-tag>
-                <van-tag v-else-if="note.risk_level === 'CRITICAL'" type="danger">{{ note.risk_level }}</van-tag>
-                <van-tag v-else-if="note.risk_level === 'HIGH'" type="warning">{{ note.risk_level }}</van-tag>
-                <van-tag v-else type="primary">{{ note.risk_level }}</van-tag>
               </div>
             </template>
           </van-cell>
@@ -65,7 +62,6 @@
   >
     <div class="detail-body">
       <div class="detail-meta">
-        <van-tag :type="riskTagType(detailNote?.risk_level)">{{ detailNote?.risk_level }}</van-tag>
         <span class="detail-cat">{{ categoryLabel(String(detailNote?.category)) }}</span>
         <span v-if="detailNote?.project?.name" class="detail-cat">· {{ detailNote.project.name }}</span>
       </div>
@@ -108,12 +104,6 @@ function onRefresh() {
 function openDetail(note: Record<string, any>) {
   detailNote.value = note;
   showDetail.value = true;
-}
-
-function riskTagType(level?: string) {
-  if (level === 'CRITICAL') return 'danger';
-  if (level === 'HIGH') return 'warning';
-  return 'primary';
 }
 
 function formatDate(iso: string) {

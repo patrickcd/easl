@@ -1,0 +1,38 @@
+{% extends "easlweb/base.html" %}
+
+{% block title %}Internal Dashboard — EASL Portal{% endblock %}
+
+{% block content %}
+<div class="uk-margin">
+    <a href="{% url 'home' %}" class="uk-button uk-button-text">
+        <span uk-icon="arrow-left"></span> Back to Home
+    </a>
+</div>
+
+<!-- Header Banner -->
+<div class="uk-card uk-card-primary uk-card-body uk-margin" style="background-color: #1d2579;">
+    <div class="uk-flex uk-flex-middle uk-flex-between">
+        <div class="uk-logo" style="color: white; font-weight: 300; letter-spacing: 2px;">EASL</div>
+        <h1 class="uk-heading-small uk-margin-remove" style="color: white;">Internal Dashboard</h1>
+        <div style="width: 60px;"></div>
+    </div>
+</div>
+
+<div class="uk-alert uk-alert-primary" uk-alert>
+    <p>Dashboard visualizations will be rendered here by the Vue.js frontend in a future session.</p>
+</div>
+
+<div class="uk-card uk-card-default uk-card-body">
+    <h3 class="uk-card-title">Dashboard Data Endpoints</h3>
+    <p class="uk-text-meta">The following API endpoints are available for the dashboard frontend:</p>
+    <ul class="uk-list uk-list-divider">
+        <li><code>GET /api/dashboard/kpis/</code> — KPI summary (total sessions, targets, contracts, projects)</li>
+        <li><code>GET /api/dashboard/sessions-by-contract/</code> — Sessions grouped by contract</li>
+        <li><code>GET /api/dashboard/sessions-by-clinician/</code> — Sessions grouped by clinician</li>
+        <li><code>GET /api/dashboard/sessions-by-task-type/</code> — Sessions grouped by task type</li>
+        <li><code>GET /api/dashboard/sessions-by-project/</code> — Sessions grouped by project</li>
+        <li><code>GET /api/dashboard/contracts-matrix/</code> — Expandable contracts matrix with project drill-down</li>
+    </ul>
+    <p class="uk-text-meta">All endpoints accept query parameters: <code>year</code>, <code>quarter</code>, <code>month</code>, <code>contract_id</code>, <code>project_id</code>, <code>borough_id</code>, <code>clinician_id</code>, <code>target_id</code>.</p>
+</div>
+{% endblock %}

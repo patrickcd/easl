@@ -259,10 +259,6 @@ export type TaskRecordOut = {
      */
     sessions_taken?: string | null;
     /**
-     * Duration Mins
-     */
-    duration_mins: number;
-    /**
      * Is Chargeable
      */
     is_chargeable: boolean;
@@ -308,10 +304,6 @@ export type TaskRecordIn = {
      * Sessions Taken
      */
     sessions_taken?: string | null;
-    /**
-     * Duration Mins
-     */
-    duration_mins?: number;
     /**
      * Is Chargeable
      */
@@ -364,10 +356,6 @@ export type CaseNoteOut = {
      */
     category: string;
     /**
-     * Risk Level
-     */
-    risk_level: string;
-    /**
      * Content
      */
     content: string;
@@ -394,13 +382,185 @@ export type CaseNoteIn = {
      */
     category: string;
     /**
-     * Risk Level
-     */
-    risk_level: string;
-    /**
      * Content
      */
     content: string;
+};
+
+/**
+ * DashboardFilters
+ */
+export type DashboardFilters = {
+    /**
+     * Year
+     */
+    year: number;
+    /**
+     * Quarter
+     */
+    quarter?: number | null;
+    /**
+     * Month
+     */
+    month?: number | null;
+    /**
+     * Contract Id
+     */
+    contract_id?: number | null;
+    /**
+     * Project Id
+     */
+    project_id?: number | null;
+    /**
+     * Borough Id
+     */
+    borough_id?: number | null;
+    /**
+     * Clinician Id
+     */
+    clinician_id?: number | null;
+    /**
+     * Target Id
+     */
+    target_id?: number | null;
+};
+
+/**
+ * KPIData
+ */
+export type KpiData = {
+    /**
+     * Total Sessions Delivered
+     */
+    total_sessions_delivered: number;
+    /**
+     * Target Sessions To Date
+     */
+    target_sessions_to_date: number;
+    /**
+     * Target Per Quarter
+     */
+    target_per_quarter: number;
+    /**
+     * Total Contracts
+     */
+    total_contracts: number;
+    /**
+     * Total Projects
+     */
+    total_projects: number;
+};
+
+/**
+ * NamedValue
+ */
+export type NamedValue = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Value
+     */
+    value: number;
+};
+
+/**
+ * SessionsByContractOut
+ */
+export type SessionsByContractOut = {
+    /**
+     * Items
+     */
+    items: Array<NamedValue>;
+};
+
+/**
+ * SessionsByClinicianOut
+ */
+export type SessionsByClinicianOut = {
+    /**
+     * Items
+     */
+    items: Array<NamedValue>;
+};
+
+/**
+ * SessionsByTaskTypeOut
+ */
+export type SessionsByTaskTypeOut = {
+    /**
+     * Items
+     */
+    items: Array<NamedValue>;
+};
+
+/**
+ * SessionsByProjectOut
+ */
+export type SessionsByProjectOut = {
+    /**
+     * Items
+     */
+    items: Array<NamedValue>;
+};
+
+/**
+ * ContractMatrixProjectRow
+ */
+export type ContractMatrixProjectRow = {
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Target Per Quarter
+     */
+    target_per_quarter: number;
+    /**
+     * Target To Date
+     */
+    target_to_date: number;
+    /**
+     * Sessions Delivered
+     */
+    sessions_delivered: number;
+};
+
+/**
+ * ContractMatrixRow
+ */
+export type ContractMatrixRow = {
+    /**
+     * Contract Name
+     */
+    contract_name: string;
+    /**
+     * Target Per Quarter
+     */
+    target_per_quarter: number;
+    /**
+     * Target To Date
+     */
+    target_to_date: number;
+    /**
+     * Sessions Delivered
+     */
+    sessions_delivered: number;
+    /**
+     * Projects
+     */
+    projects: Array<ContractMatrixProjectRow>;
+};
+
+/**
+ * ContractsMatrixOut
+ */
+export type ContractsMatrixOut = {
+    /**
+     * Rows
+     */
+    rows: Array<ContractMatrixRow>;
 };
 
 export type EaslwebApiMeMeData = {
@@ -681,3 +841,297 @@ export type EaslwebApiNotesUpdateNoteResponses = {
 };
 
 export type EaslwebApiNotesUpdateNoteResponse = EaslwebApiNotesUpdateNoteResponses[keyof EaslwebApiNotesUpdateNoteResponses];
+
+export type EaslwebApiDashboardDashboardKpisData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Year
+         */
+        year: number;
+        /**
+         * Quarter
+         */
+        quarter?: number | null;
+        /**
+         * Month
+         */
+        month?: number | null;
+        /**
+         * Contract Id
+         */
+        contract_id?: number | null;
+        /**
+         * Project Id
+         */
+        project_id?: number | null;
+        /**
+         * Borough Id
+         */
+        borough_id?: number | null;
+        /**
+         * Clinician Id
+         */
+        clinician_id?: number | null;
+        /**
+         * Target Id
+         */
+        target_id?: number | null;
+    };
+    url: '/api/dashboard/kpis/';
+};
+
+export type EaslwebApiDashboardDashboardKpisResponses = {
+    /**
+     * OK
+     */
+    200: KpiData;
+};
+
+export type EaslwebApiDashboardDashboardKpisResponse = EaslwebApiDashboardDashboardKpisResponses[keyof EaslwebApiDashboardDashboardKpisResponses];
+
+export type EaslwebApiDashboardSessionsByContractData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Year
+         */
+        year: number;
+        /**
+         * Quarter
+         */
+        quarter?: number | null;
+        /**
+         * Month
+         */
+        month?: number | null;
+        /**
+         * Contract Id
+         */
+        contract_id?: number | null;
+        /**
+         * Project Id
+         */
+        project_id?: number | null;
+        /**
+         * Borough Id
+         */
+        borough_id?: number | null;
+        /**
+         * Clinician Id
+         */
+        clinician_id?: number | null;
+        /**
+         * Target Id
+         */
+        target_id?: number | null;
+    };
+    url: '/api/dashboard/sessions-by-contract/';
+};
+
+export type EaslwebApiDashboardSessionsByContractResponses = {
+    /**
+     * OK
+     */
+    200: SessionsByContractOut;
+};
+
+export type EaslwebApiDashboardSessionsByContractResponse = EaslwebApiDashboardSessionsByContractResponses[keyof EaslwebApiDashboardSessionsByContractResponses];
+
+export type EaslwebApiDashboardSessionsByClinicianData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Year
+         */
+        year: number;
+        /**
+         * Quarter
+         */
+        quarter?: number | null;
+        /**
+         * Month
+         */
+        month?: number | null;
+        /**
+         * Contract Id
+         */
+        contract_id?: number | null;
+        /**
+         * Project Id
+         */
+        project_id?: number | null;
+        /**
+         * Borough Id
+         */
+        borough_id?: number | null;
+        /**
+         * Clinician Id
+         */
+        clinician_id?: number | null;
+        /**
+         * Target Id
+         */
+        target_id?: number | null;
+    };
+    url: '/api/dashboard/sessions-by-clinician/';
+};
+
+export type EaslwebApiDashboardSessionsByClinicianResponses = {
+    /**
+     * OK
+     */
+    200: SessionsByClinicianOut;
+};
+
+export type EaslwebApiDashboardSessionsByClinicianResponse = EaslwebApiDashboardSessionsByClinicianResponses[keyof EaslwebApiDashboardSessionsByClinicianResponses];
+
+export type EaslwebApiDashboardSessionsByTaskTypeData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Year
+         */
+        year: number;
+        /**
+         * Quarter
+         */
+        quarter?: number | null;
+        /**
+         * Month
+         */
+        month?: number | null;
+        /**
+         * Contract Id
+         */
+        contract_id?: number | null;
+        /**
+         * Project Id
+         */
+        project_id?: number | null;
+        /**
+         * Borough Id
+         */
+        borough_id?: number | null;
+        /**
+         * Clinician Id
+         */
+        clinician_id?: number | null;
+        /**
+         * Target Id
+         */
+        target_id?: number | null;
+    };
+    url: '/api/dashboard/sessions-by-task-type/';
+};
+
+export type EaslwebApiDashboardSessionsByTaskTypeResponses = {
+    /**
+     * OK
+     */
+    200: SessionsByTaskTypeOut;
+};
+
+export type EaslwebApiDashboardSessionsByTaskTypeResponse = EaslwebApiDashboardSessionsByTaskTypeResponses[keyof EaslwebApiDashboardSessionsByTaskTypeResponses];
+
+export type EaslwebApiDashboardSessionsByProjectData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Year
+         */
+        year: number;
+        /**
+         * Quarter
+         */
+        quarter?: number | null;
+        /**
+         * Month
+         */
+        month?: number | null;
+        /**
+         * Contract Id
+         */
+        contract_id?: number | null;
+        /**
+         * Project Id
+         */
+        project_id?: number | null;
+        /**
+         * Borough Id
+         */
+        borough_id?: number | null;
+        /**
+         * Clinician Id
+         */
+        clinician_id?: number | null;
+        /**
+         * Target Id
+         */
+        target_id?: number | null;
+    };
+    url: '/api/dashboard/sessions-by-project/';
+};
+
+export type EaslwebApiDashboardSessionsByProjectResponses = {
+    /**
+     * OK
+     */
+    200: SessionsByProjectOut;
+};
+
+export type EaslwebApiDashboardSessionsByProjectResponse = EaslwebApiDashboardSessionsByProjectResponses[keyof EaslwebApiDashboardSessionsByProjectResponses];
+
+export type EaslwebApiDashboardContractsMatrixData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Year
+         */
+        year: number;
+        /**
+         * Quarter
+         */
+        quarter?: number | null;
+        /**
+         * Month
+         */
+        month?: number | null;
+        /**
+         * Contract Id
+         */
+        contract_id?: number | null;
+        /**
+         * Project Id
+         */
+        project_id?: number | null;
+        /**
+         * Borough Id
+         */
+        borough_id?: number | null;
+        /**
+         * Clinician Id
+         */
+        clinician_id?: number | null;
+        /**
+         * Target Id
+         */
+        target_id?: number | null;
+    };
+    url: '/api/dashboard/contracts-matrix/';
+};
+
+export type EaslwebApiDashboardContractsMatrixResponses = {
+    /**
+     * OK
+     */
+    200: ContractsMatrixOut;
+};
+
+export type EaslwebApiDashboardContractsMatrixResponse = EaslwebApiDashboardContractsMatrixResponses[keyof EaslwebApiDashboardContractsMatrixResponses];

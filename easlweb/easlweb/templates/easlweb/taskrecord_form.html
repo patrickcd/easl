@@ -104,16 +104,6 @@
             {% endif %}
         </div>
 
-        <div class="uk-margin">
-            <label class="uk-form-label" for="{{ form.duration_mins.id_for_label }}">Duration (mins)</label>
-            <div class="uk-form-controls">
-                {{ form.duration_mins }}
-            </div>
-            {% if form.duration_mins.errors %}
-                <div class="uk-text-danger uk-text-small">{{ form.duration_mins.errors }}</div>
-            {% endif %}
-        </div>
-
         <div class="uk-margin uk-grid-small uk-child-width-auto uk-grid">
             <label class="uk-form-label uk-width-1-1">Chargeable</label>
             <label>{{ form.is_chargeable }} {{ form.is_chargeable.label }}</label>

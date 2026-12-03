@@ -1,3 +1,4 @@
+from auditlog.mixins import AuditlogHistoryAdminMixin
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.forms import UserChangeForm, UserCreationForm
@@ -77,12 +78,30 @@ class EASLUserCreationForm(UserCreationForm):
 class UserAdmin(BaseUserAdmin):
     form = EASLUserChangeForm
     add_form = EASLUserCreationForm
-    list_display = ("username", "email_address", "first_name", "last_name", "user_type", "administrator")
+    list_display = (
+        "username",
+        "email_address",
+        "first_name",
+        "last_name",
+        "user_type",
+        "administrator",
+    )
     list_filter = ("user_type", "is_staff", "is_superuser")
     fieldsets = (
         (None, {"fields": ("username", "password")}),
         ("Personal info", {"fields": ("first_name", "last_name", "email_address")}),
-        ("Permissions", {"fields": ("is_active", "is_staff", "is_superuser", "groups", "user_permissions")}),
+        (
+            "Permissions",
+            {
+                "fields": (
+                    "is_active",
+                    "is_staff",
+                    "is_superuser",
+                    "groups",
+                    "user_permissions",
+                )
+            },
+        ),
         ("Important dates", {"fields": ("last_login", "date_joined")}),
         (
             "EASL Professional Info",
@@ -160,8 +179,16 @@ class ClientAdmin(admin.ModelAdmin):
 
 
 @admin.register(TaskRecord)
-class TaskRecordAdmin(admin.ModelAdmin):
-    list_display = ("date", "client_list", "project", "task_type", "staff", "is_chargeable")
+class TaskRecordAdmin(AuditlogHistoryAdminMixin, admin.ModelAdmin):
+    show_auditlog_history_link = True
+    list_display = (
+        "date",
+        "client_list",
+        "project",
+        "task_type",
+        "staff",
+        "is_chargeable",
+    )
     list_filter = ("task_type", "interaction_type", "project", "staff", "date")
     search_fields = ("details",)
     date_hierarchy = "date"
@@ -169,25 +196,35 @@ class TaskRecordAdmin(admin.ModelAdmin):
 
     def client_list(self, obj):
         return ", ".join(c.display_name for c in obj.clients.all()) or "—"
+
     client_list.short_description = "Clients"
 
 
 @admin.register(CaseNote)
-class CaseNoteAdmin(admin.ModelAdmin):
-    list_display = ("timestamp", "client_list", "project", "author", "category", "risk_level")
-    list_filter = ("category", "risk_level", "timestamp", "project")
+class CaseNoteAdmin(AuditlogHistoryAdminMixin, admin.ModelAdmin):
+    show_auditlog_history_link = True
+    list_display = ("timestamp", "client_list", "project", "author", "category")
+    list_filter = ("category", "timestamp", "project")
     search_fields = ("content",)
     filter_horizontal = ("clients",)
     inlines = [AttachmentInline]
 
     def client_list(self, obj):
         return ", ".join(c.display_name for c in obj.clients.all()) or "—"
+
     client_list.short_description = "Clients"
 
 
 @admin.register(CaseNoteAttachment)
-class CaseNoteAttachmentAdmin(admin.ModelAdmin):
-    list_display = ("original_filename", "case_note", "uploaded_by", "uploaded_at", "size_kb")
+class CaseNoteAttachmentAdmin(AuditlogHistoryAdminMixin, admin.ModelAdmin):
+    show_auditlog_history_link = True
+    list_display = (
+        "original_filename",
+        "case_note",
+        "uploaded_by",
+        "uploaded_at",
+        "size_kb",
+    )
     list_filter = ("uploaded_at", "mime_type", "storage_backend")
     search_fields = ("original_filename", "description", "case_note__content")
     readonly_fields = ("mime_type", "size_bytes", "uploaded_at")
@@ -197,6 +234,7 @@ class CaseNoteAttachmentAdmin(admin.ModelAdmin):
         if obj.size_bytes:
             return f"{obj.size_bytes / 1024:.1f} KB"
         return "—"
+
     size_kb.short_description = "Size"
 
 

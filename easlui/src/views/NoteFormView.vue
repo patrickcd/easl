@@ -74,23 +74,6 @@
         @select="onCategorySelect"
       />
 
-      <!-- Risk level -->
-      <van-field
-        v-model="displayRisk"
-        is-link
-        readonly
-        label="Risk Level"
-        placeholder="Select risk level"
-        :rules="[{ required: true, message: 'Select risk level' }]"
-        @click="showRiskPicker = true"
-      />
-      <van-action-sheet
-        v-model:show="showRiskPicker"
-        title="Select risk level"
-        :actions="riskActions"
-        @select="onRiskSelect"
-      />
-
       <!-- Content -->
       <van-field
         v-model="form.content"
@@ -157,18 +140,15 @@ const form = ref<CaseNoteIn>({
   client_ids: [],
   task_record_id: null,
   category: '',
-  risk_level: '',
   content: '',
 });
 
 const displayProject = ref('');
 const displayCategory = ref('');
-const displayRisk = ref('');
 const displayTask = ref('');
 
 const showProjectPicker = ref(false);
 const showCategoryPicker = ref(false);
-const showRiskPicker = ref(false);
 const showTaskPicker = ref(false);
 
 const clientQuery = ref('');
@@ -181,12 +161,7 @@ const categoryActions = [
   { name: 'General Social Care', value: 'GENERAL' },
 ];
 
-const riskActions = [
-  { name: 'Low', value: 'LOW' },
-  { name: 'Medium', value: 'MEDIUM' },
-  { name: 'High', value: 'HIGH' },
-  { name: 'Critical', value: 'CRITICAL' },
-];
+
 
 const projectColumns = computed(() =>
   [{ text: 'No project', value: 0 }, ...projectStore.projects.map((p) => ({ text: p.name, value: p.id }))]
@@ -239,12 +214,6 @@ function onCategorySelect(action: any) {
   form.value.category = action.value as string;
   displayCategory.value = action.name;
   showCategoryPicker.value = false;
-}
-
-function onRiskSelect(action: any) {
-  form.value.risk_level = action.value as string;
-  displayRisk.value = action.name;
-  showRiskPicker.value = false;
 }
 
 function onTaskSelect(action: any) {

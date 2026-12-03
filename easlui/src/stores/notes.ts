@@ -46,7 +46,6 @@ export const useNoteStore = defineStore('notes', () => {
         task_record: null,
         timestamp: d.createdAt,
         category: d.payload.category,
-        risk_level: d.payload.risk_level,
         content: d.payload.content,
         isDraft: true,
       }));

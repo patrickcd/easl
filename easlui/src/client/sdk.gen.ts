@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { EaslwebApiClientsGetClientData, EaslwebApiClientsGetClientResponses, EaslwebApiClientsSearchClientsData, EaslwebApiClientsSearchClientsResponses, EaslwebApiMeMeData, EaslwebApiMeMeResponses, EaslwebApiNotesCreateNoteData, EaslwebApiNotesCreateNoteResponses, EaslwebApiNotesGetNoteData, EaslwebApiNotesGetNoteResponses, EaslwebApiNotesListNotesData, EaslwebApiNotesListNotesResponses, EaslwebApiNotesUpdateNoteData, EaslwebApiNotesUpdateNoteResponses, EaslwebApiProjectsListProjectsData, EaslwebApiProjectsListProjectsResponses, EaslwebApiProjectsListTargetsData, EaslwebApiProjectsListTargetsResponses, EaslwebApiTasksCreateTaskData, EaslwebApiTasksCreateTaskResponses, EaslwebApiTasksGetTaskData, EaslwebApiTasksGetTaskResponses, EaslwebApiTasksListTasksData, EaslwebApiTasksListTasksResponses, EaslwebApiTasksUpdateTaskData, EaslwebApiTasksUpdateTaskResponses } from './types.gen';
+import type { EaslwebApiClientsGetClientData, EaslwebApiClientsGetClientResponses, EaslwebApiClientsSearchClientsData, EaslwebApiClientsSearchClientsResponses, EaslwebApiDashboardContractsMatrixData, EaslwebApiDashboardContractsMatrixResponses, EaslwebApiDashboardDashboardKpisData, EaslwebApiDashboardDashboardKpisResponses, EaslwebApiDashboardSessionsByClinicianData, EaslwebApiDashboardSessionsByClinicianResponses, EaslwebApiDashboardSessionsByContractData, EaslwebApiDashboardSessionsByContractResponses, EaslwebApiDashboardSessionsByProjectData, EaslwebApiDashboardSessionsByProjectResponses, EaslwebApiDashboardSessionsByTaskTypeData, EaslwebApiDashboardSessionsByTaskTypeResponses, EaslwebApiMeMeData, EaslwebApiMeMeResponses, EaslwebApiNotesCreateNoteData, EaslwebApiNotesCreateNoteResponses, EaslwebApiNotesGetNoteData, EaslwebApiNotesGetNoteResponses, EaslwebApiNotesListNotesData, EaslwebApiNotesListNotesResponses, EaslwebApiNotesUpdateNoteData, EaslwebApiNotesUpdateNoteResponses, EaslwebApiProjectsListProjectsData, EaslwebApiProjectsListProjectsResponses, EaslwebApiProjectsListTargetsData, EaslwebApiProjectsListTargetsResponses, EaslwebApiTasksCreateTaskData, EaslwebApiTasksCreateTaskResponses, EaslwebApiTasksGetTaskData, EaslwebApiTasksGetTaskResponses, EaslwebApiTasksListTasksData, EaslwebApiTasksListTasksResponses, EaslwebApiTasksUpdateTaskData, EaslwebApiTasksUpdateTaskResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -149,4 +149,60 @@ export const easlwebApiNotesUpdateNote = <ThrowOnError extends boolean = false>(
         'Content-Type': 'application/json',
         ...options.headers
     }
+});
+
+/**
+ * Dashboard Kpis
+ */
+export const easlwebApiDashboardDashboardKpis = <ThrowOnError extends boolean = false>(options: Options<EaslwebApiDashboardDashboardKpisData, ThrowOnError>): RequestResult<EaslwebApiDashboardDashboardKpisResponses, unknown, ThrowOnError> => (options.client ?? client).get<EaslwebApiDashboardDashboardKpisResponses, unknown, ThrowOnError>({
+    security: [{ name: 'X-MS-CLIENT-PRINCIPAL-NAME', type: 'apiKey' }],
+    url: '/api/dashboard/kpis/',
+    ...options
+});
+
+/**
+ * Sessions By Contract
+ */
+export const easlwebApiDashboardSessionsByContract = <ThrowOnError extends boolean = false>(options: Options<EaslwebApiDashboardSessionsByContractData, ThrowOnError>): RequestResult<EaslwebApiDashboardSessionsByContractResponses, unknown, ThrowOnError> => (options.client ?? client).get<EaslwebApiDashboardSessionsByContractResponses, unknown, ThrowOnError>({
+    security: [{ name: 'X-MS-CLIENT-PRINCIPAL-NAME', type: 'apiKey' }],
+    url: '/api/dashboard/sessions-by-contract/',
+    ...options
+});
+
+/**
+ * Sessions By Clinician
+ */
+export const easlwebApiDashboardSessionsByClinician = <ThrowOnError extends boolean = false>(options: Options<EaslwebApiDashboardSessionsByClinicianData, ThrowOnError>): RequestResult<EaslwebApiDashboardSessionsByClinicianResponses, unknown, ThrowOnError> => (options.client ?? client).get<EaslwebApiDashboardSessionsByClinicianResponses, unknown, ThrowOnError>({
+    security: [{ name: 'X-MS-CLIENT-PRINCIPAL-NAME', type: 'apiKey' }],
+    url: '/api/dashboard/sessions-by-clinician/',
+    ...options
+});
+
+/**
+ * Sessions By Task Type
+ */
+export const easlwebApiDashboardSessionsByTaskType = <ThrowOnError extends boolean = false>(options: Options<EaslwebApiDashboardSessionsByTaskTypeData, ThrowOnError>): RequestResult<EaslwebApiDashboardSessionsByTaskTypeResponses, unknown, ThrowOnError> => (options.client ?? client).get<EaslwebApiDashboardSessionsByTaskTypeResponses, unknown, ThrowOnError>({
+    security: [{ name: 'X-MS-CLIENT-PRINCIPAL-NAME', type: 'apiKey' }],
+    url: '/api/dashboard/sessions-by-task-type/',
+    ...options
+});
+
+/**
+ * Sessions By Project
+ */
+export const easlwebApiDashboardSessionsByProject = <ThrowOnError extends boolean = false>(options: Options<EaslwebApiDashboardSessionsByProjectData, ThrowOnError>): RequestResult<EaslwebApiDashboardSessionsByProjectResponses, unknown, ThrowOnError> => (options.client ?? client).get<EaslwebApiDashboardSessionsByProjectResponses, unknown, ThrowOnError>({
+    security: [{ name: 'X-MS-CLIENT-PRINCIPAL-NAME', type: 'apiKey' }],
+    url: '/api/dashboard/sessions-by-project/',
+    ...options
+});
+
+/**
+ * Contracts Matrix
+ *
+ * Return expandable contract rows with per-project drill-down.
+ */
+export const easlwebApiDashboardContractsMatrix = <ThrowOnError extends boolean = false>(options: Options<EaslwebApiDashboardContractsMatrixData, ThrowOnError>): RequestResult<EaslwebApiDashboardContractsMatrixResponses, unknown, ThrowOnError> => (options.client ?? client).get<EaslwebApiDashboardContractsMatrixResponses, unknown, ThrowOnError>({
+    security: [{ name: 'X-MS-CLIENT-PRINCIPAL-NAME', type: 'apiKey' }],
+    url: '/api/dashboard/contracts-matrix/',
+    ...options
 });

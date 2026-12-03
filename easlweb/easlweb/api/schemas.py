@@ -2,10 +2,8 @@
 
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Optional
 
 from ninja import Schema
-
 
 # --- Lookup / Reference schemas ---
 
@@ -42,7 +40,7 @@ class UserOut(Schema):
     last_name: str
     full_name: str
     user_type: str
-    profession: Optional[str] = None
+    profession: str | None = None
     hours_per_week: float
     assigned_projects: list[ProjectRef] = []
 
@@ -61,8 +59,8 @@ class TargetOut(Schema):
 class ProjectOut(Schema):
     id: int
     name: str
-    contract_name: Optional[str] = None
-    lead_practitioner: Optional[UserRef] = None
+    contract_name: str | None = None
+    lead_practitioner: UserRef | None = None
     chain_borough_required: bool
     targets: list[TargetOut] = []
 
@@ -73,13 +71,13 @@ class ProjectOut(Schema):
 class ClientOut(Schema):
     id: int
     display_name: str
-    first_name: Optional[str] = None
-    last_name: Optional[str] = None
-    alias: Optional[str] = None
+    first_name: str | None = None
+    last_name: str | None = None
+    alias: str | None = None
     identity_status: str
-    dob: Optional[date] = None
-    borough_name: Optional[str] = None
-    chain_id: Optional[str] = None
+    dob: date | None = None
+    borough_name: str | None = None
+    chain_id: str | None = None
 
 
 # --- Task Record schemas ---
@@ -90,13 +88,12 @@ class TaskRecordOut(Schema):
     project: ProjectRef
     clients: list[ClientRef] = []
     staff: UserRef
-    target: Optional[TargetRef] = None
+    target: TargetRef | None = None
     date: datetime
     task_type: str
     interaction_type: str
     details: str
-    sessions_taken: Optional[str] = None
-    duration_mins: int
+    sessions_taken: str | None = None
     is_chargeable: bool
     is_cancelled: bool
 
@@ -104,13 +101,12 @@ class TaskRecordOut(Schema):
 class TaskRecordIn(Schema):
     project_id: int
     client_ids: list[int] = []
-    target_id: Optional[int] = None
+    target_id: int | None = None
     date: datetime
     task_type: str
     interaction_type: str
     details: str = ""
-    sessions_taken: Optional[str] = None
-    duration_mins: int = 0
+    sessions_taken: str | None = None
     is_chargeable: bool = True
     is_cancelled: bool = False
 
@@ -120,20 +116,18 @@ class TaskRecordIn(Schema):
 
 class CaseNoteOut(Schema):
     id: int
-    project: Optional[ProjectRef] = None
+    project: ProjectRef | None = None
     clients: list[ClientRef] = []
     author: UserRef
-    task_record: Optional[TaskRecordOut] = None
+    task_record: TaskRecordOut | None = None
     timestamp: datetime
     category: str
-    risk_level: str
     content: str
 
 
 class CaseNoteIn(Schema):
-    project_id: Optional[int] = None
+    project_id: int | None = None
     client_ids: list[int] = []
-    task_record_id: Optional[int] = None
+    task_record_id: int | None = None
     category: str
-    risk_level: str
     content: str

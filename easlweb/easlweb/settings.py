@@ -20,6 +20,7 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "auditlog",
     "easlweb",
 ]
 
@@ -89,10 +90,11 @@ STATIC_URL = "static/"
 MEDIA_ROOT = BASE_DIR / "media"
 MEDIA_URL = "media/"
 
-# Include the built SPA dist folder so collectstatic picks up JS/CSS
+# Include the built SPA dist folders so collectstatic picks up JS/CSS
 STATICFILES_DIRS = [
     BASE_DIR.parent / "easlui" / "dist" / "static",
     BASE_DIR.parent / "easlui" / "dist",
+    BASE_DIR.parent / "dashboard" / "dist" / "static",
 ]
 
 # Whitenoise: gzip + immutable file caching in production

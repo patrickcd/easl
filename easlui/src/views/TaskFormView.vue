@@ -143,14 +143,6 @@
         @select="onSessionSelect"
       />
 
-      <!-- Duration -->
-      <van-field
-        v-model.number="form.duration_mins"
-        type="digit"
-        label="Duration (mins)"
-        placeholder="0"
-      />
-
       <!-- Details -->
       <van-field
         v-model="form.details"
@@ -207,7 +199,6 @@ const form = ref<TaskRecordIn>({
   interaction_type: '',
   details: '',
   sessions_taken: null,
-  duration_mins: 0,
   is_chargeable: true,
   is_cancelled: false,
 });
@@ -372,8 +363,6 @@ function onInteractionSelect(action: any) {
 function onSessionSelect(action: any) {
   form.value.sessions_taken = action.value as string;
   displaySession.value = action.name;
-  const mins: Record<string, number> = { HALF: 15, FULL: 30, DOUBLE: 60 };
-  form.value.duration_mins = mins[String(action.value)] ?? 0;
   showSessionPicker.value = false;
 }
 
@@ -414,7 +403,6 @@ onMounted(() => {
         interaction_type: task.interaction_type,
         details: task.details,
         sessions_taken: task.sessions_taken,
-        duration_mins: task.duration_mins,
         is_chargeable: task.is_chargeable,
         is_cancelled: task.is_cancelled,
       };

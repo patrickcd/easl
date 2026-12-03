@@ -4,6 +4,7 @@ from ninja import NinjaAPI
 
 from .auth import EasyAuth
 from .clients import router as clients_router
+from .dashboard import router as dashboard_router
 from .me import router as me_router
 from .notes import router as notes_router
 from .projects import router as projects_router
@@ -22,3 +23,4 @@ api.add_router("/projects/", projects_router)
 api.add_router("/clients/", clients_router)
 api.add_router("/task-records/", tasks_router)
 api.add_router("/case-notes/", notes_router)
+api.add_router("/dashboard/", dashboard_router)

@@ -1,3 +1,4 @@
+from auditlog.registry import auditlog
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 
@@ -168,9 +169,6 @@ class TaskRecord(models.Model):
         null=True,
         help_text="Session count from legacy system",
     )
-    duration_mins = models.IntegerField(
-        default=0, help_text="Actual minutes (auto-populated if session count is used)"
-    )
     is_chargeable = models.BooleanField(default=True)
     is_cancelled = models.BooleanField(default=False)
 
@@ -183,12 +181,6 @@ class CaseNote(models.Model):
         CLINICAL = "CLINICAL", "Clinical / Psychiatric"
         HOUSING = "HOUSING", "Housing"
         GENERAL = "GENERAL", "General Social Care"
-
-    class RiskLevel(models.TextChoices):
-        LOW = "LOW", "Low"
-        MEDIUM = "MEDIUM", "Medium"
-        HIGH = "HIGH", "High"
-        CRITICAL = "CRITICAL", "Critical"
 
     project = models.ForeignKey(
         Project,
@@ -215,9 +207,6 @@ class CaseNote(models.Model):
 
     timestamp = models.DateTimeField(auto_now_add=True)
     category = models.CharField(max_length=20, choices=NoteCategory.choices)
-    risk_level = models.CharField(
-        max_length=10, choices=RiskLevel.choices, default=RiskLevel.LOW
-    )
     content = models.TextField()
 
     def __str__(self):
@@ -254,3 +243,9 @@ class CaseNoteAttachment(models.Model):
 
     def __str__(self):
         return self.original_filename
+
+
+
+auditlog.register(CaseNote)
+auditlog.register(CaseNoteAttachment)
+auditlog.register(TaskRecord)

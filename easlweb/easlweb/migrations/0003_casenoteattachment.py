@@ -6,30 +6,67 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('easlweb', '0002_taskrecord_is_cancelled_taskrecord_sessions_taken_and_more'),
+        ("easlweb", "0002_taskrecord_is_cancelled_taskrecord_sessions_taken_and_more"),
     ]
 
     operations = [
         migrations.CreateModel(
-            name='CaseNoteAttachment',
+            name="CaseNoteAttachment",
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('file', models.FileField(upload_to='casenote_attachments/%Y/%m/')),
-                ('original_filename', models.CharField(max_length=255)),
-                ('mime_type', models.CharField(blank=True, max_length=100)),
-                ('size_bytes', models.PositiveIntegerField(blank=True, null=True)),
-                ('description', models.TextField(blank=True)),
-                ('uploaded_at', models.DateTimeField(auto_now_add=True)),
-                ('storage_backend', models.CharField(default='django_filesystem', max_length=50)),
-                ('external_id', models.CharField(blank=True, help_text='SharePoint item ID or blob reference', max_length=255)),
-                ('external_url', models.URLField(blank=True, help_text='Direct link to external storage')),
-                ('case_note', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='attachments', to='easlweb.casenote')),
-                ('uploaded_by', models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.SET_NULL, to=settings.AUTH_USER_MODEL)),
+                (
+                    "id",
+                    models.BigAutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                ("file", models.FileField(upload_to="casenote_attachments/%Y/%m/")),
+                ("original_filename", models.CharField(max_length=255)),
+                ("mime_type", models.CharField(blank=True, max_length=100)),
+                ("size_bytes", models.PositiveIntegerField(blank=True, null=True)),
+                ("description", models.TextField(blank=True)),
+                ("uploaded_at", models.DateTimeField(auto_now_add=True)),
+                (
+                    "storage_backend",
+                    models.CharField(default="django_filesystem", max_length=50),
+                ),
+                (
+                    "external_id",
+                    models.CharField(
+                        blank=True,
+                        help_text="SharePoint item ID or blob reference",
+                        max_length=255,
+                    ),
+                ),
+                (
+                    "external_url",
+                    models.URLField(
+                        blank=True, help_text="Direct link to external storage"
+                    ),
+                ),
+                (
+                    "case_note",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="attachments",
+                        to="easlweb.casenote",
+                    ),
+                ),
+                (
+                    "uploaded_by",
+                    models.ForeignKey(
+                        blank=True,
+                        null=True,
+                        on_delete=django.db.models.deletion.SET_NULL,
+                        to=settings.AUTH_USER_MODEL,
+                    ),
+                ),
             ],
             options={
-                'ordering': ['-uploaded_at'],
+                "ordering": ["-uploaded_at"],
             },
         ),
     ]

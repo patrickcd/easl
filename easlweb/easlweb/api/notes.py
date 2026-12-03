@@ -1,7 +1,5 @@
 """Case Note CRUD endpoints."""
 
-from typing import Optional
-
 from django.shortcuts import get_object_or_404
 from ninja import Query, Router, Schema
 
@@ -16,7 +14,7 @@ router = Router()
 class NoteFilter(Schema):
     mine: bool = True
     limit: int = 50
-    client_id: Optional[int] = None
+    client_id: int | None = None
 
 
 def _note_to_dict(note: CaseNote) -> dict:
@@ -28,8 +26,7 @@ def _note_to_dict(note: CaseNote) -> dict:
             else None
         ),
         "clients": [
-            {"id": c.id, "display_name": c.display_name}
-            for c in note.clients.all()
+            {"id": c.id, "display_name": c.display_name} for c in note.clients.all()
         ],
         "author": {
             "id": note.author_id,
@@ -39,7 +36,6 @@ def _note_to_dict(note: CaseNote) -> dict:
         "task_record": _task_to_dict(note.task_record) if note.task_record else None,
         "timestamp": note.timestamp,
         "category": note.category,
-        "risk_level": note.risk_level,
         "content": note.content,
     }
 

@@ -1,7 +1,6 @@
 """Task Record CRUD endpoints."""
 
 from datetime import datetime
-from typing import Optional
 
 from django.shortcuts import get_object_or_404
 from ninja import Query, Router, Schema
@@ -16,7 +15,7 @@ router = Router()
 class TaskFilter(Schema):
     mine: bool = True
     limit: int = 50
-    project_id: Optional[int] = None
+    project_id: int | None = None
 
 
 def _task_to_dict(task: TaskRecord) -> dict:
@@ -27,8 +26,7 @@ def _task_to_dict(task: TaskRecord) -> dict:
             "name": task.project.name,
         },
         "clients": [
-            {"id": c.id, "display_name": c.display_name}
-            for c in task.clients.all()
+            {"id": c.id, "display_name": c.display_name} for c in task.clients.all()
         ],
         "staff": {
             "id": task.staff_id,
@@ -71,7 +69,9 @@ def list_tasks(request, filters: Query[TaskFilter]):
 @router.get("/{task_id}/", response=TaskRecordOut)
 def get_task(request, task_id: int):
     task = get_object_or_404(
-        TaskRecord.objects.select_related("project", "staff", "target").prefetch_related("clients"),
+        TaskRecord.objects.select_related(
+            "project", "staff", "target"
+        ).prefetch_related("clients"),
         id=task_id,
     )
     return _task_to_dict(task)
@@ -98,8 +98,6 @@ def create_task(request, payload: TaskRecordIn):
         task.target_id = target_id
     if sessions_taken:
         task.sessions_taken = sessions_taken
-        if not data.get("duration_mins"):
-            task.duration_mins = TaskRecord.SESSION_MINUTES.get(sessions_taken, 0)
 
     task.save()
     if client_ids:
@@ -128,8 +126,6 @@ def update_task(request, task_id: int, payload: TaskRecordIn):
         task.target_id = target_id
     if sessions_taken:
         task.sessions_taken = sessions_taken
-        if not data.get("duration_mins"):
-            task.duration_mins = TaskRecord.SESSION_MINUTES.get(sessions_taken, 0)
 
     task.save()
     task.clients.set(client_ids)

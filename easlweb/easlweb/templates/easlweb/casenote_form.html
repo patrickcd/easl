@@ -55,16 +55,6 @@
         </div>
 
         <div class="uk-margin">
-            <label class="uk-form-label" for="{{ form.risk_level.id_for_label }}">Risk Level</label>
-            <div class="uk-form-controls">
-                {{ form.risk_level }}
-            </div>
-            {% if form.risk_level.errors %}
-                <div class="uk-text-danger uk-text-small">{{ form.risk_level.errors }}</div>
-            {% endif %}
-        </div>
-
-        <div class="uk-margin">
             <label class="uk-form-label" for="{{ form.task_record.id_for_label }}">Linked Task</label>
             <div class="uk-form-controls">
                 {{ form.task_record }}
