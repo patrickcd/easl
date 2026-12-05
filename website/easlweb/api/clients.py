@@ -5,7 +5,7 @@ from ninja import Router
 
 from easlweb.models import Client
 
-from .schemas import ClientOut
+from .schemas import ClientOut, ClientIn
 
 router = Router()
 
@@ -37,7 +37,15 @@ def search_clients(request, q: str = ""):
     return [_client_to_dict(c) for c in qs]
 
 
-@router.get("/{client_id}/", response=ClientOut)
-def get_client(request, client_id: int):
-    client = Client.objects.select_related("borough").get(id=client_id)
+@router.post("", response=ClientOut)
+def create_client(request, data: ClientIn):
+    client = Client.objects.create(
+        first_name=data.first_name,
+        last_name=data.last_name,
+        alias=data.alias,
+        identity_status=data.identity_status,
+        dob=data.dob,
+        borough_id=data.borough_id,
+        chain_id=data.chain_id,
+    )
     return _client_to_dict(client)

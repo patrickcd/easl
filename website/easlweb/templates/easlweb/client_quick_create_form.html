@@ -1,0 +1,19 @@
+<div class="uk-padding">
+    <form method="post">
+        {% csrf_token %}
+        {% for field in form %}
+            <div class="uk-margin">
+                <label class="uk-form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                <div class="uk-form-controls">
+                    {{ field }}
+                </div>
+                {% if field.errors %}
+                    <div class="uk-text-danger uk-text-small">{{ field.errors }}</div>
+                {% endif %}
+            </div>
+        {% endfor %}
+        <div class="uk-margin uk-flex uk-flex-right">
+            <button type="submit" class="uk-button uk-button-primary">Create Client</button>
+        </div>
+    </form>
+</div>

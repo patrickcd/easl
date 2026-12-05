@@ -61,7 +61,7 @@ To embed the dashboard in a Django template:
 2. Serve `dist/` from Django at a URL like `/dashboard/`
 3. Wrap in a Django template with auth checks (the API calls use `credentials: 'include'`)
 
-See `../easlweb/easlweb/urls.py` and `../easlweb/easlweb/views.py` for the existing SPA serving pattern to follow.
+See `../website/easlweb/urls.py` and `../website/easlweb/views.py` for the existing SPA serving pattern to follow.
 
 ## Notes
 

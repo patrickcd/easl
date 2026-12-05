@@ -8,7 +8,7 @@
     "dev": "rsbuild",
     "lint": "rslint",
     "preview": "rsbuild preview",
-    "gen-api": "npx @hey-api/openapi-ts -i ../easlui/openapi.json -o src/client"
+    "api:sync": "npx @hey-api/openapi-ts -i openapi.json -o src/client"
   },
   "dependencies": {
     "@hey-api/client-fetch": "^0.13.0",

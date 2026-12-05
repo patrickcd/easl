@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { EaslwebApiClientsGetClientData, EaslwebApiClientsGetClientResponses, EaslwebApiClientsSearchClientsData, EaslwebApiClientsSearchClientsResponses, EaslwebApiDashboardContractsMatrixData, EaslwebApiDashboardContractsMatrixResponses, EaslwebApiDashboardDashboardKpisData, EaslwebApiDashboardDashboardKpisResponses, EaslwebApiDashboardSessionsByClinicianData, EaslwebApiDashboardSessionsByClinicianResponses, EaslwebApiDashboardSessionsByContractData, EaslwebApiDashboardSessionsByContractResponses, EaslwebApiDashboardSessionsByProjectData, EaslwebApiDashboardSessionsByProjectResponses, EaslwebApiDashboardSessionsByTaskTypeData, EaslwebApiDashboardSessionsByTaskTypeResponses, EaslwebApiMeMeData, EaslwebApiMeMeResponses, EaslwebApiNotesCreateNoteData, EaslwebApiNotesCreateNoteResponses, EaslwebApiNotesGetNoteData, EaslwebApiNotesGetNoteResponses, EaslwebApiNotesListNotesData, EaslwebApiNotesListNotesResponses, EaslwebApiNotesUpdateNoteData, EaslwebApiNotesUpdateNoteResponses, EaslwebApiProjectsListProjectsData, EaslwebApiProjectsListProjectsResponses, EaslwebApiProjectsListTargetsData, EaslwebApiProjectsListTargetsResponses, EaslwebApiTasksCreateTaskData, EaslwebApiTasksCreateTaskResponses, EaslwebApiTasksGetTaskData, EaslwebApiTasksGetTaskResponses, EaslwebApiTasksListTasksData, EaslwebApiTasksListTasksResponses, EaslwebApiTasksUpdateTaskData, EaslwebApiTasksUpdateTaskResponses } from './types.gen';
+import type { EaslwebApiClientsCreateClientData, EaslwebApiClientsCreateClientResponses, EaslwebApiClientsSearchClientsData, EaslwebApiClientsSearchClientsResponses, EaslwebApiDashboardContractsMatrixData, EaslwebApiDashboardContractsMatrixResponses, EaslwebApiDashboardDashboardKpisData, EaslwebApiDashboardDashboardKpisResponses, EaslwebApiDashboardSessionsByClinicianData, EaslwebApiDashboardSessionsByClinicianResponses, EaslwebApiDashboardSessionsByContractData, EaslwebApiDashboardSessionsByContractResponses, EaslwebApiDashboardSessionsByProjectData, EaslwebApiDashboardSessionsByProjectResponses, EaslwebApiDashboardSessionsByTaskTypeData, EaslwebApiDashboardSessionsByTaskTypeResponses, EaslwebApiMeMeData, EaslwebApiMeMeResponses, EaslwebApiNotesCreateNoteData, EaslwebApiNotesCreateNoteResponses, EaslwebApiNotesGetNoteData, EaslwebApiNotesGetNoteResponses, EaslwebApiNotesListNotesData, EaslwebApiNotesListNotesResponses, EaslwebApiNotesUpdateNoteData, EaslwebApiNotesUpdateNoteResponses, EaslwebApiProjectsListProjectsData, EaslwebApiProjectsListProjectsResponses, EaslwebApiProjectsListTargetsData, EaslwebApiProjectsListTargetsResponses, EaslwebApiTasksCreateTaskData, EaslwebApiTasksCreateTaskResponses, EaslwebApiTasksGetTaskData, EaslwebApiTasksGetTaskResponses, EaslwebApiTasksListTasksData, EaslwebApiTasksListTasksResponses, EaslwebApiTasksUpdateTaskData, EaslwebApiTasksUpdateTaskResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -55,12 +55,16 @@ export const easlwebApiClientsSearchClients = <ThrowOnError extends boolean = fa
 });
 
 /**
- * Get Client
+ * Create Client
  */
-export const easlwebApiClientsGetClient = <ThrowOnError extends boolean = false>(options: Options<EaslwebApiClientsGetClientData, ThrowOnError>): RequestResult<EaslwebApiClientsGetClientResponses, unknown, ThrowOnError> => (options.client ?? client).get<EaslwebApiClientsGetClientResponses, unknown, ThrowOnError>({
+export const easlwebApiClientsCreateClient = <ThrowOnError extends boolean = false>(options: Options<EaslwebApiClientsCreateClientData, ThrowOnError>): RequestResult<EaslwebApiClientsCreateClientResponses, unknown, ThrowOnError> => (options.client ?? client).post<EaslwebApiClientsCreateClientResponses, unknown, ThrowOnError>({
     security: [{ name: 'X-MS-CLIENT-PRINCIPAL-NAME', type: 'apiKey' }],
-    url: '/api/clients/{client_id}/',
-    ...options
+    url: '/api/clients/',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
 
 /**

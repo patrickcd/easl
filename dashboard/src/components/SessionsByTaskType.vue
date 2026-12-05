@@ -1,5 +1,6 @@
 <template>
   <BaseChart
+    :key="dataStore.dataVersion"
     title="Sessions by Task Type"
     :data="chartData"
   />

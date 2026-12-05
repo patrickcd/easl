@@ -68,6 +68,16 @@ class ProjectOut(Schema):
 # --- Client schemas ---
 
 
+class ClientIn(Schema):
+    first_name: str | None = None
+    last_name: str | None = None
+    alias: str
+    identity_status: str = "alias"
+    dob: date | None = None
+    borough_id: int | None = None
+    chain_id: str | None = None
+
+
 class ClientOut(Schema):
     id: int
     display_name: str

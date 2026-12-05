@@ -17,6 +17,7 @@ from easlweb.views import (
     TaskRecordListView,
     attachment_download,
     client_search,
+    client_quick_create,
     serve_dashboard,
     serve_spa,
     target_options,
@@ -37,6 +38,7 @@ urlpatterns = [
     ),
     path("targets/options/", target_options, name="target-options"),
     path("clients/search/", client_search, name="client-search"),
+    path("clients/quick-create/", client_quick_create, name="client-quick-create"),
     path(
         "reports/project-hours/",
         ProjectHoursReportView.as_view(),

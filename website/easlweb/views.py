@@ -12,7 +12,7 @@ from django.http import FileResponse, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
-from django.utils.html import escape
+from django.utils.html import escape, escapejs
 from django.views.generic import CreateView, ListView, TemplateView
 
 from easlweb.models import (
@@ -234,19 +234,54 @@ class CaseNoteCreateView(LoginRequiredMixin, CreateView):
         client_ids = [int(x) for x in client_ids_str.split(",") if x.strip()]
         self.object.clients.set(client_ids)
 
-        # Handle file attachments
-        for uploaded in self.request.FILES.getlist("attachments"):
-            CaseNoteAttachment.objects.create(
-                case_note=self.object,
-                file=uploaded,
-                original_filename=uploaded.name,
-                mime_type=uploaded.content_type
-                or mimetypes.guess_type(uploaded.name)[0]
-                or "",
-                size_bytes=uploaded.size,
-                uploaded_by=self.request.user,
-            )
         return response
+
+
+class ClientQuickCreateForm(forms.Form):
+    alias = forms.CharField(max_length=255, required=True, widget=forms.TextInput(attrs={'class': 'uk-input'}))
+    first_name = forms.CharField(max_length=100, required=False, widget=forms.TextInput(attrs={'class': 'uk-input'}))
+    last_name = forms.CharField(max_length=100, required=False, widget=forms.TextInput(attrs={'class': 'uk-input'}))
+
+
+@login_required
+def client_quick_create(request):
+    if request.method == "POST":
+        form = ClientQuickCreateForm(request.POST)
+        if form.is_valid():
+            client = Client.objects.create(
+                alias=form.cleaned_data["alias"],
+                first_name=form.cleaned_data.get("first_name"),
+                last_name=form.cleaned_data.get("last_name"),
+                identity_status="alias",
+            )
+            return HttpResponse(f"""
+                <div class="uk-alert-success" uk-alert>
+                    <p>Client created!</p>
+                </div>
+                <script>
+                    (function() {{
+                        const newId = {client.id};
+                        const newName = "{escapejs(client.display_name)}";
+                        window._clientNames = window._clientNames || {{}};
+                        window._clientNames[newId] = newName;
+                        const ids = getClientIds();
+                        if (!ids.includes(newId)) {{
+                            ids.push(newId);
+                            setClientIds(ids);
+                        }}
+                        UIkit.modal('#quick-create-modal').hide();
+                    }})();
+                </script>
+            """)
+    else:
+        form = ClientQuickCreateForm()
+        from django.template.loader import render_to_string
+        context = {'form': form}
+        html = render_to_string('easlweb/client_quick_create_form.html', context, request=request)
+        return HttpResponse(html)
+
+    return HttpResponse("<p class='uk-text-danger'>Invalid form submission.</p>")
+
 
 
 # --- HTMX helpers ---
@@ -273,7 +308,7 @@ def target_options(request):
 def client_search(request):
     q = request.GET.get("client_search", "").strip()
     if len(q) < 2:
-        return HttpResponse("<p><em>Type at least 2 characters…</em></p>")
+        return HttpResponse("<p><em class='uk-text-muted'>Type at least 2 characters…</em></p>")
 
     clients = Client.objects.filter(
         models.Q(first_name__icontains=q)
@@ -283,7 +318,14 @@ def client_search(request):
     )[:10]
 
     if not clients:
-        return HttpResponse("<p><em>No clients found.</em></p>")
+        return HttpResponse(
+            f'<p><em class="uk-text-muted">No clients found. '\
+            f'<button type="button" class="uk-button uk-button-text uk-margin-small-left" '\
+            f'hx-get="{reverse("client-quick-create")}" '\
+            f'hx-target="#quick-create-modal-content" '\
+            f'onclick="UIkit.modal(\'#quick-create-modal\').show()">Create \'{escape(q)}\'?</button>' \
+            f'</em></p>'
+        )
 
     html = '<ul class="client-results">'
     for c in clients:

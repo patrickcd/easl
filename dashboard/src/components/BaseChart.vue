@@ -6,8 +6,29 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onBeforeUnmount, watch } from 'vue';
-import { Chart, ChartData, ChartOptions } from 'chart.js';
+import { ref, onMounted, onBeforeUnmount } from 'vue';
+import {
+  Chart,
+  ChartData,
+  ChartOptions,
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  BarController,
+  Title,
+  Tooltip,
+  Legend,
+} from 'chart.js';
+
+Chart.register(
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  BarController,
+  Title,
+  Tooltip,
+  Legend,
+);
 
 const props = defineProps<{
   title: string;
@@ -18,12 +39,8 @@ const props = defineProps<{
 const canvasRef = ref<HTMLCanvasElement | null>(null);
 let chart: Chart | null = null;
 
-function createChart() {
+onMounted(() => {
   if (!canvasRef.value) return;
-
-  const basePlugins = {
-    legend: { display: false },
-  };
 
   const defaults: ChartOptions = {
     responsive: true,
@@ -51,7 +68,10 @@ function createChart() {
         },
       },
     },
-    plugins: { ...basePlugins, ...(props.options?.plugins || {}), tooltip: { enabled: true } } as any,
+    plugins: {
+      legend: { display: false },
+      tooltip: { enabled: true },
+    },
   };
 
   chart = new Chart(canvasRef.value, {
@@ -59,24 +79,11 @@ function createChart() {
     data: props.data,
     options: { ...defaults, ...props.options } as ChartOptions,
   });
-}
-
-onMounted(createChart);
+});
 
 onBeforeUnmount(() => {
   chart?.destroy();
 });
-
-watch(
-  () => props.data,
-  (newData) => {
-    if (chart) {
-      chart.data = newData;
-      chart.update();
-    }
-  },
-  { deep: true }
-);
 </script>
 
 <style scoped>

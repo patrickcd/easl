@@ -51,13 +51,19 @@
         placeholder="Search and add clients..."
         @update:model-value="onClientSearch"
       />
-      <van-cell-group v-if="clientResults.length" inset>
+      <van-cell-group v-if="clientResults.length || showCreateClientPrompt" inset>
         <van-cell
           v-for="c in clientResults"
           :key="c.id"
           :title="c.display_name"
           clickable
           @click="addClient(c)"
+        />
+        <van-cell
+          v-if="showCreateClientPrompt"
+          title="No clients found. Create new?"
+          is-link
+          @click="showCreateClientPopup = true"
         />
       </van-cell-group>
       <van-cell-group v-if="selectedClients.length" inset class="selected-clients">
@@ -168,6 +174,22 @@
         </van-button>
       </div>
     </van-form>
+
+    <!-- Create New Client Popup -->
+    <van-popup v-model:show="showCreateClientPopup" round position="bottom" :style="{ height: 'auto' }">
+      <div style="padding: 16px;">
+        <h3 style="margin-top: 0;">New Client</h3>
+        <van-form @submit="onSubmitNewClient">
+          <van-field v-model="newClient.alias" label="Alias" required placeholder="e.g. Street name" />
+          <van-field v-model="newClient.first_name" label="First Name" />
+          <van-field v-model="newClient.last_name" label="Last Name" />
+          <div class="actions" style="margin-top: 20px;">
+            <van-button block type="primary" native-type="submit" :loading="isCreatingClient">Create</van-button>
+            <van-button block plain @click="showCreateClientPopup = false" style="margin-top: 8px;">Cancel</van-button>
+          </div>
+        </van-form>
+      </div>
+    </van-popup>
   </div>
 </template>
 
@@ -177,8 +199,8 @@ import { useRoute, useRouter } from 'vue-router';
 import { showToast } from 'vant';
 import { useTaskStore } from '@/stores/tasks';
 import { useProjectStore } from '@/stores/projects';
-import { easlwebApiClientsSearchClients } from '@/client/sdk.gen';
-import type { TaskRecordIn, ClientRef } from '@/client/types.gen';
+import { easlwebApiClientsSearchClients, easlwebApiClientsCreateClient } from '@/client/sdk.gen';
+import type { TaskRecordIn, ClientRef, ClientIn } from '@/client/types.gen';
 
 const router = useRouter();
 const route = useRoute();
@@ -218,6 +240,17 @@ const showDatePicker = ref(false);
 const showTaskTypePicker = ref(false);
 const showInteractionPicker = ref(false);
 const showSessionPicker = ref(false);
+const showCreateClientPopup = ref(false);
+const isCreatingClient = ref(false);
+
+// New Client Form State
+const newClient = ref<ClientIn>({
+  alias: '',
+  first_name: '',
+  last_name: '',
+});
+
+const showCreateClientPrompt = computed(() => clientQuery.value.length >= 2 && clientResults.value.length === 0);
 
 // Date picker
 const datePickerValue = ref<string[]>([
@@ -323,6 +356,24 @@ async function onClientSearch(val: string) {
     clientResults.value = data ?? [];
   } catch {
     clientResults.value = [];
+  }
+}
+
+async function onSubmitNewClient() {
+  isCreatingClient.value = true;
+  try {
+    const { data } = await easlwebApiClientsCreateClient({ body: newClient.value });
+    if (data) {
+      addClient(data);
+      showToast('Client created');
+      showCreateClientPopup.value = false;
+      // Reset form
+      newClient.value = { alias: '', first_name: '', last_name: '' };
+    }
+  } catch (e: any) {
+    showToast(e.message || 'Failed to create client');
+  } finally {
+    isCreatingClient.value = false;
   }
 }
 

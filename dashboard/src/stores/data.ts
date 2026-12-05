@@ -26,6 +26,7 @@ export const useDashboardDataStore = defineStore('dashboardData', () => {
   const sessionsByClinician = ref<LabelValue[]>([]);
   const sessionsByTaskType = ref<LabelValue[]>([]);
   const sessionsByProject = ref<LabelValue[]>([]);
+  const dataVersion = ref(0);
 
   // Table data — populated from API
   const contractTableData = ref<Array<{
@@ -86,6 +87,8 @@ export const useDashboardDataStore = defineStore('dashboardData', () => {
       }
     } catch (e) {
       console.error('Failed to fetch chart data:', e);
+    } finally {
+      dataVersion.value++;
     }
   }
 
@@ -124,6 +127,7 @@ export const useDashboardDataStore = defineStore('dashboardData', () => {
     sessionsByClinician,
     sessionsByTaskType,
     sessionsByProject,
+    dataVersion,
     contractTableData,
     toggleRow,
     totals,

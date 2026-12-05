@@ -178,6 +178,40 @@ export type ClientOut = {
 };
 
 /**
+ * ClientIn
+ */
+export type ClientIn = {
+    /**
+     * First Name
+     */
+    first_name?: string | null;
+    /**
+     * Last Name
+     */
+    last_name?: string | null;
+    /**
+     * Alias
+     */
+    alias: string;
+    /**
+     * Identity Status
+     */
+    identity_status?: string;
+    /**
+     * Dob
+     */
+    dob?: string | null;
+    /**
+     * Borough Id
+     */
+    borough_id?: number | null;
+    /**
+     * Chain Id
+     */
+    chain_id?: string | null;
+};
+
+/**
  * TaskFilter
  */
 export type TaskFilter = {
@@ -643,26 +677,21 @@ export type EaslwebApiClientsSearchClientsResponses = {
 
 export type EaslwebApiClientsSearchClientsResponse = EaslwebApiClientsSearchClientsResponses[keyof EaslwebApiClientsSearchClientsResponses];
 
-export type EaslwebApiClientsGetClientData = {
-    body?: never;
-    path: {
-        /**
-         * Client Id
-         */
-        client_id: number;
-    };
+export type EaslwebApiClientsCreateClientData = {
+    body: ClientIn;
+    path?: never;
     query?: never;
-    url: '/api/clients/{client_id}/';
+    url: '/api/clients/';
 };
 
-export type EaslwebApiClientsGetClientResponses = {
+export type EaslwebApiClientsCreateClientResponses = {
     /**
      * OK
      */
     200: ClientOut;
 };
 
-export type EaslwebApiClientsGetClientResponse = EaslwebApiClientsGetClientResponses[keyof EaslwebApiClientsGetClientResponses];
+export type EaslwebApiClientsCreateClientResponse = EaslwebApiClientsCreateClientResponses[keyof EaslwebApiClientsCreateClientResponses];
 
 export type EaslwebApiTasksListTasksData = {
     body?: never;

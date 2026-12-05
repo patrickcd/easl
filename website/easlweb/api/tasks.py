@@ -46,7 +46,6 @@ def _task_to_dict(task: TaskRecord) -> dict:
         "interaction_type": task.interaction_type,
         "details": task.details,
         "sessions_taken": task.sessions_taken,
-        "duration_mins": task.duration_mins,
         "is_chargeable": task.is_chargeable,
         "is_cancelled": task.is_cancelled,
     }

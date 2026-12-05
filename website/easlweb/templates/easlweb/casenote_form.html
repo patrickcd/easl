@@ -1,12 +1,12 @@
 {% extends "easlweb/base.html" %}
 
-{% block title %}New Task Record — EASL Portal{% endblock %}
+{% block title %}New Case Note — EASL Portal{% endblock %}
 
 {% block content %}
-<h1 class="uk-heading-small">Log Task Record</h1>
+<h1 class="uk-heading-small">Write Case Note</h1>
 
 <div class="uk-card uk-card-default uk-card-body">
-    <form method="post" class="uk-form-stacked">
+    <form method="post" enctype="multipart/form-data" class="uk-form-stacked">
         {% csrf_token %}
 
         <div class="uk-margin">
@@ -45,84 +45,47 @@
         </div>
 
         <div class="uk-margin">
-            <label class="uk-form-label" for="{{ form.target.id_for_label }}">Target</label>
+            <label class="uk-form-label" for="{{ form.category.id_for_label }}">Category</label>
             <div class="uk-form-controls">
-                {{ form.target }}
+                {{ form.category }}
             </div>
-            {% if form.target.errors %}
-                <div class="uk-text-danger uk-text-small">{{ form.target.errors }}</div>
+            {% if form.category.errors %}
+                <div class="uk-text-danger uk-text-small">{{ form.category.errors }}</div>
             {% endif %}
         </div>
 
         <div class="uk-margin">
-            <label class="uk-form-label" for="{{ form.date.id_for_label }}">Date</label>
+            <label class="uk-form-label" for="{{ form.task_record.id_for_label }}">Linked Task</label>
             <div class="uk-form-controls">
-                {{ form.date }}
+                {{ form.task_record }}
             </div>
-            {% if form.date.errors %}
-                <div class="uk-text-danger uk-text-small">{{ form.date.errors }}</div>
+            {% if form.task_record.errors %}
+                <div class="uk-text-danger uk-text-small">{{ form.task_record.errors }}</div>
             {% endif %}
         </div>
 
         <div class="uk-margin">
-            <label class="uk-form-label" for="{{ form.task_type.id_for_label }}">Task Type</label>
+            <label class="uk-form-label" for="{{ form.content.id_for_label }}">Content</label>
             <div class="uk-form-controls">
-                {{ form.task_type }}
+                {{ form.content }}
             </div>
-            {% if form.task_type.errors %}
-                <div class="uk-text-danger uk-text-small">{{ form.task_type.errors }}</div>
+            {% if form.content.errors %}
+                <div class="uk-text-danger uk-text-small">{{ form.content.errors }}</div>
             {% endif %}
         </div>
 
         <div class="uk-margin">
-            <label class="uk-form-label" for="{{ form.interaction_type.id_for_label }}">Interaction Type</label>
-            <div class="uk-form-controls">
-                {{ form.interaction_type }}
+            <label class="uk-form-label" for="id_attachments">Attachments</label>
+            <div uk-form-custom="target: true">
+                <input type="file" name="attachments" id="id_attachments" multiple>
+                <input class="uk-input uk-form-width-medium" type="text" placeholder="Select files…" disabled>
             </div>
-            {% if form.interaction_type.errors %}
-                <div class="uk-text-danger uk-text-small">{{ form.interaction_type.errors }}</div>
-            {% endif %}
+            <p class="uk-text-meta uk-margin-remove-bottom">Hold Ctrl/Cmd to select multiple files.</p>
         </div>
-
-        <div class="uk-margin">
-            <label class="uk-form-label" for="{{ form.sessions_taken.id_for_label }}">Sessions Taken</label>
-            <div class="uk-form-controls">
-                {{ form.sessions_taken }}
-            </div>
-            {% if form.sessions_taken.errors %}
-                <div class="uk-text-danger uk-text-small">{{ form.sessions_taken.errors }}</div>
-            {% endif %}
-        </div>
-
-        <div class="uk-margin">
-            <label class="uk-form-label" for="{{ form.details.id_for_label }}">Details</label>
-            <div class="uk-form-controls">
-                {{ form.details }}
-            </div>
-            {% if form.details.errors %}
-                <div class="uk-text-danger uk-text-small">{{ form.details.errors }}</div>
-            {% endif %}
-        </div>
-
-        <div class="uk-margin uk-grid-small uk-child-width-auto uk-grid">
-            <label class="uk-form-label uk-width-1-1">Chargeable</label>
-            <label>{{ form.is_chargeable }} {{ form.is_chargeable.label }}</label>
-        </div>
-        {% if form.is_chargeable.errors %}
-            <div class="uk-text-danger uk-text-small">{{ form.is_chargeable.errors }}</div>
-        {% endif %}
-
-        <div class="uk-margin uk-grid-small uk-child-width-auto uk-grid">
-            <label class="uk-form-label uk-width-1-1">Cancelled</label>
-            <label>{{ form.is_cancelled }} {{ form.is_cancelled.label }}</label>
-        </div>
-        {% if form.is_cancelled.errors %}
-            <div class="uk-text-danger uk-text-small">{{ form.is_cancelled.errors }}</div>
-        {% endif %}
 
         <div class="uk-margin uk-flex uk-flex-right uk-flex-middle uk-gap-small">
-            <a href="{% url 'home' %}" class="uk-button uk-button-default">Cancel</a>
-            <button type="submit" class="uk-button uk-button-primary">Save Task Record</button>
+            <a href="{% url 'note-list' %}" class="uk-button uk-button-default">Cancel</a>
+            <button type="submit" class="uk-button uk-button-primary">Save Case Note</button>
         </div>
     </form>
 </div>
@@ -171,7 +134,6 @@ function clearClient() {
     document.getElementById('client-search').value = '';
     document.getElementById('client-results').innerHTML = '';
 }
-// Seed any pre-selected client names from Django template
 {% if selected_clients %}
 window._clientNames = window._clientNames || {};
 {% for c in selected_clients %}
@@ -179,4 +141,12 @@ window._clientNames[{{ c.id }}] = "{{ c.display_name|escapejs }}";
 {% endfor %}
 {% endif %}
 </script>
+
+<div id="quick-create-modal" uk-modal>
+    <div class="uk-modal-dialog uk-modal-body">
+        <h2 class="uk-modal-title">Create Client</h2>
+        <div id="quick-create-modal-content"></div>
+        <button class="uk-modal-close-default" type="button" uk-close></button>
+    </div>
+</div>
 {% endblock %}
