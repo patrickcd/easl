@@ -9,7 +9,9 @@ from easlweb.api import api
 from easlweb.views import (
     BoroughReportView,
     CaseNoteCreateView,
+    CaseNoteDetailView,
     CaseNoteListView,
+    CaseNoteUpdateView,
     DashboardView,
     HomeView,
     ProjectHoursReportView,
@@ -20,7 +22,6 @@ from easlweb.views import (
     client_quick_create,
     serve_dashboard,
     serve_spa,
-    target_options,
 )
 
 urlpatterns = [
@@ -31,12 +32,13 @@ urlpatterns = [
     path("task/new/", TaskRecordCreateView.as_view(), name="task-create"),
     path("notes/", CaseNoteListView.as_view(), name="note-list"),
     path("notes/new/", CaseNoteCreateView.as_view(), name="note-create"),
+    path("notes/<int:pk>/", CaseNoteDetailView.as_view(), name="note-detail"),
+    path("notes/<int:pk>/edit/", CaseNoteUpdateView.as_view(), name="note-edit"),
     path(
         "attachments/<int:pk>/download/",
         attachment_download,
         name="attachment-download",
     ),
-    path("targets/options/", target_options, name="target-options"),
     path("clients/search/", client_search, name="client-search"),
     path("clients/quick-create/", client_quick_create, name="client-quick-create"),
     path(

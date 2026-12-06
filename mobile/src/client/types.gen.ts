@@ -244,20 +244,6 @@ export type ClientRef = {
 };
 
 /**
- * TargetRef
- */
-export type TargetRef = {
-    /**
-     * Id
-     */
-    id: number;
-    /**
-     * Name
-     */
-    name: string;
-};
-
-/**
  * TaskRecordOut
  */
 export type TaskRecordOut = {
@@ -271,7 +257,6 @@ export type TaskRecordOut = {
      */
     clients?: Array<ClientRef>;
     staff: UserRef;
-    target?: TargetRef | null;
     /**
      * Date
      */
@@ -292,14 +277,6 @@ export type TaskRecordOut = {
      * Sessions Taken
      */
     sessions_taken?: string | null;
-    /**
-     * Is Chargeable
-     */
-    is_chargeable: boolean;
-    /**
-     * Is Cancelled
-     */
-    is_cancelled: boolean;
 };
 
 /**
@@ -314,10 +291,6 @@ export type TaskRecordIn = {
      * Client Ids
      */
     client_ids?: Array<number>;
-    /**
-     * Target Id
-     */
-    target_id?: number | null;
     /**
      * Date
      */
@@ -338,14 +311,6 @@ export type TaskRecordIn = {
      * Sessions Taken
      */
     sessions_taken?: string | null;
-    /**
-     * Is Chargeable
-     */
-    is_chargeable?: boolean;
-    /**
-     * Is Cancelled
-     */
-    is_cancelled?: boolean;
 };
 
 /**

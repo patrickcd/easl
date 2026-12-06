@@ -53,6 +53,18 @@ Whenever you modify the backend API, run this command from the project root to r
 ./sync-api.sh
 ```
 
+### Full Deployment Pipeline
+
+After modifying the backend or syncing the API, you must rebuild the frontend assets and tell Django to collect them. The following sequence ensures the deployed files match the latest code:
+
+1.  **Sync API**: `./sync-api.sh` (Updates TypeScript types from the OpenAPI spec).
+2.  **Build Frontend**: 
+    *   `cd mobile && npm run build`
+    *   `cd dashboard && npm run build`
+3.  **Collect Static Assets**: `cd website && python manage.py collectstatic`
+
+This completes the chain: **Backend Logic** $\rightarrow$ **OpenAPI Spec** $\rightarrow$ **TypeScript Types** $\rightarrow$ **Compiled JS/CSS** $\rightarrow$ **Django Static Files**.
+
 ---
 
 ## High-Level Architecture

@@ -45,7 +45,6 @@ export const useTaskStore = defineStore('tasks', () => {
         project: { id: d.payload.project_id, name: 'Draft' } as TaskRecordOut['project'],
         clients: (d.payload.client_ids ?? []).map((cid: number) => ({ id: cid, display_name: 'Draft' }) as ClientRef),
         staff: { id: 0, username: 'You', full_name: 'You' } as TaskRecordOut['staff'],
-        target: d.payload.target_id ? ({ id: d.payload.target_id, name: 'Draft' } as TaskRecordOut['target']) : null,
         isDraft: true,
         date: d.payload.date,
       }));

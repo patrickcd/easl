@@ -1,5 +1,5 @@
 <div class="uk-padding">
-    <form method="post">
+    <form method="post" hx-post="{% url 'client-quick-create' %}" hx-target="#quick-create-modal-content">
         {% csrf_token %}
         {% for field in form %}
             <div class="uk-margin">

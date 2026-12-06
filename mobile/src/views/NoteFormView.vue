@@ -46,7 +46,7 @@
           v-if="showCreateClientPrompt"
           title="No clients found. Create new?"
           is-link
-          @click="showCreateClientPopup = true"
+          @click="onOpenCreateClientPopup"
         />
       </van-cell-group>
       <van-cell-group v-if="selectedClients.length" inset class="selected-clients">
@@ -181,7 +181,7 @@ const showCreateClientPopup = ref(false);
 const isCreatingClient = ref(false);
 
 // New Client Form State
-const newClient = ref<ClientIn>({
+const newClient = ref<ClientIn & { first_name: string; last_name: string }>({
   alias: '',
   first_name: '',
   last_name: '',
@@ -238,6 +238,31 @@ async function onSubmitNewClient() {
   } finally {
     isCreatingClient.value = false;
   }
+}
+
+function onOpenCreateClientPopup() {
+  const query = clientQuery.value.trim();
+  const parts = query.split(/\s+/);
+
+  let alias = '';
+  let firstName = '';
+  let lastName = '';
+
+  if (parts.length === 1 && parts[0] !== '') {
+    alias = parts[0];
+  } else if (parts.length >= 2) {
+    firstName = parts[0];
+    lastName = parts.slice(1).join(' ');
+    alias = query; // Use full query as alias to satisfy required field
+  }
+
+  newClient.value = {
+    alias,
+    first_name: firstName,
+    last_name: lastName,
+  };
+
+  showCreateClientPopup.value = true;
 }
 
 function addClient(client: ClientRef) {

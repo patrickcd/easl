@@ -187,7 +187,6 @@ class TaskRecordAdmin(AuditlogHistoryAdminMixin, admin.ModelAdmin):
         "project",
         "task_type",
         "staff",
-        "is_chargeable",
     )
     list_filter = ("task_type", "interaction_type", "project", "staff", "date")
     search_fields = ("details",)

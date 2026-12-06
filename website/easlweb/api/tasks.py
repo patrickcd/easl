@@ -33,28 +33,18 @@ def _task_to_dict(task: TaskRecord) -> dict:
             "username": task.staff.username,
             "full_name": task.staff.get_full_name() or task.staff.username,
         },
-        "target": (
-            {
-                "id": task.target_id,
-                "name": task.target.name,
-            }
-            if task.target_id
-            else None
-        ),
         "date": task.date,
         "task_type": task.task_type,
         "interaction_type": task.interaction_type,
         "details": task.details,
         "sessions_taken": task.sessions_taken,
-        "is_chargeable": task.is_chargeable,
-        "is_cancelled": task.is_cancelled,
     }
 
 
 @router.get("", response=list[TaskRecordOut])
 def list_tasks(request, filters: Query[TaskFilter]):
     qs = (
-        TaskRecord.objects.select_related("project", "staff", "target")
+        TaskRecord.objects.select_related("project", "staff")
         .prefetch_related("clients")
         .order_by("-date")
     )
@@ -69,7 +59,7 @@ def list_tasks(request, filters: Query[TaskFilter]):
 def get_task(request, task_id: int):
     task = get_object_or_404(
         TaskRecord.objects.select_related(
-            "project", "staff", "target"
+            "project", "staff"
         ).prefetch_related("clients"),
         id=task_id,
     )
@@ -83,7 +73,6 @@ def create_task(request, payload: TaskRecordIn):
 
     project_id = data.pop("project_id")
     client_ids = data.pop("client_ids", [])
-    target_id = data.pop("target_id", None)
     sessions_taken = data.pop("sessions_taken", None)
     date_val: datetime = data.pop("date")
 
@@ -93,8 +82,6 @@ def create_task(request, payload: TaskRecordIn):
         date=date_val,
         **data,
     )
-    if target_id is not None:
-        task.target_id = target_id
     if sessions_taken:
         task.sessions_taken = sessions_taken
 
@@ -112,7 +99,6 @@ def update_task(request, task_id: int, payload: TaskRecordIn):
 
     project_id = data.pop("project_id")
     client_ids = data.pop("client_ids", [])
-    target_id = data.pop("target_id", None)
     sessions_taken = data.pop("sessions_taken", None)
     date_val: datetime = data.pop("date")
 
@@ -121,8 +107,6 @@ def update_task(request, task_id: int, payload: TaskRecordIn):
 
     task.project_id = project_id
     task.date = date_val
-    if target_id is not None:
-        task.target_id = target_id
     if sessions_taken:
         task.sessions_taken = sessions_taken
 

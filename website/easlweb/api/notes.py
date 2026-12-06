@@ -47,7 +47,6 @@ def list_notes(request, filters: Query[NoteFilter]):
             "project",
             "author",
             "task_record__project",
-            "task_record__target",
             "task_record__staff",
         )
         .prefetch_related("clients", "attachments")
@@ -67,7 +66,6 @@ def get_note(request, note_id: int):
             "project",
             "author",
             "task_record__project",
-            "task_record__target",
             "task_record__staff",
         ).prefetch_related("clients"),
         id=note_id,

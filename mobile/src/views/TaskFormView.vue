@@ -28,22 +28,6 @@
         />
       </van-popup>
 
-      <!-- Target -->
-      <van-field
-        v-model="displayTarget"
-        is-link
-        readonly
-        label="Target"
-        placeholder="Select target (optional)"
-        @click="onTargetClick"
-      />
-      <van-action-sheet
-        v-model:show="showTargetPicker"
-        title="Select target"
-        :actions="targetActions"
-        @select="onTargetSelect"
-      />
-
       <!-- Client search (multi-select) -->
       <van-field
         v-model="clientQuery"
@@ -63,7 +47,7 @@
           v-if="showCreateClientPrompt"
           title="No clients found. Create new?"
           is-link
-          @click="showCreateClientPopup = true"
+          @click="onOpenCreateClientPopup"
         />
       </van-cell-group>
       <van-cell-group v-if="selectedClients.length" inset class="selected-clients">
@@ -161,13 +145,6 @@
         show-word-limit
       />
 
-      <!-- Chargeable -->
-      <van-cell center title="Chargeable">
-        <template #right-icon>
-          <van-switch v-model="form.is_chargeable" />
-        </template>
-      </van-cell>
-
       <div class="actions">
         <van-button round block type="primary" native-type="submit" :loading="saving">
           {{ isEdit ? 'Update' : 'Save' }}
@@ -215,19 +192,15 @@ const saving = ref(false);
 const form = ref<TaskRecordIn>({
   project_id: 0,
   client_ids: [],
-  target_id: null,
   date: new Date().toISOString(),
   task_type: '',
   interaction_type: '',
   details: '',
   sessions_taken: null,
-  is_chargeable: true,
-  is_cancelled: false,
 });
 
 // Display helpers
 const displayProject = ref('');
-const displayTarget = ref('');
 const displayDate = ref('');
 const displayTaskType = ref('');
 const displayInteractionType = ref('');
@@ -235,7 +208,6 @@ const displaySession = ref('');
 
 // Visibility
 const showProjectPicker = ref(false);
-const showTargetPicker = ref(false);
 const showDatePicker = ref(false);
 const showTaskTypePicker = ref(false);
 const showInteractionPicker = ref(false);
@@ -244,7 +216,7 @@ const showCreateClientPopup = ref(false);
 const isCreatingClient = ref(false);
 
 // New Client Form State
-const newClient = ref<ClientIn>({
+const newClient = ref<ClientIn & { first_name: string; last_name: string }>({
   alias: '',
   first_name: '',
   last_name: '',
@@ -303,11 +275,6 @@ const projectColumns = computed(() =>
   projectStore.projects.map((p) => ({ text: p.name, value: p.id }))
 );
 
-const targetActions = computed(() => {
-  const proj = projectStore.projects.find((p) => p.id === form.value.project_id);
-  return (proj?.targets ?? []).map((t) => ({ name: t.name, value: t.id }));
-});
-
 const taskTypeActions = computed(() =>
   taskTypeOptions.map((o) => ({ name: o.text, value: o.value }))
 );
@@ -326,24 +293,8 @@ function onProjectConfirm({ selectedOptions }: any) {
   if (proj) {
     form.value.project_id = proj.id;
     displayProject.value = proj.name;
-    form.value.target_id = null;
-    displayTarget.value = '';
   }
   showProjectPicker.value = false;
-}
-
-function onTargetClick() {
-  if (!form.value.project_id) {
-    showToast('Select a project first');
-    return;
-  }
-  showTargetPicker.value = true;
-}
-
-function onTargetSelect(action: any) {
-  form.value.target_id = action.value as number;
-  displayTarget.value = action.name;
-  showTargetPicker.value = false;
 }
 
 async function onClientSearch(val: string) {
@@ -375,6 +326,31 @@ async function onSubmitNewClient() {
   } finally {
     isCreatingClient.value = false;
   }
+}
+
+function onOpenCreateClientPopup() {
+  const query = clientQuery.value.trim();
+  const parts = query.split(/\s+/);
+
+  let alias = '';
+  let firstName = '';
+  let lastName = '';
+
+  if (parts.length === 1 && parts[0] !== '') {
+    alias = parts[0];
+  } else if (parts.length >= 2) {
+    firstName = parts[0];
+    lastName = parts.slice(1).join(' ');
+    alias = query; // Use full query as alias to satisfy required field
+  }
+
+  newClient.value = {
+    alias,
+    first_name: firstName,
+    last_name: lastName,
+  };
+
+  showCreateClientPopup.value = true;
 }
 
 function addClient(client: ClientRef) {
@@ -448,17 +424,13 @@ onMounted(() => {
       form.value = {
         project_id: task.project.id,
         client_ids: (task.clients ?? []).map((c) => c.id),
-        target_id: task.target?.id ?? null,
         date: task.date,
         task_type: task.task_type,
         interaction_type: task.interaction_type,
         details: task.details,
         sessions_taken: task.sessions_taken,
-        is_chargeable: task.is_chargeable,
-        is_cancelled: task.is_cancelled,
       };
       displayProject.value = task.project.name;
-      displayTarget.value = task.target?.name ?? '';
       displayDate.value = new Date(task.date).toLocaleDateString('en-GB');
       displayTaskType.value = taskTypeOptions.find((t) => t.value === task.task_type)?.text ?? task.task_type;
       displayInteractionType.value = interactionOptions.find((t) => t.value === task.interaction_type)?.text ?? task.interaction_type;

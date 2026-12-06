@@ -67,10 +67,9 @@ def _base_task_queryset(
     borough_id: Optional[int] = None,
     clinician_id: Optional[int] = None,
 ):
-    """Return a queryset of non-cancelled TaskRecords for the given filters."""
+    """Return a queryset of TaskRecords for the given filters."""
     start, end = _date_range(year, quarter, month)
     qs = TaskRecord.objects.filter(
-        is_cancelled=False,
         date__date__gte=start,
         date__date__lte=end,
     ).exclude(sessions_taken__isnull=True).exclude(sessions_taken="")

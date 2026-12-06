@@ -17,8 +17,6 @@
           >
             <template #right-icon>
               <van-tag v-if="task.isDraft" type="warning">Draft</van-tag>
-              <van-tag v-else-if="task.is_chargeable" type="primary">Chargeable</van-tag>
-              <van-tag v-else type="default">Non-charge</van-tag>
             </template>
           </van-cell>
         </van-cell-group>

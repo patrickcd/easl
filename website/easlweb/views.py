@@ -9,21 +9,21 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.db import models
 from django.http import FileResponse, HttpResponse
-from django.shortcuts import get_object_or_404
+from django.shortcuts import get_object_or_404, render
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.utils.html import escape, escapejs
-from django.views.generic import CreateView, ListView, TemplateView
+from django.views.generic import CreateView, DetailView, ListView, TemplateView, UpdateView
 
 from easlweb.models import (
     CaseNote,
     CaseNoteAttachment,
     Client,
     Project,
-    Target,
     TaskRecord,
 )
 from easlweb.report_generator import generate_borough_report
+from easlweb.casenote_document_generator import generate_casenote_document
 
 
 class HomeView(LoginRequiredMixin, TemplateView):
@@ -54,14 +54,11 @@ class TaskRecordForm(forms.ModelForm):
         model = TaskRecord
         fields = [
             "project",
-            "target",
             "date",
             "task_type",
             "interaction_type",
             "details",
             "sessions_taken",
-            "is_chargeable",
-            "is_cancelled",
         ]
         widgets = {
             "details": forms.Textarea(attrs={"rows": 4, "class": "uk-textarea"}),
@@ -72,7 +69,6 @@ class TaskRecordForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["target"].required = False
         self.fields["details"].required = False
 
         # Apply UIKit classes to all visible widgets
@@ -85,33 +81,6 @@ class TaskRecordForm(forms.ModelForm):
                 field.widget.attrs.setdefault("class", "uk-textarea")
             else:
                 field.widget.attrs.setdefault("class", "uk-input")
-
-        project_id = None
-        if self.data.get("project"):
-            project_id = self.data.get("project")
-        elif self.instance and self.instance.project_id:
-            project_id = self.instance.project_id
-
-        if project_id:
-            self.fields["target"].queryset = Target.objects.filter(
-                project_id=project_id
-            )
-            self.fields["target"].widget.attrs.pop("disabled", None)
-            self.fields["target"].empty_label = "---------"
-        else:
-            self.fields["target"].queryset = Target.objects.none()
-            self.fields["target"].widget.attrs["disabled"] = True
-            self.fields["target"].empty_label = "Select Project First"
-
-        self.fields["project"].widget.attrs.update(
-            {
-                "class": "uk-select",
-                "hx-get": reverse("target-options"),
-                "hx-target": "#id_target",
-                "hx-trigger": "change",
-                "hx-swap": "outerHTML",
-            }
-        )
 
 
 class TaskRecordCreateView(LoginRequiredMixin, CreateView):
@@ -212,6 +181,10 @@ class CaseNoteCreateView(LoginRequiredMixin, CreateView):
     template_name = "easlweb/casenote_form.html"
     success_url = reverse_lazy("note-list")
 
+    def get_success_url(self):
+        # After creating, go to the detail view of the new note
+        return reverse("note-detail", kwargs={"pk": self.object.pk})
+
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
         kwargs["user"] = self.request.user
@@ -234,6 +207,73 @@ class CaseNoteCreateView(LoginRequiredMixin, CreateView):
         client_ids = [int(x) for x in client_ids_str.split(",") if x.strip()]
         self.object.clients.set(client_ids)
 
+        return response
+
+
+class CaseNoteDetailView(LoginRequiredMixin, DetailView):
+    model = CaseNote
+    template_name = "easlweb/casenote_detail.html"
+    context_object_name = "note"
+
+    def get_queryset(self):
+        qs = (
+            CaseNote.objects.select_related("project", "author", "task_record")
+            .prefetch_related("clients", "attachments")
+        )
+        # Allow note author or staff to view any note
+        if self.request.user.is_staff:
+            return qs
+        return qs.filter(author=self.request.user)
+
+    def get(self, request, *args, **kwargs):
+        # Check for export parameter
+        if request.GET.get("export") == "docx":
+            case_note = self.get_object()
+            buf = generate_casenote_document(case_note)
+            filename = f"CaseNote_{case_note.pk}_{case_note.timestamp.strftime('%Y%m%d_%H%M')}.docx"
+            response = HttpResponse(
+                buf.read(),
+                content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            )
+            response["Content-Disposition"] = f'attachment; filename="{filename}"'
+            return response
+        return super().get(request, *args, **kwargs)
+
+
+class CaseNoteUpdateView(LoginRequiredMixin, UpdateView):
+    model = CaseNote
+    form_class = CaseNoteForm
+    template_name = "easlweb/casenote_update.html"
+    context_object_name = "note"
+    success_url = reverse_lazy("note-list")
+
+    def get_queryset(self):
+        if self.request.user.is_staff:
+            return CaseNote.objects.all()
+        return CaseNote.objects.filter(author=self.request.user)
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["user"] = self.request.user
+        return kwargs
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        note = self.get_object()
+        client_ids_str = self.request.POST.get("client_ids", "")
+        if client_ids_str:
+            ids = [int(x) for x in client_ids_str.split(",") if x.strip()]
+            context["selected_clients"] = Client.objects.filter(id__in=ids)
+        else:
+            context["selected_clients"] = note.clients.all()
+        return context
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        client_ids_str = self.request.POST.get("client_ids", "")
+        if client_ids_str:
+            ids = [int(x) for x in client_ids_str.split(",") if x.strip()]
+            self.object.clients.set(ids)
         return response
 
 
@@ -274,7 +314,18 @@ def client_quick_create(request):
                 </script>
             """)
     else:
-        form = ClientQuickCreateForm()
+        q = request.GET.get("q", "").strip()
+        initial = {}
+        if q:
+            parts = q.split()
+            if len(parts) == 1:
+                initial["alias"] = parts[0]
+            elif len(parts) >= 2:
+                initial["alias"] = q
+                initial["first_name"] = parts[0]
+                initial["last_name"] = " ".join(parts[1:])
+
+        form = ClientQuickCreateForm(initial=initial)
         from django.template.loader import render_to_string
         context = {'form': form}
         html = render_to_string('easlweb/client_quick_create_form.html', context, request=request)
@@ -285,23 +336,6 @@ def client_quick_create(request):
 
 
 # --- HTMX helpers ---
-
-
-@login_required
-def target_options(request):
-    project_id = request.GET.get("project")
-    if not project_id:
-        return HttpResponse(
-            '<select name="target" id="id_target" class="uk-select" disabled>'
-            '<option value="">Select Project First</option>'
-            "</select>"
-        )
-    options = '<option value="">---------</option>'
-    for t in Target.objects.filter(project_id=project_id).order_by("name"):
-        options += f'<option value="{t.pk}">{escape(t.name)}</option>'
-    return HttpResponse(
-        f'<select name="target" id="id_target" class="uk-select">{options}</select>'
-    )
 
 
 @login_required
@@ -321,7 +355,7 @@ def client_search(request):
         return HttpResponse(
             f'<p><em class="uk-text-muted">No clients found. '\
             f'<button type="button" class="uk-button uk-button-text uk-margin-small-left" '\
-            f'hx-get="{reverse("client-quick-create")}" '\
+            f'hx-get="{reverse("client-quick-create")}?q={escape(q)}" '\
             f'hx-target="#quick-create-modal-content" '\
             f'onclick="UIkit.modal(\'#quick-create-modal\').show()">Create \'{escape(q)}\'?</button>' \
             f'</em></p>'
@@ -420,7 +454,7 @@ class ProjectHoursReportView(LoginRequiredMixin, TemplateView):
         context = super().get_context_data(**kwargs)
 
         qs = (
-            TaskRecord.objects.filter(is_cancelled=False, sessions_taken__isnull=False)
+            TaskRecord.objects.filter(sessions_taken__isnull=False)
             .select_related("project")
             .values("date", "project__name", "sessions_taken")
         )
@@ -497,7 +531,7 @@ class DashboardView(LoginRequiredMixin, TemplateView):
 # --- SPA catch-all ---
 
 SPA_INDEX = (
-    Path(__file__).resolve().parent.parent.parent / "easlui" / "dist" / "index.html"
+    Path(__file__).resolve().parent.parent.parent / "mobile" / "dist" / "index.html"
 )
 
 DASHBOARD_INDEX = (

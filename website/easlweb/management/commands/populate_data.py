@@ -224,18 +224,12 @@ class Command(BaseCommand):
                 interaction_type=random.choice(interaction_types),
                 details=fake.paragraph(),
                 sessions_taken=sessions_taken,
-                is_chargeable=fake.boolean(chance_of_getting_true=85),
             )
             # clients is M2M
             assigned_clients = random.sample(
                 clients, k=min(len(clients), random.randint(1, 3))
             )
             tr.clients.set(assigned_clients)
-
-            project_targets = Target.objects.filter(project=project)
-            if project_targets.exists() and random.random() > 0.5:
-                tr.target = random.choice(list(project_targets))
-                tr.save()
 
             task_records.append(tr)
 

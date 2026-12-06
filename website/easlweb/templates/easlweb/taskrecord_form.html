@@ -45,16 +45,6 @@
         </div>
 
         <div class="uk-margin">
-            <label class="uk-form-label" for="{{ form.target.id_for_label }}">Target</label>
-            <div class="uk-form-controls">
-                {{ form.target }}
-            </div>
-            {% if form.target.errors %}
-                <div class="uk-text-danger uk-text-small">{{ form.target.errors }}</div>
-            {% endif %}
-        </div>
-
-        <div class="uk-margin">
             <label class="uk-form-label" for="{{ form.date.id_for_label }}">Date</label>
             <div class="uk-form-controls">
                 {{ form.date }}
@@ -103,22 +93,6 @@
                 <div class="uk-text-danger uk-text-small">{{ form.details.errors }}</div>
             {% endif %}
         </div>
-
-        <div class="uk-margin uk-grid-small uk-child-width-auto uk-grid">
-            <label class="uk-form-label uk-width-1-1">Chargeable</label>
-            <label>{{ form.is_chargeable }} {{ form.is_chargeable.label }}</label>
-        </div>
-        {% if form.is_chargeable.errors %}
-            <div class="uk-text-danger uk-text-small">{{ form.is_chargeable.errors }}</div>
-        {% endif %}
-
-        <div class="uk-margin uk-grid-small uk-child-width-auto uk-grid">
-            <label class="uk-form-label uk-width-1-1">Cancelled</label>
-            <label>{{ form.is_cancelled }} {{ form.is_cancelled.label }}</label>
-        </div>
-        {% if form.is_cancelled.errors %}
-            <div class="uk-text-danger uk-text-small">{{ form.is_cancelled.errors }}</div>
-        {% endif %}
 
         <div class="uk-margin uk-flex uk-flex-right uk-flex-middle uk-gap-small">
             <a href="{% url 'home' %}" class="uk-button uk-button-default">Cancel</a>

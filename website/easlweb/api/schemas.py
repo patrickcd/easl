@@ -98,27 +98,21 @@ class TaskRecordOut(Schema):
     project: ProjectRef
     clients: list[ClientRef] = []
     staff: UserRef
-    target: TargetRef | None = None
     date: datetime
     task_type: str
     interaction_type: str
     details: str
     sessions_taken: str | None = None
-    is_chargeable: bool
-    is_cancelled: bool
 
 
 class TaskRecordIn(Schema):
     project_id: int
     client_ids: list[int] = []
-    target_id: int | None = None
     date: datetime
     task_type: str
     interaction_type: str
     details: str = ""
     sessions_taken: str | None = None
-    is_chargeable: bool = True
-    is_cancelled: bool = False
 
 
 # --- Case Note schemas ---

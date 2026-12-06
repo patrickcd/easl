@@ -1,6 +1,7 @@
 from auditlog.registry import auditlog
 from django.contrib.auth.models import AbstractUser
 from django.db import models
+from django.urls import reverse
 
 # --- 1. Lookup Tables ---
 
@@ -150,13 +151,6 @@ class TaskRecord(models.Model):
     staff = models.ForeignKey(
         User, on_delete=models.PROTECT, related_name="performed_tasks"
     )
-    target = models.ForeignKey(
-        Target,
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="fulfilled_by_tasks",
-    )
 
     date = models.DateTimeField()
     task_type = models.CharField(max_length=20, choices=TaskType.choices)
@@ -169,9 +163,6 @@ class TaskRecord(models.Model):
         null=True,
         help_text="Session count from legacy system",
     )
-    is_chargeable = models.BooleanField(default=True)
-    is_cancelled = models.BooleanField(default=False)
-
     def __str__(self):
         return f"{self.task_type} - {self.date.strftime('%Y-%m-%d')}"
 
@@ -211,6 +202,9 @@ class CaseNote(models.Model):
 
     def __str__(self):
         return f"Note by {self.author.last_name} ({self.timestamp})"
+
+    def get_absolute_url(self):
+        return reverse("note-detail", kwargs={"pk": self.pk})
 
 
 class CaseNoteAttachment(models.Model):

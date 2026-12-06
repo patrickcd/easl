@@ -92,8 +92,8 @@ MEDIA_URL = "media/"
 
 # Include the built SPA dist folders so collectstatic picks up JS/CSS
 STATICFILES_DIRS = [
-    BASE_DIR.parent / "easlui" / "dist" / "static",
-    BASE_DIR.parent / "easlui" / "dist",
+    BASE_DIR.parent / "mobile" / "dist" / "static",
+    BASE_DIR.parent / "mobile" / "dist",
     BASE_DIR.parent / "dashboard" / "dist" / "static",
 ]
 

@@ -31,7 +31,7 @@ dashboard/
 │   │   └── data.ts                 # Chart data + table data (placeholder)
 │   ├── views/
 │   │   └── DashboardView.vue       # Main page, 5-row layout grid
-│   ├── client/                     # Symlink → easlui/src/client (shared API client)
+│   ├── client/                     # Symlink → mobile/src/client (shared API client)
 │   ├── App.vue
 │   ├── index.ts                    # Entry point
 │   ├── router/index.ts
@@ -50,7 +50,7 @@ npm install        # Install dependencies
 npm run dev        # Start dev server (http://localhost:3000)
 npm run build      # Type-check + production build → dist/
 npm run preview    # Preview production build locally
-npm run gen-api    # Regenerate API client from easlui/openapi.json
+npm run gen-api    # Regenerate API client from mobile/openapi.json
 ```
 
 ## Integration with Django

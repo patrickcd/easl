@@ -18,6 +18,7 @@
       </div>
       <div class="uk-flex uk-flex-middle uk-gap-small">
         <span class="uk-label uk-margin-small-right">{{ note.get_category_display }}</span>
+        <a href="{% url 'note-detail' note.pk %}" class="uk-button uk-button-text uk-padding-zero" title="View details">→</a>
       </div>
     </div>
 

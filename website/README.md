@@ -97,7 +97,7 @@ Key `settings.py` entries:
 | `STATIC_URL` | `static/` |
 | `MEDIA_URL` / `MEDIA_ROOT` | `media/` / `./media` (for attachments) |
 | `STORAGES` | FileSystem default, Whitenoise for staticfiles |
-| `STATICFILES_DIRS` | Includes `easlui/dist` and `easlui/dist/static` |
+| `STATICFILES_DIRS` | Includes `mobile/dist` and `mobile/dist/static` |
 | `ALLOWED_HOSTS` | `easl.hauteluce.net`, `localhost` |
 
 ---

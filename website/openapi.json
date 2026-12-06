@@ -1798,24 +1798,6 @@
         "title": "ClientRef",
         "type": "object"
       },
-      "TargetRef": {
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name"
-        ],
-        "title": "TargetRef",
-        "type": "object"
-      },
       "TaskRecordOut": {
         "properties": {
           "id": {
@@ -1835,16 +1817,6 @@
           },
           "staff": {
             "$ref": "#/components/schemas/UserRef"
-          },
-          "target": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/TargetRef"
-              },
-              {
-                "type": "null"
-              }
-            ]
           },
           "date": {
             "format": "date-time",
@@ -1873,14 +1845,6 @@
               }
             ],
             "title": "Sessions Taken"
-          },
-          "is_chargeable": {
-            "title": "Is Chargeable",
-            "type": "boolean"
-          },
-          "is_cancelled": {
-            "title": "Is Cancelled",
-            "type": "boolean"
           }
         },
         "required": [
@@ -1890,9 +1854,7 @@
           "date",
           "task_type",
           "interaction_type",
-          "details",
-          "is_chargeable",
-          "is_cancelled"
+          "details"
         ],
         "title": "TaskRecordOut",
         "type": "object"
@@ -1910,17 +1872,6 @@
             },
             "title": "Client Ids",
             "type": "array"
-          },
-          "target_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Target Id"
           },
           "date": {
             "format": "date-time",
@@ -1950,16 +1901,6 @@
               }
             ],
             "title": "Sessions Taken"
-          },
-          "is_chargeable": {
-            "default": true,
-            "title": "Is Chargeable",
-            "type": "boolean"
-          },
-          "is_cancelled": {
-            "default": false,
-            "title": "Is Cancelled",
-            "type": "boolean"
           }
         },
         "required": [

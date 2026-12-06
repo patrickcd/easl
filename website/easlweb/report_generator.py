@@ -95,7 +95,6 @@ def generate_borough_report(
     tasks = (
         TaskRecord.objects.filter(
             project=project,
-            is_cancelled=False,
             date__date__gte=period_start,
             date__date__lte=period_end,
             sessions_taken__isnull=False,
