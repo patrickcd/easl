@@ -13,6 +13,15 @@
     <script src="https://cdn.jsdelivr.net/npm/uikit@3.21.16/dist/js/uikit-icons.min.js"></script>
     <script src="https://unpkg.com/htmx.org@2.0.4"></script>
     <style>
+      :root {
+        /* Label accent for "primary" badges (uk-label-primary). UIkit ships
+           no such modifier, so it is defined here; the colour is deliberately
+           distinct from the primary button blue (#1e87f0). */
+        --easl-label-primary-background: #7e57c2;
+      }
+      .uk-label-primary {
+        background-color: var(--easl-label-primary-background);
+      }
       html {
         background-color: #f8f9fa;
       }

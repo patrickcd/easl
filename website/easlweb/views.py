@@ -23,6 +23,7 @@ from django.views.generic import (
     ListView,
     TemplateView,
     UpdateView,
+    View,
 )
 
 from easlweb.models import (
@@ -38,11 +39,24 @@ from easlweb.reports.contract_report import generate_contract_report
 from easlweb.services import ActivityService
 
 
-class HomeView(LoginRequiredMixin, TemplateView):
-    template_name = "easlweb/home.html"
+class HomeView(LoginRequiredMixin, View):
+    def get(self, request):
+        context = self.get_context_data()
+        if request.headers.get("HX-Request"):
+            # htmx requests swap only a region, avoiding scroll jumps.
+            # "Cancel" resets the query and hides the panel, so it swaps the
+            # whole form+results area; searches swap just the results.
+            template = (
+                "easlweb/includes/activity_search_area.html"
+                if "panel" in request.GET
+                else "easlweb/includes/activity_results.html"
+            )
+        else:
+            template = "easlweb/home.html"
+        return render(request, template, context)
 
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
+    def get_context_data(self):
+        context = {}
         mode = self.request.GET.get("mode", "my")
         project_id = self.request.GET.get("project", "")
         project = (
@@ -88,7 +102,9 @@ class HomeView(LoginRequiredMixin, TemplateView):
         context["task_types"] = TaskRecord.TaskType.choices
         context["interaction_types"] = TaskRecord.InteractionType.choices
         context["note_categories"] = CaseNote.NoteCategory.choices
-        context["show_filters"] = any(
+        # Note: presence of "type" counts even when empty ("All Records" tab
+        # was clicked), so the panel doesn't collapse on tab switches.
+        context["show_filters"] = "type" in self.request.GET or any(
             self.request.GET.get(name)
             for name in (
                 "project",
@@ -98,6 +114,13 @@ class HomeView(LoginRequiredMixin, TemplateView):
                 "date_from",
                 "date_to",
             )
+        )
+        # Reveal the search panel when a search or filter is active, or when
+        # linked from another page (e.g. the Recent Activity search icon).
+        context["show_search"] = (
+            context["show_filters"]
+            or bool(self.request.GET.get("q"))
+            or "search" in self.request.GET
         )
         return context
 

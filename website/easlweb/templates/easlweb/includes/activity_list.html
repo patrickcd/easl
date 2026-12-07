@@ -15,9 +15,18 @@
 <div class="uk-card uk-card-default uk-card-body">
   <div class="uk-flex uk-flex-between uk-flex-middle">
     <h3 class="uk-card-title uk-heading-small uk-margin-remove-bottom">Recent Activity</h3>
-    <a href="{% url 'home' %}#activity-search" class="uk-icon-link" aria-label="Search and filter activity" uk-tooltip="Search and filter activity">
+    {% if toggle_search %}
+    <button type="button" id="activity-search-toggle" class="uk-icon-link"
+            aria-label="Search and filter activity" aria-controls="activity-search"
+            aria-expanded="{{ show_search|yesno:'true,false' }}"
+            uk-toggle="target: #activity-search" uk-tooltip="Search and filter activity">
+      <span uk-icon="icon: search"></span>
+    </button>
+    {% else %}
+    <a href="{% url 'home' %}?search=open#activity-search" class="uk-icon-link" aria-label="Search and filter activity" uk-tooltip="Search and filter activity">
       <span uk-icon="icon: search"></span>
     </a>
+    {% endif %}
   </div>
   <hr class="uk-divider-small uk-margin-small">
 
@@ -58,9 +67,18 @@
 {% else %}
 <div class="uk-card uk-card-default uk-card-body">
   <div class="uk-flex uk-flex-right">
-    <a href="{% url 'home' %}#activity-search" class="uk-icon-link" aria-label="Search and filter activity" uk-tooltip="Search and filter activity">
+    {% if toggle_search %}
+    <button type="button" class="uk-icon-link"
+            aria-label="Search and filter activity" aria-controls="activity-search"
+            aria-expanded="{{ show_search|yesno:'true,false' }}"
+            uk-toggle="target: #activity-search" uk-tooltip="Search and filter activity">
+      <span uk-icon="icon: search"></span>
+    </button>
+    {% else %}
+    <a href="{% url 'home' %}?search=open#activity-search" class="uk-icon-link" aria-label="Search and filter activity" uk-tooltip="Search and filter activity">
       <span uk-icon="icon: search"></span>
     </a>
+    {% endif %}
   </div>
   <p class="uk-text-center uk-text-muted">No recent activity.</p>
 </div>

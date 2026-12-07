@@ -129,11 +129,13 @@ class ActivityService:
             .prefetch_related("clients", "contributors")
         )
 
-        # Notes on the user's task records (collaborative)
+        # Notes authored by others but relevant to the user: attached to the
+        # user's task records, or listing the user as a contributor. Case
+        # notes are collaborative; who initially created one is arbitrary.
         user_task_ids = list(user_tasks.values_list("id", flat=True))
-        collaborative_notes = (
+        related_notes = (
             CaseNote.objects.filter(
-                task_record__in=user_task_ids,
+                Q(task_record__in=user_task_ids) | Q(contributors=user)
             )
             .exclude(author=user)
             .select_related(
@@ -142,6 +144,7 @@ class ActivityService:
                 "task_record",
             )
             .prefetch_related("clients", "contributors")
+            .distinct()
         )
 
         results: list[NormalizedActivity] = []
@@ -167,12 +170,12 @@ class ActivityService:
         if combined_filter:
             user_tasks = user_tasks.filter(combined_filter)
             user_notes = user_notes.filter(combined_filter)
-            collaborative_notes = collaborative_notes.filter(combined_filter)
+            related_notes = related_notes.filter(combined_filter)
 
-        user_tasks, user_notes, collaborative_notes = cls._apply_activity_filters(
+        user_tasks, user_notes, related_notes = cls._apply_activity_filters(
             user_tasks,
             user_notes,
-            collaborative_notes,
+            related_notes,
             search=search,
             activity_type=activity_type,
             task_type=task_type,
@@ -226,7 +229,7 @@ class ActivityService:
                 )
             )
 
-        for note in collaborative_notes:
+        for note in related_notes:
             from django.urls import reverse
 
             related_items = [
