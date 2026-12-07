@@ -96,20 +96,16 @@ export const useTaskStore = defineStore('tasks', () => {
   }
 
   async function updateTask(taskSqid: string, payload: TaskRecordIn) {
-    try {
-      const { data } = await easlwebApiTasksUpdateTask({
-        path: { task_id: taskSqid },
-        body: payload,
-        throwOnError: true,
-      });
-      if (data) {
-        const idx = tasks.value.findIndex((t: TaskRecordOut) => t.sqid === taskSqid);
-        if (idx >= 0) tasks.value[idx] = data;
-      }
-      return data;
-    } catch (e: any) {
-      throw e;
+    const { data } = await easlwebApiTasksUpdateTask({
+      path: { task_id: taskSqid },
+      body: payload,
+      throwOnError: true,
+    });
+    if (data) {
+      const idx = tasks.value.findIndex((t: TaskRecordOut) => t.sqid === taskSqid);
+      if (idx >= 0) tasks.value[idx] = data;
     }
+    return data;
   }
 
   async function retryDrafts() {

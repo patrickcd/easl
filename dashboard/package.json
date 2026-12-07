@@ -8,7 +8,7 @@
     "dev": "rsbuild",
     "lint": "rslint",
     "preview": "rsbuild preview",
-    "api:sync": "npx @hey-api/openapi-ts -i openapi.json -o src/client"
+    "api:sync": "openapi-ts -i openapi.json -o src/client"
   },
   "dependencies": {
     "@hey-api/client-fetch": "^0.13.0",
@@ -18,7 +18,9 @@
     "vue-router": "^5.3.1"
   },
   "devDependencies": {
+    "@hey-api/openapi-ts": "^0.99.0",
     "@rsbuild/core": "^2.2.12",
+    "@rslint/core": "^0.9.0",
     "@rsbuild/plugin-vue": "^2.0.1",
     "@types/node": "^24.19.1",
     "typescript": "^6.0.3",
