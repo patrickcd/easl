@@ -53,17 +53,15 @@ Whenever you modify the backend API, run this command from the project root to r
 ./sync-api.sh
 ```
 
-### Full Deployment Pipeline
+### CI & Deployment
 
-After modifying the backend or syncing the API, you must rebuild the frontend assets and tell Django to collect them. The following sequence ensures the deployed files match the latest code:
+Deployment to the demo VPS is automated via GitHub Actions (`.github/workflows/ci.yml`):
 
-1.  **Sync API**: `./sync-api.sh` (Updates TypeScript types from the OpenAPI spec).
-2.  **Build Frontend**: 
-    *   `cd mobile && npm run build`
-    *   `cd dashboard && npm run build`
-3.  **Collect Static Assets**: `cd website && python manage.py collectstatic`
+1.  **Pull requests** run CI: the Django test suite (`uv run pytest`) plus type-checked production builds of both client apps.
+2.  **Merges to `main`** additionally trigger the deploy job: the VPS runs `deploy.sh <sha>` over SSH, which checks out exactly the commit CI validated, then migrates, syncs API clients, builds both apps, collects static files, and restarts gunicorn. Build output is appended to `~/easl-deploy.log` on the VPS.
+3.  **Branch protection**: `main` only accepts changes via pull requests with all status checks passing — direct and force pushes are rejected.
 
-This completes the chain: **Backend Logic** $\rightarrow$ **OpenAPI Spec** $\rightarrow$ **TypeScript Types** $\rightarrow$ **Compiled JS/CSS** $\rightarrow$ **Django Static Files**.
+Setup on the VPS: a read/write **deploy key** lets the VPS fetch from GitHub, and the repo secrets `SSH_PRIVATE_KEY`, `SSH_KNOWN_HOSTS`, `SSH_HOST`, `SSH_USER` let Actions SSH in. Manual deploys remain possible (`ssh <vps> ~/projects/easl/deploy.sh`); migrating to Azure App Service later only swaps the deploy job.
 
 ---
 
