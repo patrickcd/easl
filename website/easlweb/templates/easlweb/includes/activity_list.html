@@ -42,6 +42,7 @@
           </p>
         </div>
         <div class="uk-text-muted uk-text-small uk-text-right">
+          {% if activity.actor %}<span class="uk-text-bold">{{ activity.actor }}</span><br>{% endif %}
           {{ activity.timestamp|date:"j M Y H:i" }}
         </div>
       </div>

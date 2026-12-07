@@ -28,6 +28,7 @@ class NormalizedActivity:
     timestamp: datetime
     summary: str
     url: str
+    actor: str = ""  # display name of staff/author
     related_items: list[dict] = field(
         default_factory=list
     )  # [{"name": str, "url": str}]
@@ -74,6 +75,7 @@ class ActivityService:
             TaskRecord.objects.filter(staff=user)
             .select_related(
                 "project",
+                "staff",
             )
             .prefetch_related("clients")
         )
@@ -147,6 +149,7 @@ class ActivityService:
                     summary=task.get_task_type_display(),
                     url=reverse("task-detail", kwargs={"sqid": task.sqid}),
                     related_items=related_items,
+                    actor=task.staff.get_full_name() or task.staff.username,
                 )
             )
 
@@ -168,6 +171,7 @@ class ActivityService:
                     summary=note.get_category_display(),
                     url=reverse("note-detail", kwargs={"pk": note.sqid}),
                     related_items=related_items,
+                    actor=note.author.get_full_name() or note.author.username,
                 )
             )
 
@@ -189,6 +193,7 @@ class ActivityService:
                     summary=note.get_category_display(),
                     url=reverse("note-detail", kwargs={"pk": note.sqid}),
                     related_items=related_items,
+                    actor=note.author.get_full_name() or note.author.username,
                 )
             )
 
@@ -205,6 +210,7 @@ class ActivityService:
 
         task_qs = TaskRecord.objects.select_related(
             "project",
+            "staff",
         ).prefetch_related("clients")
 
         note_qs = CaseNote.objects.select_related(
@@ -254,6 +260,7 @@ class ActivityService:
                     summary=task.get_task_type_display(),
                     url=reverse("task-detail", kwargs={"sqid": task.sqid}),
                     related_items=related_items,
+                    actor=task.staff.get_full_name() or task.staff.username,
                 )
             )
 
@@ -275,6 +282,7 @@ class ActivityService:
                     summary=note.get_category_display(),
                     url=reverse("note-detail", kwargs={"pk": note.sqid}),
                     related_items=related_items,
+                    actor=note.author.get_full_name() or note.author.username,
                 )
             )
 
