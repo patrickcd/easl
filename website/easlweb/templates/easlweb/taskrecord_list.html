@@ -13,7 +13,7 @@
   <div class="uk-card uk-card-default uk-card-body uk-card-small uk-margin-bottom">
     <div class="uk-flex uk-flex-between uk-flex-middle uk-margin-small-bottom">
       <div>
-        <strong class="uk-text-emphasis">{{ task.project.name }}</strong>
+        <strong class="uk-text-emphasis"><a href="{% url 'project-detail' task.project.pk %}">{{ task.project.name }}</a></strong>
         <span class="uk-text-muted">· {{ task.date|date:"j M Y H:i" }}</span>
       </div>
       <div class="uk-flex uk-flex-middle uk-gap-small">
@@ -22,7 +22,7 @@
     </div>
 
     {% if task.clients.all %}
-    <p class="uk-margin-remove-bottom uk-margin-small-top"><strong>Clients:</strong> {% for c in task.clients.all %}{{ c.display_name }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+    <p class="uk-margin-remove-bottom uk-margin-small-top"><strong>Clients:</strong> {% for c in task.clients.all %}<a href="{% url 'client-detail' c.sqid %}">{{ c.display_name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>
     {% endif %}
     {% if task.details %}
     <p class="uk-margin-small-top uk-margin-remove-bottom" style="white-space:pre-wrap;">{{ task.details|linebreaksbr }}</p>
