@@ -24,15 +24,16 @@ from django.views.generic import (
     UpdateView,
 )
 
-from easlweb.casenote_document_generator import generate_casenote_document
+from easlweb.reports.casenote_report import generate_casenote_document
 from easlweb.models import (
     CaseNote,
     CaseNoteAttachment,
     Client,
+    Contract,
     Project,
     TaskRecord,
 )
-from easlweb.report_generator import generate_borough_report
+from easlweb.reports.contract_report import generate_contract_report
 from easlweb.services import ActivityService
 
 
@@ -514,7 +515,7 @@ def attachment_download(request, pk):
     return response
 
 
-class ProjectReportForm(forms.Form):
+class ReportForm(forms.Form):
     period_start = forms.DateField(
         widget=forms.DateInput(attrs={"type": "date", "class": "uk-input"}),
         label="Period Start",
@@ -533,21 +534,21 @@ class ProjectReportForm(forms.Form):
         self.fields["period_end"].initial = today
 
 
-class ProjectReportView(LoginRequiredMixin, TemplateView):
-    template_name = "easlweb/reports/project_report.html"
+class ContractReportView(LoginRequiredMixin, TemplateView):
+    template_name = "easlweb/reports/contract_report.html"
 
     def get(self, request, *args, **kwargs):
-        form = ProjectReportForm(request.GET or None)
-        project = get_object_or_404(Project, id=self.kwargs["project_id"])
+        form = ReportForm(request.GET or None)
+        contract = get_object_or_404(Contract, id=self.kwargs["contract_id"])
 
         if request.GET and form.is_valid():
-            buf = generate_borough_report(
-                project,
+            buf = generate_contract_report(
+                contract,
                 form.cleaned_data["period_start"],
                 form.cleaned_data["period_end"],
             )
             filename = (
-                f"EASL_Monitoring_Report_{project.name.replace(' ', '_')}_"
+                f"EASL_Monitoring_Report_{contract.name.replace(' ', '_')}_"
                 f"{form.cleaned_data['period_start']}.docx"
             )
             response = HttpResponse(
@@ -558,17 +559,17 @@ class ProjectReportView(LoginRequiredMixin, TemplateView):
             return response
 
         return self.render_to_response(
-            self.get_context_data(form=form, project=project)
+            self.get_context_data(form=form, contract=contract)
         )
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        if "project" not in context:
-            context["project"] = get_object_or_404(
-                Project, id=self.kwargs["project_id"]
+        if "contract" not in context:
+            context["contract"] = get_object_or_404(
+                Contract, id=self.kwargs["contract_id"]
             )
         if "form" not in context:
-            context["form"] = ProjectReportForm(self.request.GET or None)
+            context["form"] = ReportForm(self.request.GET or None)
         return context
 
 
@@ -645,7 +646,7 @@ class ProjectHoursReportView(LoginRequiredMixin, TemplateView):
         context["table_rows"] = table_rows
         context["quarters"] = labels
         context["project_names"] = project_names
-        context["projects"] = Project.objects.all().order_by("name")
+        context["contracts"] = Contract.objects.all().order_by("name")
         return context
 
 

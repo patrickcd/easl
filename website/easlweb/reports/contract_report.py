@@ -7,7 +7,7 @@ from io import BytesIO
 from docx import Document
 from docx.shared import Pt, RGBColor
 
-from easlweb.models import Project, TaskRecord
+from easlweb.models import Contract, Target, TaskRecord
 
 # Map task types to the report's three input categories.
 TASK_TYPE_TO_CATEGORY = {
@@ -57,15 +57,16 @@ def _format_bold(cell):
             run.font.bold = True
 
 
-def generate_borough_report(
-    project: Project, period_start: date, period_end: date
+def generate_contract_report(
+    contract: Contract, period_start: date, period_end: date
 ) -> BytesIO:
-    """Create a Monitoring Report docx for a single borough / project."""
+    """Create a Monitoring Report docx for a single contract."""
+    projects = list(contract.projects.all().order_by("name"))
     doc = Document()
 
     # --- Title ---
     title = doc.add_paragraph()
-    run = title.add_run(f"Monitoring Report for EASL Input to {project.name}")
+    run = title.add_run(f"Monitoring Report for EASL Input to {contract.name}")
     run.bold = True
     run.font.size = Pt(16)
     run.font.color.rgb = RGBColor(0x20, 0x1F, 0x1E)
@@ -84,17 +85,19 @@ def generate_borough_report(
     doc.add_paragraph()
 
     # --- Narrative ---
+    project_names = ", ".join(p.name for p in projects) if projects else "no projects"
     narrative = (
-        f"EASL input has been tracked for {project.name} during Q{q_num}. "
+        f"EASL input has been tracked for {contract.name} during Q{q_num}. "
+        f"This contract covers the following projects: {project_names}. "
         "Please review the breakdown below."
     )
     doc.add_paragraph(narrative)
     doc.add_paragraph()
 
-    # --- Fetch tasks ---
+    # --- Fetch tasks (across all projects in the contract) ---
     tasks = (
         TaskRecord.objects.filter(
-            project=project,
+            project__contract=contract,
             date__date__gte=period_start,
             date__date__lte=period_end,
             sessions_taken__isnull=False,
@@ -122,23 +125,29 @@ def generate_borough_report(
         cat = TASK_TYPE_TO_CATEGORY.get(t.task_type, "Senior Practitioner input")
         category_totals[cat] += float(t.sessions_taken or 0)
 
-    # Try to pull annual targets from the Target model
+    # Try to pull annual targets from the Target model. Targets are defined
+    # per project, so sum them across all projects in the contract.
     annual_targets = {
         "Reflective Practice input": 24,
         "Senior Practitioner input": 20,
         "Management oversight": 4,
     }
-    for target in project.targets.filter(
+    contract_targets = Target.objects.filter(
+        project__contract=contract,
         start_date__year__lte=period_start.year,
         end_date__year__gte=period_start.year,
-    ):
+    )
+    for target in contract_targets:
         name_lower = target.name.lower()
         if "reflective" in name_lower:
-            annual_targets["Reflective Practice input"] = float(target.target_value)
+            key = "Reflective Practice input"
         elif "senior" in name_lower or "practitioner" in name_lower:
-            annual_targets["Senior Practitioner input"] = float(target.target_value)
+            key = "Senior Practitioner input"
         elif "management" in name_lower or "oversight" in name_lower:
-            annual_targets["Management oversight"] = float(target.target_value)
+            key = "Management oversight"
+        else:
+            continue
+        annual_targets[key] = annual_targets.get(key, 0) + float(target.target_value)
 
     headers = [
         "Input",

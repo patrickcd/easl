@@ -14,8 +14,8 @@ from easlweb.views import (
     ClientDetailView,
     HomeView,
     ProjectDetailView,
+    ContractReportView,
     ProjectHoursReportView,
-    ProjectReportView,
     TaskRecordCreateView,
     TaskRecordDetailView,
     TaskRecordListView,
@@ -52,9 +52,9 @@ urlpatterns = [
         name="report-project-hours",
     ),
     path(
-        "reports/project/<int:project_id>/",
-        ProjectReportView.as_view(),
-        name="report-project",
+        "reports/contract/<int:contract_id>/",
+        ContractReportView.as_view(),
+        name="report-contract",
     ),
     path(
         "login/",

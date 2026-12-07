@@ -7,7 +7,7 @@ from cmarkgfm import markdown_to_html
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 from docx import Document
-from easlweb.casenote_document_generator import (
+from easlweb.reports.casenote_report import (
     _add_metadata_table,
     _build_context_line,
     _format_bold,
