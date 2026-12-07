@@ -22,7 +22,7 @@
     </div>
 
     {% if task.clients.all %}
-    <p class="uk-margin-remove-bottom uk-margin-small-top"><strong>Clients:</strong> {% for c in task.clients.all %}{{ c.display_name }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+    <p class="uk-margin-remove-bottom uk-margin-small-top"><strong>Clients:</strong> {% for c in task.clients.all %}{{ c.display_name }}{% if not forloop.last %} | {% endif %}{% endfor %}</p>
     {% endif %}
     {% if task.details %}
     <p class="uk-margin-small-top uk-margin-remove-bottom" style="white-space:pre-wrap;">{{ task.details|linebreaksbr }}</p>
