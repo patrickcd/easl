@@ -1,14 +1,15 @@
 import pytest
+from django.test import Client
 from django.urls import reverse
-
 
 pytestmark = pytest.mark.django_db
 
 
-def test_task_list_links_projects_and_clients(client, user, task_record):
-    client.force_login(user)
+def test_task_list_links_projects_and_clients(user, task_record):
+    web_client = Client()
+    web_client.force_login(user)
 
-    response = client.get(reverse("task-list"))
+    response = web_client.get(reverse("task-list"))
 
     assert response.status_code == 200
     assert (
@@ -21,10 +22,11 @@ def test_task_list_links_projects_and_clients(client, user, task_record):
     )
 
 
-def test_note_list_links_projects_and_clients(client, user, case_note):
-    client.force_login(user)
+def test_note_list_links_projects_and_clients(user, case_note):
+    web_client = Client()
+    web_client.force_login(user)
 
-    response = client.get(reverse("note-list"))
+    response = web_client.get(reverse("note-list"))
 
     assert response.status_code == 200
     assert (
