@@ -1,16 +1,24 @@
 """Generate a CaseNote record as a high-fidelity Word document.
 
-Supports Markdown content with style mapping to official Word Styles:
+Content is minimal Markdown written by non-technical users.  It is parsed
+by cmarkgfm (a C-based CommonMark parser) into HTML, then rendered to docx
+with a deliberately small, well-defined mapping:
+
   # Header 1  -> Heading 1
   ## Header 2 -> Heading 2
   ### Header 3 -> Heading 3
   **bold**    -> Bold run
   *italic*    -> Italic run
-  - items     -> Bulleted list
-  1. items    -> Numbered list
+  - items     -> Bulleted list (nesting is flattened into indentation)
+  1. items    -> Numbered list (numbering restarts at each <ol> level)
 
-Markdown is parsed by cmarkgfm (a C-based CommonMark parser) into HTML,
-then rendered to docx with proper Word paragraph styles.
+Anything outside this subset must degrade gracefully — never silently
+drop text:
+
+  #### - ###### headings -> bold paragraphs
+  code (```/`code`)      -> monospace runs
+  ![img](url)            -> "[image: alt]" placeholder
+  links, <br>, <hr>      -> flattened to their text content
 """
 
 from html.parser import HTMLParser
@@ -31,9 +39,6 @@ from easlweb.models import CaseNote
 class _Tag:
     """Namespace for recognised HTML tag names."""
 
-    H1 = "h1"
-    H2 = "h2"
-    H3 = "h3"
     P = "p"
     STRONG = "strong"
     EM = "em"
@@ -42,15 +47,22 @@ class _Tag:
     UL = "ul"
     OL = "ol"
     LI = "li"
-    HR = "hr"
+    PRE = "pre"
+    CODE = "code"
+    IMG = "img"
+    BR = "br"
 
 
-# Map of heading levels to Word heading objects
+# HTML heading tags mapped to Word heading levels
 _HEADING_LEVELS = {
     "h1": 1,
     "h2": 2,
     "h3": 3,
 }
+
+# Deeper headings have no place in the minimal Markdown subset; they are
+# rendered as bold paragraphs so their text is never lost.
+_DEGRADED_HEADINGS = ("h4", "h5", "h6")
 
 # Heading text colour (EASL brand dark)
 _HEADING_COLOR = RGBColor(0x20, 0x1F, 0x1E)
@@ -59,11 +71,17 @@ _HEADING_COLOR = RGBColor(0x20, 0x1F, 0x1E)
 class _HtmlToDocx(HTMLParser):
     """Convert a fragment of HTML into docx paragraphs/runs.
 
-    Handles: h1-h3, p, strong, em, b, i, ul, ol, li, hr.  Everything else
-    is treated as text.
+    Supported subset: h1-h3, p, ul/ol/li, strong/b, em/i.  Everything
+    else degrades gracefully instead of dropping text:
 
-    List nesting is tracked via a stack; each <ul>/<ol> pushes its tag and
-    indent level onto the stack, and the corresponding </ul></ol> pops it.
+    - h4-h6 render as bold paragraphs
+    - <pre>/<code> render in a monospace font
+    - <img> alt text is preserved as an "[image: alt]" placeholder
+    - <br> becomes a line break; <hr> and links flatten to their text
+
+    List nesting is flattened via indentation.  Each <ol> level keeps its
+    own numbering counter, and empty list items are skipped (loose lists
+    wrap item text in <p>, which must not emit stray paragraphs).
     """
 
     def __init__(self, doc):
@@ -71,11 +89,15 @@ class _HtmlToDocx(HTMLParser):
         self.doc = doc
         self._in_strong = False
         self._in_em = False
-        self._list_stack: list[tuple[str, int]] = []  # (ul|ol, indent_level)
-        self._current_li_text: list[str] | None = None
+        self._in_code = False  # inline <code> or a <pre> block
+        self._force_bold = False  # for degraded h4-h6 headings
+        # Each entry is ["ul"|"ol", counter]; the counter is only used for
+        # <ol> levels so numbering restarts correctly after nesting.
+        self._list_stack: list[list] = []
+        # Segments of the current list item: (text, bold, italic, mono).
+        self._li_segments: list[tuple[str, bool, bool, bool]] | None = None
         self._current_para = None
         self._current_heading = None
-        self._li_counter = 0
 
     # -- public entry point -------------------------------------------------
 
@@ -89,7 +111,7 @@ class _HtmlToDocx(HTMLParser):
         self._flush_li()
         super().close()
 
-    # -- structural elements ------------------------------------------------
+    # -- tag dispatch --------------------------------------------------------
 
     def handle_starttag(self, tag, attrs):
         tag = tag.lower()
@@ -97,27 +119,27 @@ class _HtmlToDocx(HTMLParser):
         if tag in _HEADING_LEVELS:
             self._flush_li()  # close any open list item
             level = _HEADING_LEVELS[tag]
-            heading = self.doc.add_heading(level=level)
-            if heading.runs:
-                heading.runs[0].font.color.rgb = _HEADING_COLOR
-            self._current_heading = heading  # store for text handler
+            self._current_heading = self.doc.add_heading(level=level)
 
-        elif tag == _Tag.P:
+        elif tag in _DEGRADED_HEADINGS:
             self._flush_li()
             self._current_para = self.doc.add_paragraph()
+            self._force_bold = True
 
-        elif tag == _Tag.UL:
-            self._flush_li()
-            self._list_stack.append((tag, len(self._list_stack)))
+        elif tag == _Tag.P:
+            # Loose lists wrap item text in <p>; keep collecting into the
+            # current list item instead of emitting a stray paragraph.
+            if self._li_segments is None:
+                self._flush_li()
+                self._current_para = self.doc.add_paragraph()
 
-        elif tag == _Tag.OL:
+        elif tag in (_Tag.UL, _Tag.OL):
             self._flush_li()
-            self._list_stack.append((tag, len(self._list_stack)))
-            self._li_counter = 0
+            self._list_stack.append([tag, 0])
 
         elif tag == _Tag.LI:
             self._flush_li()
-            self._current_li_text = []
+            self._li_segments = []
 
         elif tag in (_Tag.STRONG, _Tag.B):
             self._in_strong = True
@@ -125,19 +147,31 @@ class _HtmlToDocx(HTMLParser):
         elif tag in (_Tag.EM, _Tag.I):
             self._in_em = True
 
+        elif tag == _Tag.PRE:
+            self._flush_li()
+            self._current_para = self.doc.add_paragraph()
+            self._in_code = True
+
+        elif tag == _Tag.CODE:
+            self._in_code = True
+
     def handle_endtag(self, tag):
         tag = tag.lower()
 
         if tag in _HEADING_LEVELS:
             self._current_heading = None
 
-        elif tag == _Tag.P:
+        elif tag in _DEGRADED_HEADINGS:
             self._current_para = None
+            self._force_bold = False
+
+        elif tag == _Tag.P:
+            if self._li_segments is None:
+                self._current_para = None
 
         elif tag in (_Tag.UL, _Tag.OL):
             if self._list_stack and self._list_stack[-1][0] == tag:
                 self._list_stack.pop()
-            self._flush_li()
 
         elif tag == _Tag.LI:
             self._flush_li()
@@ -148,92 +182,114 @@ class _HtmlToDocx(HTMLParser):
         elif tag in (_Tag.EM, _Tag.I):
             self._in_em = False
 
+        elif tag == _Tag.PRE:
+            self._current_para = None
+            self._in_code = False
+
+        elif tag == _Tag.CODE:
+            self._in_code = False
+
+    def handle_startendtag(self, tag, attrs):
+        tag = tag.lower()
+
+        if tag == _Tag.IMG:
+            alt = next((v for k, v in attrs if k.lower() == "alt" and v), None)
+            self._emit_segment(f"[image: {alt}]" if alt else "[image]", italic=True)
+
+        elif tag == _Tag.BR:
+            self._emit_segment("\n")
+
+        # <hr> carries no content; nothing to preserve.
+
     def handle_data(self, data):
-        if not data:
+        if data:
+            self._emit_segment(data)
+
+    # -- helpers ------------------------------------------------------------
+
+    def _emit_segment(self, text, italic=None):
+        """Record *text* with the current inline formatting state.
+
+        Inside a list item the segment is buffered so that each piece of
+        text keeps its own formatting; otherwise a run is appended to the
+        open paragraph or heading.
+        """
+        bold = self._in_strong or self._force_bold
+        italic = self._in_em if italic is None else italic
+
+        if self._li_segments is not None:
+            self._li_segments.append((text, bold, italic, self._in_code))
             return
 
-        # Collect text inside list items
-        if self._current_li_text is not None:
-            self._current_li_text.append(data)
-            return
-
-        # Build runs with appropriate formatting
         target = self._current_heading or self._current_para
         if target is None:
             return
 
         # Always create a new run so nested inline formatting (bold, italic)
         # produces separate formatted runs instead of overwriting each other.
-        run = target.add_run(data)
-        self._apply_run_format(run)
+        run = target.add_run(text)
+        if target is self._current_heading:
+            run.font.color.rgb = _HEADING_COLOR
+        self._apply_run_format(run, bold, italic)
 
-    def handle_entityref(self, name):
-        import html
-
-        self.handle_data(html.unescape(f"&{name};"))
-
-    def handle_charref(self, name):
-        import html
-
-        self.handle_data(html.unescape(f"&#x{name};"))
-
-    # -- helpers ------------------------------------------------------------
-
-    def _apply_run_format(self, run):
-        """Apply accumulated inline formatting to a single run."""
-        if self._in_strong:
+    def _apply_run_format(self, run, bold, italic):
+        """Apply inline formatting to a single run."""
+        if bold:
             run.font.bold = True
-        if self._in_em:
+        if italic:
             run.font.italic = True
+        if self._in_code:
+            run.font.name = "Courier New"
+            run.font.size = Pt(10)
 
     def _flush_li(self):
-        """Finalise the current list item text into a paragraph."""
-        if not self._current_li_text:
+        """Finalise the current list item segments into a paragraph."""
+        segments = self._li_segments
+        self._li_segments = None
+        if not segments:
             return
-        text = "".join(self._current_li_text)
-        self._current_li_text.clear()
-        if not text:
+
+        # Skip empty items (loose lists emit whitespace-only <li> data).
+        if not "".join(text for text, *_ in segments).strip():
             return
+
+        # Trim whitespace-only edges so items don't start or end with a
+        # line break (loose lists pad item text with newlines).
+        segments[0] = (segments[0][0].lstrip(), *segments[0][1:])
+        segments[-1] = (segments[-1][0].rstrip(), *segments[-1][1:])
 
         p = self.doc.add_paragraph()
-
-        # Determine indent
-        indent = len(self._list_stack) * 36
-        p.paragraph_format.left_indent = Pt(indent)
+        p.paragraph_format.left_indent = Pt(len(self._list_stack) * 36)
         p.paragraph_format.space_after = Pt(2)
 
-        # Determine bullet / numbering
+        # Bullet / numbering marker
         if self._list_stack:
-            tag, _ = self._list_stack[-1]
-            if tag == _Tag.UL:
-                run = p.add_run("• ")
-                run.font.size = Pt(11)
-            else:  # OL
-                self._li_counter += 1
-                run = p.add_run(f"{self._li_counter}. ")
-                run.font.size = Pt(11)
+            kind, counter = self._list_stack[-1]
+            if kind == _Tag.UL:
+                marker = "• "
+            else:
+                counter += 1
+                self._list_stack[-1][1] = counter
+                marker = f"{counter}. "
+            run = p.add_run(marker)
+            run.font.size = Pt(11)
 
-        # Add the item text with formatting
-        if p.runs:
-            run = p.runs[-1]  # prepend bullet/number
-            run2 = p.add_run(text)
-            self._apply_run_format(run2)
-        else:
+        # Item text, one run per formatting segment
+        for text, bold, italic, mono in segments:
+            if not text:
+                continue
             run = p.add_run(text)
-            self._apply_run_format(run)
+            if bold:
+                run.font.bold = True
+            if italic:
+                run.font.italic = True
+            if mono:
+                run.font.name = "Courier New"
+                run.font.size = Pt(10)
 
 
 def _html_to_docx_paragraphs(doc, html_content: str):
-    """Parse an HTML string and render each top-level block element as a
-    docx paragraph/heading.
-
-    cmarkgfm always wraps the output in a <p>...</p>, so we split on
-    <p> boundaries to get individual paragraphs.  Headings, lists etc.
-    are already at the top level when written correctly.
-    """
-    # cmarkgfm wraps everything in <p> tags for plain paragraphs, but
-    # headings, lists, and blockquotes are their own top-level elements.
-    # Strategy: feed the whole HTML to the parser; it dispatches correctly.
+    """Render an HTML fragment (as produced by cmarkgfm) into *doc*."""
     parser = _HtmlToDocx(doc)
     parser.feed_html(html_content)
 

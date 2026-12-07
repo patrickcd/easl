@@ -33,7 +33,22 @@
     <div>
         <div class="uk-card uk-card-default uk-card-body">
             <h3 class="uk-card-title uk-margin-remove-bottom">Notes</h3>
-            <div class="uk-margin-top" style="white-space: pre-wrap;">{{ note.content|linebreaksbr }}</div>
+            <ul class="uk-margin-top" uk-tab>
+                <li class="uk-active"><a href="#">Rendered</a></li>
+                <li><a href="#">Plain text</a></li>
+            </ul>
+            <ul class="uk-switcher">
+                <li>
+                    {% if rendered_content %}
+                    <div class="uk-margin-top">{{ rendered_content|safe }}</div>
+                    {% else %}
+                    <p class="uk-text-meta uk-margin-top">(no content)</p>
+                    {% endif %}
+                </li>
+                <li>
+                    <div class="uk-margin-top" style="white-space: pre-wrap;">{{ note.content }}</div>
+                </li>
+            </ul>
         </div>
     </div>
 

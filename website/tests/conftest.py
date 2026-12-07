@@ -1,23 +1,22 @@
 """Shared pytest fixtures for the easlweb test suite."""
 
 import pytest
-from django.utils import timezone
 from django.test import override_settings
+from django.utils import timezone
 
 # Enable database access for all fixtures by default
 pytestmark = pytest.mark.django_db
 
 from easlweb.models import (
     Borough,
-    Contract,
-    User,
-    Project,
-    Client,
-    TaskRecord,
     CaseNote,
     CaseNoteAttachment,
+    Client,
+    Contract,
+    Project,
+    TaskRecord,
+    User,
 )
-
 
 # ---------------------------------------------------------------------------
 # Django settings overrides

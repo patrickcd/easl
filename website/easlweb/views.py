@@ -5,6 +5,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import ClassVar
 
+from cmarkgfm import markdown_to_html
 from django import forms
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -221,7 +222,7 @@ class CaseNoteForm(forms.ModelForm):
             "contributors",
         )
         widgets: ClassVar[dict] = {
-            "content": forms.Textarea(attrs={"rows": 8, "class": "uk-textarea"}),
+            "content": forms.Textarea(attrs={"rows": 10, "class": "uk-textarea"}),
         }
 
     def __init__(self, *args, **kwargs):
@@ -314,6 +315,14 @@ class CaseNoteDetailView(LoginRequiredMixin, DetailView):
         if self.request.user.is_staff:
             return qs
         return qs.filter(author=self.request.user)
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        note = self.object
+        if note.content:
+            # cmarkgfm omits raw HTML by default, so this is safe to inject.
+            context["rendered_content"] = markdown_to_html(note.content)
+        return context
 
     def get(self, request, *args, **kwargs):
         # Check for export parameter

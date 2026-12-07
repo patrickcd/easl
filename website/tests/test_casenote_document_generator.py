@@ -4,12 +4,10 @@ from io import BytesIO
 
 import pytest
 from cmarkgfm import markdown_to_html
-from docx import Document
 from django.contrib.auth import get_user_model
 from django.utils import timezone
-
+from docx import Document
 from easlweb.casenote_document_generator import (
-    _add_client_table,
     _add_metadata_table,
     _build_context_line,
     _format_bold,
@@ -156,7 +154,7 @@ def test_html_to_docx_bold_text():
     _html_to_docx_paragraphs(doc, html)
 
     # Find the paragraph with the bold text
-    para = [p for p in doc.paragraphs if "bold text" in p.text][0]
+    para = next(p for p in doc.paragraphs if "bold text" in p.text)
     bold_runs = [r for r in para.runs if r.font.bold]
     assert len(bold_runs) > 0
 
@@ -167,7 +165,7 @@ def test_html_to_docx_italic_text():
     html = markdown_to_html("*italic text*")
     _html_to_docx_paragraphs(doc, html)
 
-    para = [p for p in doc.paragraphs if "italic text" in p.text][0]
+    para = next(p for p in doc.paragraphs if "italic text" in p.text)
     italic_runs = [r for r in para.runs if r.font.italic]
     assert len(italic_runs) > 0
 
@@ -192,6 +190,80 @@ def test_html_to_docx_ordered_list():
     # Check for numbering in the text
     list_paras = [p for p in doc.paragraphs if p.text and ("1." in p.text or "First" in p.text or "Second" in p.text)]
     assert len(list_paras) >= 2
+
+
+def test_html_to_docx_degraded_headings_preserved():
+    """h4-h6 must degrade to bold paragraphs, never drop text."""
+    doc = Document()
+    html = markdown_to_html("#### Header Four")
+    _html_to_docx_paragraphs(doc, html)
+
+    paras = [p for p in doc.paragraphs if "Header Four" in p.text]
+    assert len(paras) == 1
+    assert any(run.font.bold for run in paras[0].runs)
+
+
+def test_html_to_docx_code_block_preserved():
+    """Fenced code blocks must keep their content, in monospace."""
+    doc = Document()
+    html = markdown_to_html("```\ncode line\n```")
+    _html_to_docx_paragraphs(doc, html)
+
+    paras = [p for p in doc.paragraphs if "code line" in p.text]
+    assert len(paras) == 1
+    assert any(run.font.name == "Courier New" for run in paras[0].runs)
+
+
+def test_html_to_docx_inline_code_monospace():
+    doc = Document()
+    html = markdown_to_html("Run `npm start` now")
+    _html_to_docx_paragraphs(doc, html)
+
+    para = next(p for p in doc.paragraphs if "npm start" in p.text)
+    mono = [r for r in para.runs if r.font.name == "Courier New"]
+    assert mono and mono[0].text == "npm start"
+
+
+def test_html_to_docx_nested_ol_numbering():
+    """Nested ordered lists must number per level with no empty items."""
+    doc = Document()
+    md = "1. one\n2. two\n   1. inner-a\n   2. inner-b\n3. three"
+    html = markdown_to_html(md)
+    _html_to_docx_paragraphs(doc, html)
+
+    texts = [p.text.strip() for p in doc.paragraphs if p.text.strip()]
+    assert texts == ["1. one", "2. two", "1. inner-a", "2. inner-b", "3. three"]
+
+
+def test_html_to_docx_loose_list_no_empty_items():
+    """Loose lists (blank line between items) must not emit empty bullets."""
+    doc = Document()
+    html = markdown_to_html("- item one\n\n- item two")
+    _html_to_docx_paragraphs(doc, html)
+
+    texts = [p.text.strip() for p in doc.paragraphs if p.text.strip()]
+    assert texts == ["• item one", "• item two"]
+
+
+def test_html_to_docx_list_item_mixed_formatting():
+    """Formatting inside a list item must be kept per-run."""
+    doc = Document()
+    html = markdown_to_html("- start **bold** end")
+    _html_to_docx_paragraphs(doc, html)
+
+    para = doc.paragraphs[0]
+    bold_runs = [r for r in para.runs if r.font.bold and r.text.strip()]
+    assert bold_runs and bold_runs[0].text == "bold"
+    assert any("start" in r.text and not r.font.bold for r in para.runs)
+
+
+def test_html_to_docx_image_alt_text_preserved():
+    """Images must degrade to an alt-text placeholder, not vanish."""
+    doc = Document()
+    html = markdown_to_html("![chart](https://example.com/c.png)")
+    _html_to_docx_paragraphs(doc, html)
+
+    assert any("[image: chart]" in p.text for p in doc.paragraphs)
 
 
 def test_html_to_docx_complex_markdown():

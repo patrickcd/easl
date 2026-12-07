@@ -65,7 +65,12 @@
         </div>
 
         <div class="uk-margin">
-            <label class="uk-form-label" for="{{ form.content.id_for_label }}">Content</label>
+            <div class="uk-flex uk-flex-middle">
+                <label class="uk-form-label" for="{{ form.content.id_for_label }}">Content</label>
+                <a href="#markdown-help" uk-toggle class="uk-margin-small-left"
+                   uk-icon="icon: question; ratio: 0.85"
+                   title="Formatting tips" aria-label="Formatting tips"></a>
+            </div>
             <div class="uk-form-controls">
                 {{ form.content }}
             </div>
@@ -141,6 +146,50 @@ window._clientNames[{{ c.id }}] = "{{ c.display_name|escapejs }}";
 {% endfor %}
 {% endif %}
 </script>
+
+<!-- Formatting tips popup -->
+<div id="markdown-help" uk-modal>
+    <div class="uk-modal-dialog uk-modal-body">
+        <button class="uk-modal-close-default" type="button" uk-close></button>
+        <h2 class="uk-modal-title">Writing tips</h2>
+        <p class="uk-text-meta">Notes support some simple formatting. Type:</p>
+        <table class="uk-table uk-table-small uk-table-divider">
+            <thead>
+                <tr><th>Type this</th><th>To get</th></tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><code># My heading</code></td>
+                    <td>A large heading</td>
+                </tr>
+                <tr>
+                    <td><code>## My section</code></td>
+                    <td>A smaller heading</td>
+                </tr>
+                <tr>
+                    <td><code>**important**</code></td>
+                    <td><strong>important</strong></td>
+                </tr>
+                <tr>
+                    <td><code>*noted*</code></td>
+                    <td><em>noted</em></td>
+                </tr>
+                <tr>
+                    <td><code>- point one</code><br><code>- point two</code></td>
+                    <td>A bullet list</td>
+                </tr>
+                <tr>
+                    <td><code>1. first</code><br><code>2. second</code></td>
+                    <td>A numbered list</td>
+                </tr>
+            </tbody>
+        </table>
+        <p class="uk-text-meta uk-margin-remove-bottom">
+            Leave a blank line between paragraphs. Anything else is kept as
+            plain text in the Word export.
+        </p>
+    </div>
+</div>
 
 <div id="quick-create-modal" uk-modal>
     <div class="uk-modal-dialog uk-modal-body">
