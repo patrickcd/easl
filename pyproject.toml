@@ -20,6 +20,11 @@ dependencies = [
     "whitenoise>=6.8.0",
 ]
 
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "easlweb.settings"
+testpaths = ["website/tests"]
+pythonpath = ["website"]
+
 [tool.ruff]
 exclude = [
     "*/migrations/*.py",

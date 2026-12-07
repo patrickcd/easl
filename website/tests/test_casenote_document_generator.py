@@ -83,7 +83,7 @@ def test_build_context_line_no_clients_no_project(case_note):
 def test_build_context_line_clients_only(case_note):
     case_note.project = None
     case_note.save()
-    assert _build_context_line(case_note) == "Doe, John (aka JD)"
+    assert _build_context_line(case_note) == "John Doe (aka JD)"
 
 
 def test_build_context_line_project_only(case_note):
@@ -93,7 +93,7 @@ def test_build_context_line_project_only(case_note):
 
 
 def test_build_context_line_clients_and_project(case_note):
-    assert "Doe, John (aka JD)" in _build_context_line(case_note)
+    assert "John Doe (aka JD)" in _build_context_line(case_note)
     assert "Street Outreach Service" in _build_context_line(case_note)
     assert " · " in _build_context_line(case_note)
 
