@@ -1,9 +1,8 @@
-from datetime import date, datetime, time
+from datetime import UTC, date, datetime
 
 import pytest
+from django.test import Client as DjangoClient
 from django.urls import reverse
-from django.utils import timezone
-
 from easlweb.models import CaseNote, Project, TaskRecord
 from easlweb.services import ActivityService
 
@@ -55,12 +54,12 @@ def test_task_filters_apply_only_relevant_fields(
     other_task = TaskRecord.objects.create(
         project=other_project,
         staff=user,
-        date=timezone.make_aware(datetime(2025, 2, 10, 10)),
+        date=datetime(2025, 2, 10, 10, tzinfo=UTC),
         task_type=TaskRecord.TaskType.OTHER,
         interaction_type=TaskRecord.InteractionType.TELEPHONE,
         details="Filtered task",
     )
-    task_record.date = timezone.make_aware(datetime(2025, 1, 10, 10))
+    task_record.date = datetime(2025, 1, 10, 10, tzinfo=UTC)
     task_record.save(update_fields=["date"])
 
     activities = ActivityService.get_recent_activities(
@@ -79,7 +78,7 @@ def test_task_filters_apply_only_relevant_fields(
 
 def test_case_note_filters_include_dates_and_category(case_note):
     CaseNote.objects.filter(pk=case_note.pk).update(
-        timestamp=timezone.make_aware(datetime(2025, 3, 15, 12))
+        timestamp=datetime(2025, 3, 15, 12, tzinfo=UTC)
     )
     other_note = CaseNote.objects.create(
         author=case_note.author,
@@ -98,11 +97,12 @@ def test_case_note_filters_include_dates_and_category(case_note):
     assert other_note not in [activity.instance for activity in activities]
 
 
-def test_home_activity_search_uses_filters(client, user, task_record, case_note):
+def test_home_activity_search_uses_filters(user, task_record, case_note):
     task_record.details = "Homepage searchable task"
     task_record.save(update_fields=["details"])
     case_note.content = "Homepage unrelated note"
     case_note.save(update_fields=["content"])
+    client = DjangoClient()
     client.force_login(user)
 
     response = client.get(
@@ -123,9 +123,11 @@ def test_home_activity_search_uses_filters(client, user, task_record, case_note)
     ]
     assert b"Filter options" in response.content
     assert b"Interaction type" in response.content
+    assert b'href="/#activity-search"' in response.content
 
 
-def test_home_activity_search_treats_invalid_filters_as_empty(client, user):
+def test_home_activity_search_treats_invalid_filters_as_empty(user):
+    client = DjangoClient()
     client.force_login(user)
 
     response = client.get(

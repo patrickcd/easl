@@ -25,7 +25,6 @@ from django.views.generic import (
     UpdateView,
 )
 
-from easlweb.reports.casenote_report import generate_casenote_document
 from easlweb.models import (
     CaseNote,
     CaseNoteAttachment,
@@ -34,6 +33,7 @@ from easlweb.models import (
     Project,
     TaskRecord,
 )
+from easlweb.reports.casenote_report import generate_casenote_document
 from easlweb.reports.contract_report import generate_contract_report
 from easlweb.services import ActivityService
 
