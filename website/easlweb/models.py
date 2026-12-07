@@ -108,7 +108,7 @@ class Client(models.Model):
     @property
     def display_name(self):
         if self.last_name:
-            base = f"{self.last_name}, {self.first_name or ''}"
+            base = f"{self.first_name or ''} {self.last_name}"
             return f"{base} (aka {self.alias})" if self.alias else base
         return f"Alias: {self.alias}"
 
