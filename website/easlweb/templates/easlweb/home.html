@@ -45,6 +45,85 @@
     <li class="{% if mode == 'all' %}uk-active{% endif %}"><a href="?mode=all">All Activity</a></li>
 </ul>
 
+<form method="get" class="uk-card uk-card-default uk-card-small uk-card-body uk-margin-bottom">
+  <input type="hidden" name="mode" value="{{ mode }}">
+  <div class="uk-grid-small uk-child-width-expand@m uk-flex-middle" uk-grid>
+    <div class="uk-width-1-1 uk-width-expand@m">
+      <label class="uk-form-label" for="activity-search">Search activity details</label>
+      <div class="uk-inline uk-width-1-1">
+        <span class="uk-form-icon" uk-icon="icon: search"></span>
+        <input class="uk-input" type="search" id="activity-search" name="q"
+               value="{{ activity_filters.q }}" placeholder="Search task details and case note content…">
+      </div>
+    </div>
+    <div class="uk-width-1-2 uk-width-auto@m">
+      <label class="uk-form-label" for="activity-type">Record type</label>
+      <select class="uk-select" id="activity-type" name="type">
+        <option value="">All records</option>
+        <option value="task"{% if activity_filters.type == "task" %} selected{% endif %}>Task Records</option>
+        <option value="note"{% if activity_filters.type == "note" %} selected{% endif %}>Case Notes</option>
+      </select>
+    </div>
+    <div class="uk-width-1-2 uk-width-auto@m uk-margin-small-top">
+      <button class="uk-button uk-button-primary" type="submit">Search</button>
+    </div>
+  </div>
+
+  <details class="uk-margin-small-top"{% if show_filters %} open{% endif %}>
+    <summary>Filter options</summary>
+    <div class="uk-grid-small uk-child-width-1-2@m uk-margin-small-top" uk-grid>
+      <div>
+        <label class="uk-form-label" for="activity-project">Project</label>
+        <select class="uk-select" id="activity-project" name="project">
+          <option value="">All projects</option>
+          {% for project in projects %}
+          <option value="{{ project.pk }}"{% if activity_filters.project == project.pk|stringformat:"s" %} selected{% endif %}>{{ project.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="uk-form-label" for="date-from">From date</label>
+        <input class="uk-input" type="date" id="date-from" name="date_from" value="{{ activity_filters.date_from }}">
+      </div>
+      <div>
+        <label class="uk-form-label" for="date-to">To date</label>
+        <input class="uk-input" type="date" id="date-to" name="date_to" value="{{ activity_filters.date_to }}">
+      </div>
+      <div>
+        <label class="uk-form-label" for="task-type">Task type</label>
+        <select class="uk-select" id="task-type" name="task_type">
+          <option value="">All task types</option>
+          {% for value, label in task_types %}
+          <option value="{{ value }}"{% if activity_filters.task_type == value %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="uk-form-label" for="interaction-type">Interaction type</label>
+        <select class="uk-select" id="interaction-type" name="interaction_type">
+          <option value="">All interaction types</option>
+          {% for value, label in interaction_types %}
+          <option value="{{ value }}"{% if activity_filters.interaction_type == value %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="uk-form-label" for="note-category">Case note category</label>
+        <select class="uk-select" id="note-category" name="note_category">
+          <option value="">All note categories</option>
+          {% for value, label in note_categories %}
+          <option value="{{ value }}"{% if activity_filters.note_category == value %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="uk-margin-small-top">
+      <button class="uk-button uk-button-primary uk-button-small" type="submit">Apply filters</button>
+      <a class="uk-button uk-button-default uk-button-small" href="?mode={{ mode }}">Clear</a>
+    </div>
+  </details>
+</form>
+
 <div class="uk-margin-medium-bottom uk-margin-medium-top">
   {% include "easlweb/includes/activity_list.html" with activities=activities %}
 </div>

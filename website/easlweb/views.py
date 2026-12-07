@@ -15,6 +15,7 @@ from django.http import FileResponse, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 from django.utils.html import escape, escapejs
 from django.views.generic import (
     CreateView,
@@ -43,18 +44,61 @@ class HomeView(LoginRequiredMixin, TemplateView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         mode = self.request.GET.get("mode", "my")
+        project_id = self.request.GET.get("project", "")
+        project = (
+            Project.objects.filter(pk=int(project_id)).first()
+            if project_id.isdigit()
+            else None
+        )
+        try:
+            date_from = parse_date(self.request.GET.get("date_from", ""))
+            date_to = parse_date(self.request.GET.get("date_to", ""))
+        except ValueError:
+            date_from = date_to = None
 
         if mode == "my":
             context["activities"] = ActivityService.get_recent_activities(
                 user=self.request.user,
                 limit=10,
+                search=self.request.GET.get("q", ""),
+                activity_type=self.request.GET.get("type", ""),
+                project=project,
+                task_type=self.request.GET.get("task_type", ""),
+                interaction_type=self.request.GET.get("interaction_type", ""),
+                note_category=self.request.GET.get("note_category", ""),
+                date_from=date_from,
+                date_to=date_to,
             )
         else:
             context["activities"] = ActivityService.get_recent_activities(
                 limit=10,
+                search=self.request.GET.get("q", ""),
+                activity_type=self.request.GET.get("type", ""),
+                project=project,
+                task_type=self.request.GET.get("task_type", ""),
+                interaction_type=self.request.GET.get("interaction_type", ""),
+                note_category=self.request.GET.get("note_category", ""),
+                date_from=date_from,
+                date_to=date_to,
             )
 
         context["mode"] = mode
+        context["activity_filters"] = self.request.GET
+        context["projects"] = Project.objects.all().order_by("name")
+        context["task_types"] = TaskRecord.TaskType.choices
+        context["interaction_types"] = TaskRecord.InteractionType.choices
+        context["note_categories"] = CaseNote.NoteCategory.choices
+        context["show_filters"] = any(
+            self.request.GET.get(name)
+            for name in (
+                "project",
+                "task_type",
+                "interaction_type",
+                "note_category",
+                "date_from",
+                "date_to",
+            )
+        )
         return context
 
 
