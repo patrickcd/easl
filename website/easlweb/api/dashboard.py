@@ -3,10 +3,7 @@
 from collections import defaultdict
 from datetime import date, timedelta
 from enum import IntEnum
-from typing import Optional
 
-from django.db.models import Count, Q, Sum
-from django.utils import timezone
 from ninja import Query, Router, Schema
 
 from easlweb.models import Contract, Project, TaskRecord
@@ -18,6 +15,7 @@ router = Router()
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 class Quarter(IntEnum):
     Q1 = 1
     Q2 = 2
@@ -25,7 +23,7 @@ class Quarter(IntEnum):
     Q4 = 4
 
 
-def _date_range(year: int, quarter: Optional[int], month: Optional[int]):
+def _date_range(year: int, quarter: int | None, month: int | None):
     """Return (start_date, end_date) for the selected filters."""
     if month:
         start = date(year, month, 1)
@@ -44,35 +42,43 @@ def _date_range(year: int, quarter: Optional[int], month: Optional[int]):
         }
         m_start, m_end = quarter_months.get(quarter, (1, 12))
         start = date(year, m_start, 1)
-        end = date(year, m_end + 1, 1) - timedelta(days=1) if m_end < 12 else date(year, 12, 31)
+        end = (
+            date(year, m_end + 1, 1) - timedelta(days=1)
+            if m_end < 12
+            else date(year, 12, 31)
+        )
         return start, end
 
     return date(year, 1, 1), date(year, 12, 31)
 
 
-def _session_value(sessions_taken: Optional[str]) -> float:
+def _session_value(sessions_taken: str | None) -> float:
     """Convert a session string to a numeric value."""
     try:
         return float(sessions_taken or "0")
-    except (ValueError, TypeError):
+    except ValueError, TypeError:
         return 0.0
 
 
 def _base_task_queryset(
     year: int,
-    quarter: Optional[int] = None,
-    month: Optional[int] = None,
-    contract_id: Optional[int] = None,
-    project_id: Optional[int] = None,
-    borough_id: Optional[int] = None,
-    clinician_id: Optional[int] = None,
+    quarter: int | None = None,
+    month: int | None = None,
+    contract_id: int | None = None,
+    project_id: int | None = None,
+    borough_id: int | None = None,
+    clinician_id: int | None = None,
 ):
     """Return a queryset of TaskRecords for the given filters."""
     start, end = _date_range(year, quarter, month)
-    qs = TaskRecord.objects.filter(
-        date__date__gte=start,
-        date__date__lte=end,
-    ).exclude(sessions_taken__isnull=True).exclude(sessions_taken="")
+    qs = (
+        TaskRecord.objects.filter(
+            date__date__gte=start,
+            date__date__lte=end,
+        )
+        .exclude(sessions_taken__isnull=True)
+        .exclude(sessions_taken="")
+    )
 
     if contract_id:
         qs = qs.filter(project__contract_id=contract_id)
@@ -90,15 +96,16 @@ def _base_task_queryset(
 # Schemas
 # ---------------------------------------------------------------------------
 
+
 class DashboardFilters(Schema):
     year: int
-    quarter: Optional[int] = None
-    month: Optional[int] = None
-    contract_id: Optional[int] = None
-    project_id: Optional[int] = None
-    borough_id: Optional[int] = None
-    clinician_id: Optional[int] = None
-    target_id: Optional[int] = None
+    quarter: int | None = None
+    month: int | None = None
+    contract_id: int | None = None
+    project_id: int | None = None
+    borough_id: int | None = None
+    clinician_id: int | None = None
+    target_id: int | None = None
 
 
 class KPIData(Schema):
@@ -153,6 +160,7 @@ class ContractsMatrixOut(Schema):
 # Endpoints
 # ---------------------------------------------------------------------------
 
+
 @router.get("/kpis/", response=KPIData)
 def dashboard_kpis(request, filters: Query[DashboardFilters]):
     qs = _base_task_queryset(
@@ -178,7 +186,9 @@ def dashboard_kpis(request, filters: Query[DashboardFilters]):
     start, end = _date_range(filters.year, filters.quarter, filters.month)
     target_qs = (
         Project.objects.filter(id__in=project_ids)
-        .values_list("targets__target_value", "targets__start_date", "targets__end_date")
+        .values_list(
+            "targets__target_value", "targets__start_date", "targets__end_date"
+        )
         .filter(
             targets__start_date__lte=end,
             targets__end_date__gte=start,
@@ -319,17 +329,23 @@ def contracts_matrix(request, filters: Query[DashboardFilters]):
     contract_ids.discard(None)
 
     # Gather all relevant contracts + their projects
-    contracts = Contract.objects.filter(id__in=contract_ids).prefetch_related("projects", "projects__targets")
+    contracts = Contract.objects.filter(id__in=contract_ids).prefetch_related(
+        "projects", "projects__targets"
+    )
 
     rows = []
     for contract in contracts:
         # Targets at contract level: sum of project targets
         contract_target_total = 0.0
         for project in contract.projects.all():
-            for target in project.targets.filter(start_date__lte=end, end_date__gte=start):
+            for target in project.targets.filter(
+                start_date__lte=end, end_date__gte=start
+            ):
                 contract_target_total += float(target.target_value or 0)
 
-        target_per_quarter = contract_target_total / 4.0 if contract_target_total else 0.0
+        target_per_quarter = (
+            contract_target_total / 4.0 if contract_target_total else 0.0
+        )
         target_to_date = contract_target_total  # simplified
 
         # Sessions for this contract
@@ -342,17 +358,19 @@ def contracts_matrix(request, filters: Query[DashboardFilters]):
         project_rows = []
         for project in contract.projects.all():
             project_tasks = contract_tasks.filter(project=project)
-            proj_sessions = sum(
-                _session_value(t.sessions_taken) for t in project_tasks
-            )
+            proj_sessions = sum(_session_value(t.sessions_taken) for t in project_tasks)
             proj_target = sum(
                 float(t.target_value or 0)
-                for t in project.targets.filter(start_date__lte=end, end_date__gte=start)
+                for t in project.targets.filter(
+                    start_date__lte=end, end_date__gte=start
+                )
             )
             project_rows.append(
                 ContractMatrixProjectRow(
                     name=project.name,
-                    target_per_quarter=round(proj_target / 4.0, 2) if proj_target else 0.0,
+                    target_per_quarter=round(proj_target / 4.0, 2)
+                    if proj_target
+                    else 0.0,
                     target_to_date=round(proj_target, 2),
                     sessions_delivered=round(proj_sessions, 2),
                 )

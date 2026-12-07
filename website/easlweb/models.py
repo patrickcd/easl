@@ -1,9 +1,9 @@
 from auditlog.registry import auditlog
 from django.contrib.auth.models import AbstractUser
 from django.db import models
+from django.urls import reverse
 from django.utils import timezone
 from django_sqids import SqidsField, shuffle_alphabet
-from django.urls import reverse
 
 # --- 1. Lookup Tables ---
 
@@ -124,6 +124,7 @@ class TaskRecord(models.Model):
         real_field_name="id",
         alphabet=shuffle_alphabet(seed="easl-task-salt"),
     )
+
     class TaskType(models.TextChoices):
         REFLECTIVE = "REFLECTIVE", "Reflective Practice"
         OT_SUPERVISION = "OT_SUP", "OT Supervision"
@@ -173,6 +174,7 @@ class TaskRecord(models.Model):
         null=True,
         help_text="Session count from legacy system",
     )
+
     def __str__(self):
         return f"{self.task_type} - {self.date.strftime('%Y-%m-%d')}"
 
@@ -182,6 +184,7 @@ class CaseNote(models.Model):
         real_field_name="id",
         alphabet=shuffle_alphabet(seed="easl-note-salt"),
     )
+
     class NoteCategory(models.TextChoices):
         CLINICAL = "CLINICAL", "Clinical / Psychiatric"
         HOUSING = "HOUSING", "Housing"
@@ -274,11 +277,10 @@ class CaseNoteAttachment(models.Model):
     )
 
     class Meta:
-        ordering = ["-uploaded_at"]
+        ordering = ("-uploaded_at",)
 
     def __str__(self):
         return self.original_filename
-
 
 
 auditlog.register(CaseNote)

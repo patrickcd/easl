@@ -5,7 +5,7 @@ from ninja import Router
 
 from easlweb.models import Client
 
-from .schemas import ClientOut, ClientIn
+from .schemas import ClientIn, ClientOut
 
 router = Router()
 

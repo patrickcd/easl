@@ -1,8 +1,9 @@
 import json
-import mimetypes
 from collections import defaultdict
+from datetime import timedelta
 from html.parser import HTMLParser
 from pathlib import Path
+from typing import ClassVar
 
 from django import forms
 from django.contrib.auth.decorators import login_required
@@ -14,8 +15,15 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.utils.html import escape, escapejs
-from django.views.generic import CreateView, DetailView, ListView, TemplateView, UpdateView
+from django.views.generic import (
+    CreateView,
+    DetailView,
+    ListView,
+    TemplateView,
+    UpdateView,
+)
 
+from easlweb.casenote_document_generator import generate_casenote_document
 from easlweb.models import (
     CaseNote,
     CaseNoteAttachment,
@@ -23,9 +31,8 @@ from easlweb.models import (
     Project,
     TaskRecord,
 )
-from easlweb.services import ActivityService
 from easlweb.report_generator import generate_borough_report
-from easlweb.casenote_document_generator import generate_casenote_document
+from easlweb.services import ActivityService
 
 
 class HomeView(LoginRequiredMixin, TemplateView):
@@ -57,7 +64,7 @@ class TaskRecordListView(LoginRequiredMixin, ListView):
     template_name = "easlweb/taskrecord_list.html"
     context_object_name = "tasks"
     paginate_by = 25
-    ordering = ["-date"]
+    ordering = ("-date",)
 
     def get_queryset(self):
         return (
@@ -71,15 +78,15 @@ class TaskRecordListView(LoginRequiredMixin, ListView):
 class TaskRecordForm(forms.ModelForm):
     class Meta:
         model = TaskRecord
-        fields = [
+        fields = (
             "project",
             "date",
             "task_type",
             "interaction_type",
             "details",
             "sessions_taken",
-        ]
-        widgets = {
+        )
+        widgets: ClassVar[dict] = {
             "details": forms.Textarea(attrs={"rows": 4, "class": "uk-textarea"}),
             "date": forms.DateTimeInput(
                 attrs={"type": "datetime-local", "class": "uk-input"}
@@ -91,7 +98,7 @@ class TaskRecordForm(forms.ModelForm):
         self.fields["details"].required = False
 
         # Apply UIKit classes to all visible widgets
-        for name, field in self.fields.items():
+        for field in self.fields.values():
             if isinstance(field.widget, forms.CheckboxInput):
                 field.widget.attrs.setdefault("class", "uk-checkbox")
             elif isinstance(field.widget, (forms.Select, forms.SelectMultiple)):
@@ -160,9 +167,8 @@ class TaskRecordDetailView(LoginRequiredMixin, DetailView):
     slug_url_kwarg = "sqid"
 
     def get_queryset(self):
-        return (
-            TaskRecord.objects.select_related("project", "staff")
-            .prefetch_related("clients")
+        return TaskRecord.objects.select_related("project", "staff").prefetch_related(
+            "clients"
         )
 
 
@@ -174,7 +180,7 @@ class CaseNoteSetupForm(forms.ModelForm):
 
     class Meta:
         model = CaseNote
-        fields = ["project", "task_record"]
+        fields = ("project", "task_record")
 
     def __init__(self, *args, **kwargs):
         user = kwargs.pop("user", None)
@@ -183,7 +189,7 @@ class CaseNoteSetupForm(forms.ModelForm):
         self.fields["task_record"].required = False
 
         # Apply UIKit classes to all visible widgets
-        for name, field in self.fields.items():
+        for field in self.fields.values():
             if isinstance(field.widget, forms.CheckboxInput):
                 field.widget.attrs.setdefault("class", "uk-checkbox")
             elif isinstance(field.widget, (forms.Select, forms.SelectMultiple)):
@@ -207,14 +213,14 @@ class CaseNoteSetupForm(forms.ModelForm):
 class CaseNoteForm(forms.ModelForm):
     class Meta:
         model = CaseNote
-        fields = [
+        fields = (
             "project",
             "task_record",
             "category",
             "content",
             "contributors",
-        ]
-        widgets = {
+        )
+        widgets: ClassVar[dict] = {
             "content": forms.Textarea(attrs={"rows": 8, "class": "uk-textarea"}),
         }
 
@@ -226,7 +232,7 @@ class CaseNoteForm(forms.ModelForm):
         self.fields["content"].required = True
 
         # Apply UIKit classes to all visible widgets
-        for name, field in self.fields.items():
+        for field in self.fields.values():
             if isinstance(field.widget, forms.CheckboxInput):
                 field.widget.attrs.setdefault("class", "uk-checkbox")
             elif isinstance(field.widget, (forms.Select, forms.SelectMultiple)):
@@ -281,7 +287,7 @@ class CaseNoteListView(LoginRequiredMixin, ListView):
     template_name = "easlweb/casenote_list.html"
     context_object_name = "notes"
     paginate_by = 25
-    ordering = ["-timestamp"]
+    ordering = ("-timestamp",)
 
     def get_queryset(self):
         return (
@@ -301,10 +307,9 @@ class CaseNoteDetailView(LoginRequiredMixin, DetailView):
     pk_url_kwarg = None
 
     def get_queryset(self):
-        qs = (
-            CaseNote.objects.select_related("project", "author", "task_record")
-            .prefetch_related("clients", "attachments")
-        )
+        qs = CaseNote.objects.select_related(
+            "project", "author", "task_record"
+        ).prefetch_related("clients", "attachments")
         # Allow note author or staff to view any note
         if self.request.user.is_staff:
             return qs
@@ -333,6 +338,7 @@ class CaseNoteUpdateView(LoginRequiredMixin, UpdateView):
     slug_field = "sqid"
     slug_url_kwarg = "pk"
     pk_url_kwarg = None
+
     def get_queryset(self):
         if self.request.user.is_staff:
             return CaseNote.objects.all()
@@ -368,9 +374,21 @@ class CaseNoteUpdateView(LoginRequiredMixin, UpdateView):
 
 
 class ClientQuickCreateForm(forms.Form):
-    alias = forms.CharField(max_length=255, required=True, widget=forms.TextInput(attrs={'class': 'uk-input'}))
-    first_name = forms.CharField(max_length=100, required=False, widget=forms.TextInput(attrs={'class': 'uk-input'}))
-    last_name = forms.CharField(max_length=100, required=False, widget=forms.TextInput(attrs={'class': 'uk-input'}))
+    alias = forms.CharField(
+        max_length=255,
+        required=True,
+        widget=forms.TextInput(attrs={"class": "uk-input"}),
+    )
+    first_name = forms.CharField(
+        max_length=100,
+        required=False,
+        widget=forms.TextInput(attrs={"class": "uk-input"}),
+    )
+    last_name = forms.CharField(
+        max_length=100,
+        required=False,
+        widget=forms.TextInput(attrs={"class": "uk-input"}),
+    )
 
 
 @login_required
@@ -417,12 +435,14 @@ def client_quick_create(request):
 
         form = ClientQuickCreateForm(initial=initial)
         from django.template.loader import render_to_string
-        context = {'form': form}
-        html = render_to_string('easlweb/client_quick_create_form.html', context, request=request)
+
+        context = {"form": form}
+        html = render_to_string(
+            "easlweb/client_quick_create_form.html", context, request=request
+        )
         return HttpResponse(html)
 
     return HttpResponse("<p class='uk-text-danger'>Invalid form submission.</p>")
-
 
 
 # --- HTMX helpers ---
@@ -432,7 +452,9 @@ def client_quick_create(request):
 def client_search(request):
     q = request.GET.get("client_search", "").strip()
     if len(q) < 2:
-        return HttpResponse("<p><em class='uk-text-muted'>Type at least 2 characters…</em></p>")
+        return HttpResponse(
+            "<p><em class='uk-text-muted'>Type at least 2 characters…</em></p>"
+        )
 
     clients = Client.objects.filter(
         models.Q(first_name__icontains=q)
@@ -443,12 +465,12 @@ def client_search(request):
 
     if not clients:
         return HttpResponse(
-            f'<p><em class="uk-text-muted">No clients found. '\
-            f'<button type="button" class="uk-button uk-button-text uk-margin-small-left" '\
-            f'hx-get="{reverse("client-quick-create")}?q={escape(q)}" '\
-            f'hx-target="#quick-create-modal-content" '\
-            f'onclick="UIkit.modal(\'#quick-create-modal\').show()">Create \'{escape(q)}\'?</button>' \
-            f'</em></p>'
+            f'<p><em class="uk-text-muted">No clients found. '
+            f'<button type="button" class="uk-button uk-button-text uk-margin-small-left" '
+            f'hx-get="{reverse("client-quick-create")}?q={escape(q)}" '
+            f'hx-target="#quick-create-modal-content" '
+            f"onclick=\"UIkit.modal('#quick-create-modal').show()\">Create '{escape(q)}'?</button>"
+            f"</em></p>"
         )
 
     html = '<ul class="client-results">'
@@ -496,7 +518,7 @@ class ProjectReportForm(forms.Form):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         today = timezone.now().date()
-        three_months_ago = today.replace(day=1) - timezone.timedelta(days=1)
+        three_months_ago = today.replace(day=1) - timedelta(days=1)
         three_months_ago = three_months_ago.replace(day=1)
         self.fields["period_start"].initial = three_months_ago
         self.fields["period_end"].initial = today
@@ -526,12 +548,16 @@ class ProjectReportView(LoginRequiredMixin, TemplateView):
             response["Content-Disposition"] = f'attachment; filename="{filename}"'
             return response
 
-        return self.render_to_response(self.get_context_data(form=form, project=project))
+        return self.render_to_response(
+            self.get_context_data(form=form, project=project)
+        )
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         if "project" not in context:
-            context["project"] = get_object_or_404(Project, id=self.kwargs["project_id"])
+            context["project"] = get_object_or_404(
+                Project, id=self.kwargs["project_id"]
+            )
         if "form" not in context:
             context["form"] = ProjectReportForm(self.request.GET or None)
         return context
@@ -614,10 +640,6 @@ class ProjectHoursReportView(LoginRequiredMixin, TemplateView):
         return context
 
 
-
-
-
-
 # --- Client Detail ---
 
 
@@ -661,6 +683,7 @@ class ProjectDetailView(LoginRequiredMixin, DetailView):
         )
         return context
 
+
 # --- SPA catch-all ---
 
 SPA_INDEX = (
@@ -683,7 +706,10 @@ def serve_dashboard(request, path=""):
     # Extract <script> and <link> tags from the dashboard's index.html
     # so we don't hardcode hashed filenames that change on rebuild.
     DASHBOARD_INDEX = (
-        Path(__file__).resolve().parent.parent.parent / "dashboard" / "dist" / "index.html"
+        Path(__file__).resolve().parent.parent.parent
+        / "dashboard"
+        / "dist"
+        / "index.html"
     )
     html = DASHBOARD_INDEX.read_text()
 
@@ -697,13 +723,21 @@ def serve_dashboard(request, path=""):
             attrs_dict = dict(attrs)
             if tag == "script" and attrs_dict.get("src"):
                 self.scripts.append(attrs_dict["src"])
-            elif tag == "link" and attrs_dict.get("rel") == "stylesheet" and attrs_dict.get("href"):
+            elif (
+                tag == "link"
+                and attrs_dict.get("rel") == "stylesheet"
+                and attrs_dict.get("href")
+            ):
                 self.styles.append(attrs_dict["href"])
 
     extractor = _AssetExtractor()
     extractor.feed(html)
 
-    return render(request, "easlweb/dashboard_app.html", {
-        "scripts": extractor.scripts,
-        "styles": extractor.styles,
-    })
+    return render(
+        request,
+        "easlweb/dashboard_app.html",
+        {
+            "scripts": extractor.scripts,
+            "styles": extractor.styles,
+        },
+    )

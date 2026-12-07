@@ -1,6 +1,5 @@
 """Case Note CRUD endpoints."""
 
-from django.utils import timezone
 from django.shortcuts import get_object_or_404
 from ninja import Query, Router, Schema
 
@@ -23,8 +22,8 @@ def _note_to_dict(note: CaseNote) -> dict:
         "id": note.id,
         "sqid": note.sqid,
         "project": (
-            {"id": note.project_id, "name": note.project.name}
-            if note.project_id
+            {"id": note.project.id, "name": note.project.name}
+            if note.project
             else None
         ),
         "clients": [

@@ -23,13 +23,14 @@ from docx.shared import Pt, RGBColor
 
 from easlweb.models import CaseNote
 
-
 # ---------------------------------------------------------------------------
 # HTML → docx renderer
 # ---------------------------------------------------------------------------
 
+
 class _Tag:
     """Namespace for recognised HTML tag names."""
+
     H1 = "h1"
     H2 = "h2"
     H3 = "h3"
@@ -168,10 +169,12 @@ class _HtmlToDocx(HTMLParser):
 
     def handle_entityref(self, name):
         import html
+
         self.handle_data(html.unescape(f"&{name};"))
 
     def handle_charref(self, name):
         import html
+
         self.handle_data(html.unescape(f"&#x{name};"))
 
     # -- helpers ------------------------------------------------------------
@@ -218,6 +221,7 @@ class _HtmlToDocx(HTMLParser):
         else:
             run = p.add_run(text)
             self._apply_run_format(run)
+
 
 def _html_to_docx_paragraphs(doc, html_content: str):
     """Parse an HTML string and render each top-level block element as a
@@ -348,7 +352,12 @@ def generate_casenote_document(case_note: CaseNote) -> BytesIO:
     context_line = _build_context_line(case_note)
     header_pairs = [
         ("Created", case_note.timestamp.strftime("%d %b %Y, %H:%M")),
-        ("Last Updated", case_note.last_updated_at.strftime("%d %b %Y, %H:%M") if case_note.last_updated_at else "N/A"),
+        (
+            "Last Updated",
+            case_note.last_updated_at.strftime("%d %b %Y, %H:%M")
+            if case_note.last_updated_at
+            else "N/A",
+        ),
         ("Author", case_note.author.get_full_name() or case_note.author.username),
         ("Context", context_line),
     ]
@@ -363,36 +372,47 @@ def generate_casenote_document(case_note: CaseNote) -> BytesIO:
 
     clients = case_note.clients.all()
     if clients:
-        metadata.extend([
-            ("Clients", str(len(clients))),
-        ])
+        metadata.extend(
+            [
+                ("Clients", str(len(clients))),
+            ]
+        )
 
     if case_note.project:
         project = case_note.project
         contract = case_note.project.contract
         lead = case_note.project.lead_practitioner
-        metadata.extend([
-            ("Project", project.name),
-            ("Contract", contract.name if contract else ""),
-            ("Lead Practitioner", lead.get_full_name() or lead.username if lead else ""),
-        ])
+        metadata.extend(
+            [
+                ("Project", project.name),
+                ("Contract", contract.name if contract else ""),
+                (
+                    "Lead Practitioner",
+                    lead.get_full_name() or lead.username if lead else "",
+                ),
+            ]
+        )
 
     author = case_note.author
-    metadata.extend([
-        ("User Type", author.get_user_type_display()),
-        ("Email", author.email_address),
-        ("Profession", author.profession or ""),
-    ])
+    metadata.extend(
+        [
+            ("User Type", author.get_user_type_display()),
+            ("Email", author.email_address),
+            ("Profession", author.profession or ""),
+        ]
+    )
 
     if case_note.task_record:
         tr = case_note.task_record
-        metadata.extend([
-            ("Task Date", tr.date.strftime("%d/%m/%Y %H:%M")),
-            ("Task Type", tr.get_task_type_display()),
-            ("Interaction", tr.get_interaction_type_display()),
-            ("Details", tr.details or ""),
-            ("Sessions", tr.sessions_taken or ""),
-        ])
+        metadata.extend(
+            [
+                ("Task Date", tr.date.strftime("%d/%m/%Y %H:%M")),
+                ("Task Type", tr.get_task_type_display()),
+                ("Interaction", tr.get_interaction_type_display()),
+                ("Details", tr.details or ""),
+                ("Sessions", tr.sessions_taken or ""),
+            ]
+        )
 
     # --- Summary table ---
     _add_metadata_table(doc, metadata)
@@ -438,7 +458,9 @@ def generate_casenote_document(case_note: CaseNote) -> BytesIO:
             row_cells = table.add_row().cells
             row_cells[0].text = att.original_filename
             row_cells[1].text = att.description or "(none)"
-            row_cells[2].text = f"{att.size_bytes:,} bytes" if att.size_bytes else "(unknown)"
+            row_cells[2].text = (
+                f"{att.size_bytes:,} bytes" if att.size_bytes else "(unknown)"
+            )
             row_cells[3].text = att.uploaded_at.strftime("%d/%m/%Y %H:%M")
     else:
         p = doc.add_paragraph()

@@ -12,7 +12,6 @@ from datetime import datetime
 from typing import TYPE_CHECKING
 
 from django.db.models import Q
-from django.utils import timezone
 
 if TYPE_CHECKING:
     from django.contrib.auth.models import User
@@ -29,7 +28,9 @@ class NormalizedActivity:
     timestamp: datetime
     summary: str
     url: str
-    related_items: list[dict] = field(default_factory=list)  # [{"name": str, "url": str}]
+    related_items: list[dict] = field(
+        default_factory=list
+    )  # [{"name": str, "url": str}]
 
 
 class ActivityService:
@@ -49,9 +50,7 @@ class ActivityService:
                 ActivityService._activities_for_user(user, client, project)
             )
         else:
-            activities.extend(
-                ActivityService._activities_all(client, project)
-            )
+            activities.extend(ActivityService._activities_all(client, project))
 
         # Sort by timestamp descending and truncate
         activities.sort(key=lambda a: a.timestamp, reverse=True)
@@ -71,22 +70,39 @@ class ActivityService:
         """Fetch activities relevant to a specific user."""
         from easlweb.models import CaseNote, TaskRecord
 
-        user_tasks = TaskRecord.objects.filter(staff=user).select_related(
-            "project",
-        ).prefetch_related("clients")
+        user_tasks = (
+            TaskRecord.objects.filter(staff=user)
+            .select_related(
+                "project",
+            )
+            .prefetch_related("clients")
+        )
 
         # Notes authored by the user
-        user_notes = CaseNote.objects.filter(author=user).select_related(
-            "project", "author", "task_record",
-        ).prefetch_related("clients", "contributors")
+        user_notes = (
+            CaseNote.objects.filter(author=user)
+            .select_related(
+                "project",
+                "author",
+                "task_record",
+            )
+            .prefetch_related("clients", "contributors")
+        )
 
         # Notes on the user's task records (collaborative)
         user_task_ids = list(user_tasks.values_list("id", flat=True))
-        collaborative_notes = CaseNote.objects.filter(
-            task_record__in=user_task_ids,
-        ).exclude(author=user).select_related(
-            "project", "author", "task_record",
-        ).prefetch_related("clients", "contributors")
+        collaborative_notes = (
+            CaseNote.objects.filter(
+                task_record__in=user_task_ids,
+            )
+            .exclude(author=user)
+            .select_related(
+                "project",
+                "author",
+                "task_record",
+            )
+            .prefetch_related("clients", "contributors")
+        )
 
         results: list[NormalizedActivity] = []
 
@@ -117,49 +133,64 @@ class ActivityService:
             from django.urls import reverse
 
             related_items = [
-                {"name": c.display_name, "url": reverse("client-detail", kwargs={"sqid": c.sqid})}
+                {
+                    "name": c.display_name,
+                    "url": reverse("client-detail", kwargs={"sqid": c.sqid}),
+                }
                 for c in task.clients.all()[:3]
             ]
-            results.append(NormalizedActivity(
-                type="task",
-                instance=task,
-                timestamp=task.date,
-                summary=task.get_task_type_display(),
-                url=reverse("task-detail", kwargs={"sqid": task.sqid}),
-                related_items=related_items,
-            ))
+            results.append(
+                NormalizedActivity(
+                    type="task",
+                    instance=task,
+                    timestamp=task.date,
+                    summary=task.get_task_type_display(),
+                    url=reverse("task-detail", kwargs={"sqid": task.sqid}),
+                    related_items=related_items,
+                )
+            )
 
         for note in user_notes:
             from django.urls import reverse
 
             related_items = [
-                {"name": c.display_name, "url": reverse("client-detail", kwargs={"sqid": c.sqid})}
+                {
+                    "name": c.display_name,
+                    "url": reverse("client-detail", kwargs={"sqid": c.sqid}),
+                }
                 for c in note.clients.all()[:3]
             ]
-            results.append(NormalizedActivity(
-                type="note",
-                instance=note,
-                timestamp=note.timestamp,
-                summary=note.get_category_display(),
-                url=reverse("note-detail", kwargs={"pk": note.sqid}),
-                related_items=related_items,
-            ))
+            results.append(
+                NormalizedActivity(
+                    type="note",
+                    instance=note,
+                    timestamp=note.timestamp,
+                    summary=note.get_category_display(),
+                    url=reverse("note-detail", kwargs={"pk": note.sqid}),
+                    related_items=related_items,
+                )
+            )
 
         for note in collaborative_notes:
             from django.urls import reverse
 
             related_items = [
-                {"name": c.display_name, "url": reverse("client-detail", kwargs={"sqid": c.sqid})}
+                {
+                    "name": c.display_name,
+                    "url": reverse("client-detail", kwargs={"sqid": c.sqid}),
+                }
                 for c in note.clients.all()[:3]
             ]
-            results.append(NormalizedActivity(
-                type="note",
-                instance=note,
-                timestamp=note.timestamp,
-                summary=note.get_category_display(),
-                url=reverse("note-detail", kwargs={"pk": note.sqid}),
-                related_items=related_items,
-            ))
+            results.append(
+                NormalizedActivity(
+                    type="note",
+                    instance=note,
+                    timestamp=note.timestamp,
+                    summary=note.get_category_display(),
+                    url=reverse("note-detail", kwargs={"pk": note.sqid}),
+                    related_items=related_items,
+                )
+            )
 
         return results
 
@@ -177,7 +208,9 @@ class ActivityService:
         ).prefetch_related("clients")
 
         note_qs = CaseNote.objects.select_related(
-            "project", "author", "task_record",
+            "project",
+            "author",
+            "task_record",
         ).prefetch_related("clients", "contributors")
 
         # Apply optional filters
@@ -207,32 +240,42 @@ class ActivityService:
             from django.urls import reverse
 
             related_items = [
-                {"name": c.display_name, "url": reverse("client-detail", kwargs={"sqid": c.sqid})}
+                {
+                    "name": c.display_name,
+                    "url": reverse("client-detail", kwargs={"sqid": c.sqid}),
+                }
                 for c in task.clients.all()[:3]
             ]
-            results.append(NormalizedActivity(
-                type="task",
-                instance=task,
-                timestamp=task.date,
-                summary=task.get_task_type_display(),
-                url=reverse("task-detail", kwargs={"sqid": task.sqid}),
-                related_items=related_items,
-            ))
+            results.append(
+                NormalizedActivity(
+                    type="task",
+                    instance=task,
+                    timestamp=task.date,
+                    summary=task.get_task_type_display(),
+                    url=reverse("task-detail", kwargs={"sqid": task.sqid}),
+                    related_items=related_items,
+                )
+            )
 
         for note in note_qs:
             from django.urls import reverse
 
             related_items = [
-                {"name": c.display_name, "url": reverse("client-detail", kwargs={"sqid": c.sqid})}
+                {
+                    "name": c.display_name,
+                    "url": reverse("client-detail", kwargs={"sqid": c.sqid}),
+                }
                 for c in note.clients.all()[:3]
             ]
-            results.append(NormalizedActivity(
-                type="note",
-                instance=note,
-                timestamp=note.timestamp,
-                summary=note.get_category_display(),
-                url=reverse("note-detail", kwargs={"pk": note.sqid}),
-                related_items=related_items,
-            ))
+            results.append(
+                NormalizedActivity(
+                    type="note",
+                    instance=note,
+                    timestamp=note.timestamp,
+                    summary=note.get_category_display(),
+                    url=reverse("note-detail", kwargs={"pk": note.sqid}),
+                    related_items=related_items,
+                )
+            )
 
         return results

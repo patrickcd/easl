@@ -59,9 +59,9 @@ def list_tasks(request, filters: Query[TaskFilter]):
 @router.get("/{task_id}/", response=TaskRecordOut)
 def get_task(request, task_id: str):
     task = get_object_or_404(
-        TaskRecord.objects.select_related(
-            "project", "staff"
-        ).prefetch_related("clients"),
+        TaskRecord.objects.select_related("project", "staff").prefetch_related(
+            "clients"
+        ),
         sqid=task_id,
     )
     return _task_to_dict(task)

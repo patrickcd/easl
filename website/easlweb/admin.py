@@ -161,7 +161,7 @@ class ProjectAdmin(admin.ModelAdmin):
     list_display = ("name", "contract", "lead_practitioner")
     list_filter = ("contract", "lead_practitioner")
     search_fields = ("name",)
-    inlines = [TargetInline]
+    inlines = (TargetInline,)
 
 
 @admin.register(Target)
@@ -175,7 +175,7 @@ class ClientAdmin(admin.ModelAdmin):
     list_display = ("display_name", "alias", "borough", "identity_status")
     list_filter = ("borough", "identity_status")
     search_fields = ("sqid__exact", "first_name", "last_name", "alias", "chain_id")
-    inlines = [CaseNoteInline, TaskRecordInline]
+    inlines = (CaseNoteInline, TaskRecordInline)
 
 
 @admin.register(TaskRecord)
@@ -189,7 +189,10 @@ class TaskRecordAdmin(AuditlogHistoryAdminMixin, admin.ModelAdmin):
         "staff",
     )
     list_filter = ("task_type", "interaction_type", "project", "staff", "date")
-    search_fields = ("sqid__exact", "details",)
+    search_fields = (
+        "sqid__exact",
+        "details",
+    )
     date_hierarchy = "date"
     filter_horizontal = ("clients",)
 
@@ -204,9 +207,12 @@ class CaseNoteAdmin(AuditlogHistoryAdminMixin, admin.ModelAdmin):
     show_auditlog_history_link = True
     list_display = ("timestamp", "client_list", "project", "author", "category")
     list_filter = ("category", "timestamp", "project")
-    search_fields = ("sqid__exact", "content",)
+    search_fields = (
+        "sqid__exact",
+        "content",
+    )
     filter_horizontal = ("clients",)
-    inlines = [AttachmentInline]
+    inlines = (AttachmentInline,)
 
     def client_list(self, obj):
         return ", ".join(c.display_name for c in obj.clients.all()) or "—"

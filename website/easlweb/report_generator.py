@@ -109,9 +109,7 @@ def generate_borough_report(
     # --- Table 0: Quarterly Summary ---
     doc.add_paragraph("Details of input:")
 
-    total_sessions = sum(
-        float(t.sessions_taken or 0) for t in tasks
-    )
+    total_sessions = sum(float(t.sessions_taken or 0) for t in tasks)
     doc.add_paragraph(
         f"Below is the Q{q_num} breakdown of {total_sessions:g} half day sessions "
         "plus management oversight:"
@@ -194,8 +192,13 @@ def generate_borough_report(
 
     # --- Table 1: Session Details ---
     detail_headers = [
-        "Clinician", "Session", "Date", "Method", "Task",
-        "Client Initials", "Task Details",
+        "Clinician",
+        "Session",
+        "Date",
+        "Method",
+        "Task",
+        "Client Initials",
+        "Task Details",
     ]
     table1 = doc.add_table(rows=1, cols=7)
     table1.style = "Table Grid"

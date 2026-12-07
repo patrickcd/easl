@@ -1,10 +1,9 @@
 import random
+from datetime import timedelta
 
 from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils import timezone
-from faker import Faker
-
 from easlweb.models import (
     Borough,
     CaseNote,
@@ -15,6 +14,7 @@ from easlweb.models import (
     TaskRecord,
     User,
 )
+from faker import Faker
 
 
 class Command(BaseCommand):
@@ -171,7 +171,7 @@ class Command(BaseCommand):
                     name=f"Target {fake.word()}",
                     target_value=random.uniform(10, 100),
                     start_date=timezone.now().date(),
-                    end_date=(timezone.now().date() + timezone.timedelta(days=90)),
+                    end_date=(timezone.now().date() + timedelta(days=90)),
                 )
                 targets.append(t)
         self.stdout.write(f"Created {len(targets)} targets.")
@@ -208,7 +208,6 @@ class Command(BaseCommand):
         task_records = []
 
         for _ in range(count):
-            client = random.choice(clients)
             project = random.choice(projects)
             staff = random.choice(users)
 
