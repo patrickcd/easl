@@ -5,12 +5,6 @@
 {% block content %}
 <h1 class="uk-heading-small">EASL</h1>
 
-<ul class="uk-tab uk-margin-medium-bottom">
-    <li class="{% if mode == 'my' %}uk-active{% endif %}"><a href="?mode=my">My Activity</a></li>
-    <li class="{% if mode == 'all' %}uk-active{% endif %}"><a href="?mode=all">All Activity</a></li>
-</ul>
-
-
 <div class="uk-grid uk-child-width-1-2@m uk-grid-match" uk-grid>
     <div>
         <a href="{% url 'task-create' %}" class="uk-link-reset">
@@ -45,6 +39,11 @@
         </a>
     </div>
 </div>
+
+<ul class="uk-tab uk-margin-medium-bottom">
+    <li class="{% if mode == 'my' %}uk-active{% endif %}"><a href="?mode=my">My Activity</a></li>
+    <li class="{% if mode == 'all' %}uk-active{% endif %}"><a href="?mode=all">All Activity</a></li>
+</ul>
 
 <div class="uk-margin-medium-bottom uk-margin-medium-top">
   {% include "easlweb/includes/activity_list.html" with activities=activities %}
