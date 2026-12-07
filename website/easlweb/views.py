@@ -15,6 +15,7 @@ from django.http import FileResponse, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 from django.utils.html import escape, escapejs
 from django.views.generic import (
     CreateView,
@@ -22,9 +23,9 @@ from django.views.generic import (
     ListView,
     TemplateView,
     UpdateView,
+    View,
 )
 
-from easlweb.reports.casenote_report import generate_casenote_document
 from easlweb.models import (
     CaseNote,
     CaseNoteAttachment,
@@ -33,28 +34,102 @@ from easlweb.models import (
     Project,
     TaskRecord,
 )
+from easlweb.reports.casenote_report import generate_casenote_document
 from easlweb.reports.contract_report import generate_contract_report
 from easlweb.services import ActivityService
 
 
-class HomeView(LoginRequiredMixin, TemplateView):
-    template_name = "easlweb/home.html"
+class HomeView(LoginRequiredMixin, View):
+    def get(self, request):
+        context = self.get_context_data()
+        if request.headers.get("HX-Request"):
+            # htmx requests swap only a region, avoiding scroll jumps. The
+            # fragment must match the hx-target that triggered the request:
+            # the form+results area for Cancel and record-type changes (their
+            # type-conditional controls live in the form), results-only for
+            # plain searches and the My Activity checkbox.
+            area = (
+                request.headers.get("HX-Target") == "activity-search-area"
+                or "panel" in request.GET
+            )
+            template = (
+                "easlweb/includes/activity_search_area.html"
+                if area
+                else "easlweb/includes/activity_results.html"
+            )
+        else:
+            template = "easlweb/home.html"
+        return render(request, template, context)
 
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
+    def get_context_data(self):
+        context = {}
         mode = self.request.GET.get("mode", "my")
+        project_id = self.request.GET.get("project", "")
+        project = (
+            Project.objects.filter(pk=int(project_id)).first()
+            # isdecimal (not isdigit): "²".isdigit() is True but int("²")
+            # raises ValueError.
+            if project_id.isdecimal()
+            else None
+        )
+        try:
+            date_from = parse_date(self.request.GET.get("date_from", ""))
+            date_to = parse_date(self.request.GET.get("date_to", ""))
+        except ValueError:
+            date_from = date_to = None
 
         if mode == "my":
             context["activities"] = ActivityService.get_recent_activities(
                 user=self.request.user,
                 limit=10,
+                search=self.request.GET.get("q", ""),
+                activity_type=self.request.GET.get("type", ""),
+                project=project,
+                task_type=self.request.GET.get("task_type", ""),
+                interaction_type=self.request.GET.get("interaction_type", ""),
+                note_category=self.request.GET.get("note_category", ""),
+                date_from=date_from,
+                date_to=date_to,
             )
         else:
             context["activities"] = ActivityService.get_recent_activities(
                 limit=10,
+                search=self.request.GET.get("q", ""),
+                activity_type=self.request.GET.get("type", ""),
+                project=project,
+                task_type=self.request.GET.get("task_type", ""),
+                interaction_type=self.request.GET.get("interaction_type", ""),
+                note_category=self.request.GET.get("note_category", ""),
+                date_from=date_from,
+                date_to=date_to,
             )
 
         context["mode"] = mode
+        context["activity_filters"] = self.request.GET
+        context["projects"] = Project.objects.all().order_by("name")
+        context["task_types"] = TaskRecord.TaskType.choices
+        context["interaction_types"] = TaskRecord.InteractionType.choices
+        context["note_categories"] = CaseNote.NoteCategory.choices
+        # Note: presence of "type" counts even when empty ("All Records" tab
+        # was clicked), so the panel doesn't collapse on tab switches.
+        context["show_filters"] = "type" in self.request.GET or any(
+            self.request.GET.get(name)
+            for name in (
+                "project",
+                "task_type",
+                "interaction_type",
+                "note_category",
+                "date_from",
+                "date_to",
+            )
+        )
+        # Reveal the search panel when a search or filter is active, or when
+        # linked from another page (e.g. the Recent Activity search icon).
+        context["show_search"] = (
+            context["show_filters"]
+            or bool(self.request.GET.get("q"))
+            or "search" in self.request.GET
+        )
         return context
 
 

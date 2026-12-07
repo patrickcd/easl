@@ -8,7 +8,7 @@ enabling the home page dashboard to show a consolidated feed.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime
 from typing import TYPE_CHECKING
 
 from django.db.models import Q
@@ -43,15 +43,46 @@ class ActivityService:
         client: Client | None = None,
         project: Project | None = None,
         limit: int = 10,
+        *,
+        search: str = "",
+        activity_type: str = "",
+        task_type: str = "",
+        interaction_type: str = "",
+        note_category: str = "",
+        date_from: date | None = None,
+        date_to: date | None = None,
     ) -> list[NormalizedActivity]:
         activities: list[NormalizedActivity] = []
 
         if user is not None:
             activities.extend(
-                ActivityService._activities_for_user(user, client, project)
+                ActivityService._activities_for_user(
+                    user,
+                    client,
+                    project,
+                    search,
+                    activity_type,
+                    task_type,
+                    interaction_type,
+                    note_category,
+                    date_from,
+                    date_to,
+                )
             )
         else:
-            activities.extend(ActivityService._activities_all(client, project))
+            activities.extend(
+                ActivityService._activities_all(
+                    client,
+                    project,
+                    search,
+                    activity_type,
+                    task_type,
+                    interaction_type,
+                    note_category,
+                    date_from,
+                    date_to,
+                )
+            )
 
         # Sort by timestamp descending and truncate
         activities.sort(key=lambda a: a.timestamp, reverse=True)
@@ -67,6 +98,13 @@ class ActivityService:
         user: User,
         client: Client | None,
         project: Project | None,
+        search: str,
+        activity_type: str,
+        task_type: str,
+        interaction_type: str,
+        note_category: str,
+        date_from: date | None,
+        date_to: date | None,
     ) -> list[NormalizedActivity]:
         """Fetch activities relevant to a specific user."""
         from easlweb.models import CaseNote, TaskRecord
@@ -91,11 +129,13 @@ class ActivityService:
             .prefetch_related("clients", "contributors")
         )
 
-        # Notes on the user's task records (collaborative)
+        # Notes authored by others but relevant to the user: attached to the
+        # user's task records, or listing the user as a contributor. Case
+        # notes are collaborative; who initially created one is arbitrary.
         user_task_ids = list(user_tasks.values_list("id", flat=True))
-        collaborative_notes = (
+        related_notes = (
             CaseNote.objects.filter(
-                task_record__in=user_task_ids,
+                Q(task_record__in=user_task_ids) | Q(contributors=user)
             )
             .exclude(author=user)
             .select_related(
@@ -104,6 +144,7 @@ class ActivityService:
                 "task_record",
             )
             .prefetch_related("clients", "contributors")
+            .distinct()
         )
 
         results: list[NormalizedActivity] = []
@@ -129,7 +170,20 @@ class ActivityService:
         if combined_filter:
             user_tasks = user_tasks.filter(combined_filter)
             user_notes = user_notes.filter(combined_filter)
-            collaborative_notes = collaborative_notes.filter(combined_filter)
+            related_notes = related_notes.filter(combined_filter)
+
+        user_tasks, user_notes, related_notes = cls._apply_activity_filters(
+            user_tasks,
+            user_notes,
+            related_notes,
+            search=search,
+            activity_type=activity_type,
+            task_type=task_type,
+            interaction_type=interaction_type,
+            note_category=note_category,
+            date_from=date_from,
+            date_to=date_to,
+        )
 
         for task in user_tasks:
             from django.urls import reverse
@@ -175,7 +229,7 @@ class ActivityService:
                 )
             )
 
-        for note in collaborative_notes:
+        for note in related_notes:
             from django.urls import reverse
 
             related_items = [
@@ -204,6 +258,13 @@ class ActivityService:
         cls,
         client: Client | None,
         project: Project | None,
+        search: str,
+        activity_type: str,
+        task_type: str,
+        interaction_type: str,
+        note_category: str,
+        date_from: date | None,
+        date_to: date | None,
     ) -> list[NormalizedActivity]:
         """Fetch all recent activities (no user filter)."""
         from easlweb.models import CaseNote, TaskRecord
@@ -239,6 +300,19 @@ class ActivityService:
         if combined_filter:
             task_qs = task_qs.filter(combined_filter)
             note_qs = note_qs.filter(combined_filter)
+
+        task_qs, note_qs, _ = cls._apply_activity_filters(
+            task_qs,
+            note_qs,
+            note_qs.none(),
+            search=search,
+            activity_type=activity_type,
+            task_type=task_type,
+            interaction_type=interaction_type,
+            note_category=note_category,
+            date_from=date_from,
+            date_to=date_to,
+        )
 
         results: list[NormalizedActivity] = []
 
@@ -287,3 +361,56 @@ class ActivityService:
             )
 
         return results
+
+    @staticmethod
+    def _apply_activity_filters(
+        task_qs,
+        note_qs,
+        collaborative_note_qs,
+        *,
+        search: str,
+        activity_type: str,
+        task_type: str,
+        interaction_type: str,
+        note_category: str,
+        date_from: date | None,
+        date_to: date | None,
+    ):
+        """Apply source-specific search and filter values to activity querysets."""
+        search = search.strip()
+        if search:
+            task_qs = task_qs.filter(details__icontains=search)
+            note_qs = note_qs.filter(content__icontains=search)
+            collaborative_note_qs = collaborative_note_qs.filter(
+                content__icontains=search
+            )
+
+        if activity_type in {"task", "TR"}:
+            note_qs = note_qs.none()
+            collaborative_note_qs = collaborative_note_qs.none()
+        elif activity_type in {"note", "CN"}:
+            task_qs = task_qs.none()
+
+        if task_type:
+            task_qs = task_qs.filter(task_type=task_type)
+        if interaction_type:
+            task_qs = task_qs.filter(interaction_type=interaction_type)
+        if note_category:
+            note_qs = note_qs.filter(category=note_category)
+            collaborative_note_qs = collaborative_note_qs.filter(
+                category=note_category
+            )
+        if date_from:
+            task_qs = task_qs.filter(date__date__gte=date_from)
+            note_qs = note_qs.filter(timestamp__date__gte=date_from)
+            collaborative_note_qs = collaborative_note_qs.filter(
+                timestamp__date__gte=date_from
+            )
+        if date_to:
+            task_qs = task_qs.filter(date__date__lte=date_to)
+            note_qs = note_qs.filter(timestamp__date__lte=date_to)
+            collaborative_note_qs = collaborative_note_qs.filter(
+                timestamp__date__lte=date_to
+            )
+
+        return task_qs.distinct(), note_qs.distinct(), collaborative_note_qs.distinct()

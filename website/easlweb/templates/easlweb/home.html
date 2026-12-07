@@ -40,13 +40,49 @@
     </div>
 </div>
 
-<ul class="uk-tab uk-margin-medium-bottom">
-    <li class="{% if mode == 'my' %}uk-active{% endif %}"><a href="?mode=my">My Activity</a></li>
-    <li class="{% if mode == 'all' %}uk-active{% endif %}"><a href="?mode=all">All Activity</a></li>
-</ul>
+{% include "easlweb/includes/activity_search_area.html" %}
 
-<div class="uk-margin-medium-bottom uk-margin-medium-top">
-  {% include "easlweb/includes/activity_list.html" with activities=activities %}
-</div>
+{% endblock %}
 
+{% block extra_scripts %}
+<script>
+  (function () {
+    var btn = document.getElementById("activity-search-toggle");
+    var form = document.getElementById("activity-search");
+    if (btn && form) {
+      btn.addEventListener("click", function () {
+        var expanded = btn.getAttribute("aria-expanded") === "true";
+        btn.setAttribute("aria-expanded", String(!expanded));
+      });
+    }
+
+    // Record-type tabs: clicking a tab re-renders the whole form+results
+    // area (the type-conditional controls live in the form), and the active
+    // styling + selected type must be applied BEFORE htmx serializes the
+    // form. Hence a capture-phase delegated listener: it runs before htmx's
+    // element-level click handler. All tab buttons lose their names so the
+    // hidden type input is the single type value submitted; without JS the
+    // buttons submit their values and Django QueryDict.get takes the LAST
+    // (hidden input is rendered before the buttons).
+    document.addEventListener(
+      "click",
+      function (e) {
+        var btn = e.target.closest("#activity-search .activity-type-tab");
+        if (!btn) return;
+        var form = document.getElementById("activity-search");
+        if (!form) return;
+        form.querySelectorAll("button.activity-type-tab").forEach(function (b) {
+          b.classList.remove("uk-button-secondary");
+          b.classList.add("uk-button-default");
+          b.removeAttribute("name");
+        });
+        btn.classList.remove("uk-button-default");
+        btn.classList.add("uk-button-secondary");
+        var hidden = form.querySelector('input[name="type"]');
+        if (hidden) hidden.value = btn.value;
+      },
+      true
+    );
+  })();
+</script>
 {% endblock %}
