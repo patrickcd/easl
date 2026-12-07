@@ -24,18 +24,22 @@
   <div class="uk-margin-small-top uk-flex uk-flex-middle uk-flex-wrap" role="group" aria-label="Record type and activity scope">
     <input type="hidden" name="mode" value="all">
     <div>
-      {# Persistent record-type control: a plain Search/Apply/checkbox
+      {% comment %}
+         Persistent record-type control: a plain Search/Apply/checkbox
          submission carries this hidden input's value, so the selected tab
          survives. With JS (see home.html) the buttons update it and drop
          their own names, submitting a single type value; without JS the
          hidden input is followed by the clicked button's value and Django
-         QueryDict.get takes the LAST value, so the tab still wins. #}
+         QueryDict.get takes the LAST value, so the tab still wins.
+      {% endcomment %}
       <input type="hidden" name="type" value="{{ activity_filters.type }}">
-      {# Type changes re-render the whole form+results area (unlike plain
+      {% comment %}
+         Type changes re-render the whole form+results area (unlike plain
          searches, which swap only the results), so the type-conditional
          controls below stay in sync. The click handler in home.html updates
          the hidden type input and strips button names BEFORE htmx reads the
-         form, so exactly one type value is submitted. #}
+         form, so exactly one type value is submitted.
+      {% endcomment %}
       <button type="submit" name="type" value=""
               class="activity-type-tab uk-button uk-button-small {% if not activity_filters.type %}uk-button-secondary{% else %}uk-button-default{% endif %}"
               hx-get="{% url 'home' %}" hx-include="#activity-search"
