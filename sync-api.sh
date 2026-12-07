@@ -7,7 +7,7 @@ echo "🚀 Starting API synchronization..."
 echo "📦 Generating OpenAPI spec from backend..."
 cd website
 uv run python manage.py export_openapi
-python -c "import json; json.load(open('openapi.json'))"  # sanity check
+uv run python -c "import json; json.load(open('openapi.json'))"  # sanity check
 cd ..
 
 # 2. Distribute the spec
