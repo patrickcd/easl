@@ -1,6 +1,8 @@
 from auditlog.registry import auditlog
 from django.contrib.auth.models import AbstractUser
 from django.db import models
+from django.utils import timezone
+from django_sqids import SqidsField, shuffle_alphabet
 from django.urls import reverse
 
 # --- 1. Lookup Tables ---
@@ -84,6 +86,10 @@ class Target(models.Model):
 
 
 class Client(models.Model):
+    sqid = SqidsField(
+        real_field_name="id",
+        alphabet=shuffle_alphabet(seed="easl-client-salt"),
+    )
     first_name = models.CharField(max_length=100, blank=True, null=True)
     last_name = models.CharField(max_length=100, blank=True, null=True)
     alias = models.CharField(max_length=255, help_text="Street name or nickname")
@@ -104,7 +110,7 @@ class Client(models.Model):
         if self.last_name:
             base = f"{self.last_name}, {self.first_name or ''}"
             return f"{base} (aka {self.alias})" if self.alias else base
-        return f"⭐ {self.alias} [Unconfirmed]"
+        return f"Alias: {self.alias}"
 
     def __str__(self):
         return self.display_name
@@ -114,6 +120,10 @@ class Client(models.Model):
 
 
 class TaskRecord(models.Model):
+    sqid = SqidsField(
+        real_field_name="id",
+        alphabet=shuffle_alphabet(seed="easl-task-salt"),
+    )
     class TaskType(models.TextChoices):
         REFLECTIVE = "REFLECTIVE", "Reflective Practice"
         OT_SUPERVISION = "OT_SUP", "OT Supervision"
@@ -168,6 +178,10 @@ class TaskRecord(models.Model):
 
 
 class CaseNote(models.Model):
+    sqid = SqidsField(
+        real_field_name="id",
+        alphabet=shuffle_alphabet(seed="easl-note-salt"),
+    )
     class NoteCategory(models.TextChoices):
         CLINICAL = "CLINICAL", "Clinical / Psychiatric"
         HOUSING = "HOUSING", "Housing"
@@ -200,11 +214,38 @@ class CaseNote(models.Model):
     category = models.CharField(max_length=20, choices=NoteCategory.choices)
     content = models.TextField()
 
+    # Collaborative editing fields
+    contributors = models.ManyToManyField(
+        User,
+        related_name="contributed_notes",
+        blank=True,
+        help_text="Staff members involved in this note.",
+    )
+    last_updated_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="Most recent modification time.",
+    )
+    last_updated_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="updated_notes",
+        help_text="Person responsible for the most recent change.",
+    )
+
     def __str__(self):
         return f"Note by {self.author.last_name} ({self.timestamp})"
 
     def get_absolute_url(self):
-        return reverse("note-detail", kwargs={"pk": self.pk})
+        return reverse("note-detail", kwargs={"pk": self.sqid})
+
+    def save(self, *args, updated_by=None, **kwargs):
+        if updated_by is not None:
+            self.last_updated_by = updated_by
+            self.last_updated_at = timezone.now()
+        super().save(*args, **kwargs)
 
 
 class CaseNoteAttachment(models.Model):

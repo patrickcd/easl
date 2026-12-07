@@ -28,8 +28,9 @@
         text-align: left;
       }
     </style>
+    {% block extra_styles %}{% endblock %}
   </head>
-  <body>
+  <body class="{% block body_class %}{% endblock %}">
     <nav class="uk-navbar-container uk-navbar-transparent" uk-navbar style="border-bottom: 1px solid #e5e7eb;">
       <div class="uk-navbar-left">
         <a class="uk-navbar-item uk-logo" href="{% url 'home' %}">EASL</a>
@@ -82,5 +83,7 @@
       <hr class="uk-divider-small" />
       <p class="uk-text-small">EASL Case Management Portal</p>
     </footer>
+
+    {% block extra_scripts %}{% endblock %}
   </body>
 </html>

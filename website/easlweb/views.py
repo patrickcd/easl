@@ -1,6 +1,7 @@
 import json
 import mimetypes
 from collections import defaultdict
+from html.parser import HTMLParser
 from pathlib import Path
 
 from django import forms
@@ -9,7 +10,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.db import models
 from django.http import FileResponse, HttpResponse
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.utils.html import escape, escapejs
@@ -22,12 +23,30 @@ from easlweb.models import (
     Project,
     TaskRecord,
 )
+from easlweb.services import ActivityService
 from easlweb.report_generator import generate_borough_report
 from easlweb.casenote_document_generator import generate_casenote_document
 
 
 class HomeView(LoginRequiredMixin, TemplateView):
     template_name = "easlweb/home.html"
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        mode = self.request.GET.get("mode", "my")
+
+        if mode == "my":
+            context["activities"] = ActivityService.get_recent_activities(
+                user=self.request.user,
+                limit=10,
+            )
+        else:
+            context["activities"] = ActivityService.get_recent_activities(
+                limit=10,
+            )
+
+        context["mode"] = mode
+        return context
 
 
 # --- Task Records ---
@@ -92,16 +111,33 @@ class TaskRecordCreateView(LoginRequiredMixin, CreateView):
     def get_initial(self):
         initial = super().get_initial()
         initial["date"] = timezone.now().strftime("%Y-%m-%dT%H:%M")
+        client_sqid = self.request.GET.get("sqid")
+        if client_sqid:
+            try:
+                client = Client.objects.get(sqid=client_sqid)
+                initial["client_ids"] = str(client.id)
+            except Client.DoesNotExist:
+                pass
+        project_id = self.request.GET.get("project_id")
+        if project_id:
+            try:
+                project = Project.objects.get(pk=project_id)
+                initial["project"] = project.pk
+            except Project.DoesNotExist:
+                pass
         return initial
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         form = context.get("form")
+        client_ids_str = ""
         if form:
-            client_ids_str = form.data.get("client_ids", "")
-            if client_ids_str:
-                ids = [int(x) for x in client_ids_str.split(",") if x.strip()]
-                context["selected_clients"] = Client.objects.filter(id__in=ids)
+            client_ids_str = form.data.get("client_ids", "") or ""
+            if not client_ids_str:
+                client_ids_str = form.initial.get("client_ids", "") or ""
+        if client_ids_str:
+            ids = [int(x) for x in client_ids_str.split(",") if x.strip()]
+            context["selected_clients"] = Client.objects.filter(id__in=ids)
         return context
 
     def form_valid(self, form):
@@ -114,7 +150,58 @@ class TaskRecordCreateView(LoginRequiredMixin, CreateView):
         return response
 
 
+class TaskRecordDetailView(LoginRequiredMixin, DetailView):
+    """Read-only detail view for a TaskRecord."""
+
+    model = TaskRecord
+    template_name = "easlweb/taskrecord_detail.html"
+    context_object_name = "task"
+    slug_field = "sqid"
+    slug_url_kwarg = "sqid"
+
+    def get_queryset(self):
+        return (
+            TaskRecord.objects.select_related("project", "staff")
+            .prefetch_related("clients")
+        )
+
+
 # --- Case Notes ---
+
+
+class CaseNoteSetupForm(forms.ModelForm):
+    """Setup form for creating a CaseNote header record (metadata only, no content)."""
+
+    class Meta:
+        model = CaseNote
+        fields = ["project", "task_record"]
+
+    def __init__(self, *args, **kwargs):
+        user = kwargs.pop("user", None)
+        super().__init__(*args, **kwargs)
+        self.fields["project"].required = False
+        self.fields["task_record"].required = False
+
+        # Apply UIKit classes to all visible widgets
+        for name, field in self.fields.items():
+            if isinstance(field.widget, forms.CheckboxInput):
+                field.widget.attrs.setdefault("class", "uk-checkbox")
+            elif isinstance(field.widget, (forms.Select, forms.SelectMultiple)):
+                field.widget.attrs.setdefault("class", "uk-select")
+            elif isinstance(field.widget, forms.Textarea):
+                field.widget.attrs.setdefault("class", "uk-textarea")
+            else:
+                field.widget.attrs.setdefault("class", "uk-input")
+
+        # Limit task_record to the user's own recent tasks
+        if user:
+            self.fields["task_record"].queryset = (
+                TaskRecord.objects.filter(staff=user)
+                .order_by("-date")
+                .select_related("project")
+            )
+        else:
+            self.fields["task_record"].queryset = TaskRecord.objects.none()
 
 
 class CaseNoteForm(forms.ModelForm):
@@ -125,6 +212,7 @@ class CaseNoteForm(forms.ModelForm):
             "task_record",
             "category",
             "content",
+            "contributors",
         ]
         widgets = {
             "content": forms.Textarea(attrs={"rows": 8, "class": "uk-textarea"}),
@@ -159,6 +247,35 @@ class CaseNoteForm(forms.ModelForm):
             self.fields["task_record"].queryset = TaskRecord.objects.none()
 
 
+class CaseNoteSetupView(LoginRequiredMixin, CreateView):
+    """Setup wizard: create a CaseNote header record, then redirect to the editor."""
+
+    form_class = CaseNoteSetupForm
+    template_name = "easlweb/casenote_setup.html"
+    success_url = "note-list"
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["user"] = self.request.user
+        return kwargs
+
+    def form_valid(self, form):
+        # Create the CaseNote with empty content, anchored to a permanent ID
+        self.object = form.save(commit=False)
+        self.object.author = self.request.user
+        self.object.content = ""
+        self.object.save()
+
+        # Handle client selection
+        client_ids_str = self.request.POST.get("client_ids", "")
+        if client_ids_str:
+            ids = [int(x) for x in client_ids_str.split(",") if x.strip()]
+            self.object.clients.set(ids)
+
+        # Redirect to the editor (update view) for composing content
+        return redirect("note-edit", pk=self.object.sqid)
+
+
 class CaseNoteListView(LoginRequiredMixin, ListView):
     model = CaseNote
     template_name = "easlweb/casenote_list.html"
@@ -175,45 +292,13 @@ class CaseNoteListView(LoginRequiredMixin, ListView):
         )
 
 
-class CaseNoteCreateView(LoginRequiredMixin, CreateView):
-    model = CaseNote
-    form_class = CaseNoteForm
-    template_name = "easlweb/casenote_form.html"
-    success_url = reverse_lazy("note-list")
-
-    def get_success_url(self):
-        # After creating, go to the detail view of the new note
-        return reverse("note-detail", kwargs={"pk": self.object.pk})
-
-    def get_form_kwargs(self):
-        kwargs = super().get_form_kwargs()
-        kwargs["user"] = self.request.user
-        return kwargs
-
-    def get_context_data(self, **kwargs):
-        context = super().get_context_data(**kwargs)
-        form = context.get("form")
-        if form:
-            client_ids_str = form.data.get("client_ids", "")
-            if client_ids_str:
-                ids = [int(x) for x in client_ids_str.split(",") if x.strip()]
-                context["selected_clients"] = Client.objects.filter(id__in=ids)
-        return context
-
-    def form_valid(self, form):
-        form.instance.author = self.request.user
-        response = super().form_valid(form)
-        client_ids_str = self.request.POST.get("client_ids", "")
-        client_ids = [int(x) for x in client_ids_str.split(",") if x.strip()]
-        self.object.clients.set(client_ids)
-
-        return response
-
-
 class CaseNoteDetailView(LoginRequiredMixin, DetailView):
     model = CaseNote
     template_name = "easlweb/casenote_detail.html"
     context_object_name = "note"
+    slug_field = "sqid"
+    slug_url_kwarg = "pk"
+    pk_url_kwarg = None
 
     def get_queryset(self):
         qs = (
@@ -245,8 +330,9 @@ class CaseNoteUpdateView(LoginRequiredMixin, UpdateView):
     form_class = CaseNoteForm
     template_name = "easlweb/casenote_update.html"
     context_object_name = "note"
-    success_url = reverse_lazy("note-list")
-
+    slug_field = "sqid"
+    slug_url_kwarg = "pk"
+    pk_url_kwarg = None
     def get_queryset(self):
         if self.request.user.is_staff:
             return CaseNote.objects.all()
@@ -269,12 +355,16 @@ class CaseNoteUpdateView(LoginRequiredMixin, UpdateView):
         return context
 
     def form_valid(self, form):
-        response = super().form_valid(form)
+        self.object = form.save(commit=False)
+        self.object.save(updated_by=self.request.user)
         client_ids_str = self.request.POST.get("client_ids", "")
         if client_ids_str:
             ids = [int(x) for x in client_ids_str.split(",") if x.strip()]
             self.object.clients.set(ids)
-        return response
+        return redirect("note-detail", pk=self.object.sqid)
+
+    def get_success_url(self):
+        return reverse("note-detail", kwargs={"pk": self.object.sqid})
 
 
 class ClientQuickCreateForm(forms.Form):
@@ -393,7 +483,7 @@ def attachment_download(request, pk):
     return response
 
 
-class BoroughReportForm(forms.Form):
+class ProjectReportForm(forms.Form):
     period_start = forms.DateField(
         widget=forms.DateInput(attrs={"type": "date", "class": "uk-input"}),
         label="Period Start",
@@ -412,11 +502,11 @@ class BoroughReportForm(forms.Form):
         self.fields["period_end"].initial = today
 
 
-class BoroughReportView(LoginRequiredMixin, TemplateView):
-    template_name = "easlweb/reports/borough_report.html"
+class ProjectReportView(LoginRequiredMixin, TemplateView):
+    template_name = "easlweb/reports/project_report.html"
 
     def get(self, request, *args, **kwargs):
-        form = BoroughReportForm(request.GET or None)
+        form = ProjectReportForm(request.GET or None)
         project = get_object_or_404(Project, id=self.kwargs["project_id"])
 
         if request.GET and form.is_valid():
@@ -443,7 +533,7 @@ class BoroughReportView(LoginRequiredMixin, TemplateView):
         if "project" not in context:
             context["project"] = get_object_or_404(Project, id=self.kwargs["project_id"])
         if "form" not in context:
-            context["form"] = BoroughReportForm(self.request.GET or None)
+            context["form"] = ProjectReportForm(self.request.GET or None)
         return context
 
 
@@ -524,18 +614,57 @@ class ProjectHoursReportView(LoginRequiredMixin, TemplateView):
         return context
 
 
-class DashboardView(LoginRequiredMixin, TemplateView):
-    template_name = "easlweb/reports/dashboard.html"
 
+
+
+
+# --- Client Detail ---
+
+
+class ClientDetailView(LoginRequiredMixin, DetailView):
+    """Client profile page with recent activity feed."""
+
+    model = Client
+    template_name = "easlweb/client_detail.html"
+    context_object_name = "client"
+    slug_field = "sqid"
+    slug_url_kwarg = "sqid"
+
+    def get_queryset(self):
+        return Client.objects.select_related("borough")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["activities"] = ActivityService.get_recent_activities(
+            client=self.object, limit=10
+        )
+        return context
+
+
+# --- Project Detail ---
+
+
+class ProjectDetailView(LoginRequiredMixin, DetailView):
+    """Project detail page with recent activity feed."""
+
+    model = Project
+    template_name = "easlweb/project_detail.html"
+    context_object_name = "project"
+
+    def get_queryset(self):
+        return Project.objects.select_related("contract", "lead_practitioner")
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["activities"] = ActivityService.get_recent_activities(
+            project=self.object, limit=10
+        )
+        return context
 
 # --- SPA catch-all ---
 
 SPA_INDEX = (
     Path(__file__).resolve().parent.parent.parent / "mobile" / "dist" / "index.html"
-)
-
-DASHBOARD_INDEX = (
-    Path(__file__).resolve().parent.parent.parent / "dashboard" / "dist" / "index.html"
 )
 
 
@@ -550,5 +679,31 @@ def serve_spa(request, path=""):
 
 @login_required
 def serve_dashboard(request, path=""):
-    """Serve the dashboard Vue SPA index.html for all /dashboard/ routes."""
-    return HttpResponse(DASHBOARD_INDEX.read_text(), content_type="text/html")
+    """Serve the dashboard Vue SPA wrapped in the site layout."""
+    # Extract <script> and <link> tags from the dashboard's index.html
+    # so we don't hardcode hashed filenames that change on rebuild.
+    DASHBOARD_INDEX = (
+        Path(__file__).resolve().parent.parent.parent / "dashboard" / "dist" / "index.html"
+    )
+    html = DASHBOARD_INDEX.read_text()
+
+    class _AssetExtractor(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.scripts = []
+            self.styles = []
+
+        def handle_starttag(self, tag, attrs):
+            attrs_dict = dict(attrs)
+            if tag == "script" and attrs_dict.get("src"):
+                self.scripts.append(attrs_dict["src"])
+            elif tag == "link" and attrs_dict.get("rel") == "stylesheet" and attrs_dict.get("href"):
+                self.styles.append(attrs_dict["href"])
+
+    extractor = _AssetExtractor()
+    extractor.feed(html)
+
+    return render(request, "easlweb/dashboard_app.html", {
+        "scripts": extractor.scripts,
+        "styles": extractor.styles,
+    })

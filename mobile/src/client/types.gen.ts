@@ -144,6 +144,10 @@ export type ClientOut = {
      */
     id: number;
     /**
+     * Sqid
+     */
+    sqid: string;
+    /**
      * Display Name
      */
     display_name: string;
@@ -251,6 +255,10 @@ export type TaskRecordOut = {
      * Id
      */
     id: number;
+    /**
+     * Sqid
+     */
+    sqid: string;
     project: ProjectRef;
     /**
      * Clients
@@ -339,6 +347,10 @@ export type CaseNoteOut = {
      * Id
      */
     id: number;
+    /**
+     * Sqid
+     */
+    sqid: string;
     project?: ProjectRef | null;
     /**
      * Clients
@@ -711,7 +723,7 @@ export type EaslwebApiTasksGetTaskData = {
         /**
          * Task Id
          */
-        task_id: number;
+        task_id: string;
     };
     query?: never;
     url: '/api/task-records/{task_id}/';
@@ -732,7 +744,7 @@ export type EaslwebApiTasksUpdateTaskData = {
         /**
          * Task Id
          */
-        task_id: number;
+        task_id: string;
     };
     query?: never;
     url: '/api/task-records/{task_id}/';
@@ -800,7 +812,7 @@ export type EaslwebApiNotesGetNoteData = {
         /**
          * Note Id
          */
-        note_id: number;
+        note_id: string;
     };
     query?: never;
     url: '/api/case-notes/{note_id}/';
@@ -821,7 +833,7 @@ export type EaslwebApiNotesUpdateNoteData = {
         /**
          * Note Id
          */
-        note_id: number;
+        note_id: string;
     };
     query?: never;
     url: '/api/case-notes/{note_id}/';

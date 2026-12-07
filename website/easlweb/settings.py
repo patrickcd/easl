@@ -21,6 +21,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "auditlog",
+    "django_sqids",
     "easlweb",
 ]
 
@@ -106,6 +107,10 @@ STORAGES = {
         "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
     },
 }
+
+# Sqids — short, non-sequential IDs for URLs/APIs
+DJANGO_SQIDS_MIN_LENGTH = 4
+DJANGO_SQIDS_ALPHABET = "abcdefghjkmnpqrstwxyz"
 
 # Email
 MAILERS = {

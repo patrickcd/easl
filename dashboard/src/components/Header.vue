@@ -1,13 +1,11 @@
 <template>
   <header class="header">
-    <span class="logo">EASL</span>
-    <h1 class="title">Internal Dashboard</h1>
+    <h1 class="title">Dashboard</h1>
   </header>
 </template>
 
 <style scoped>
 .header {
-  background: #22A7F0;
   color: white;
   display: flex;
   align-items: center;

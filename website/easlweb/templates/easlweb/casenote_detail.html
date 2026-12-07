@@ -1,15 +1,15 @@
 {% extends "easlweb/base.html" %}
 
-{% block title %}Case Note — {{ note.pk }}{% endblock %}
+{% block title %}Case Note — {{ note.sqid }}{% endblock %}
 
 {% block content %}
 <div class="uk-flex uk-flex-between uk-flex-middle uk-margin-bottom">
-    <h1 class="uk-heading-small uk-margin-remove-bottom">Case Note #{{ note.pk }}</h1>
+    <h1 class="uk-heading-small uk-margin-remove-bottom">Case Note</h1>
     <div class="uk-flex uk-flex-middle uk-gap-small">
-        <a href="{% url 'note-detail' note.pk %}?export=docx" class="uk-button uk-button-primary">
+        <a href="{% url 'note-detail' note.sqid %}?export=docx" class="uk-button uk-button-primary">
             <span uk-icon="icon: file-pdf"></span> Generate Word Document
         </a>
-        <a href="{% url 'note-edit' note.pk %}" class="uk-button uk-button-default">Edit</a>
+        <a href="{% url 'note-edit' note.sqid %}" class="uk-button uk-button-default">Edit</a>
         <a href="{% url 'note-list' %}" class="uk-button uk-button-text">Back to List</a>
     </div>
 </div>
@@ -19,14 +19,12 @@
     <!-- Metadata Card -->
     <div>
         <div class="uk-card uk-card-default uk-card-body">
-            <h3 class="uk-card-title uk-margin-remove-bottom">Note Information</h3>
+            <h3 class="uk-card-title uk-margin-remove-bottom">Created by <strong>{{ note.author.get_full_name|default:note.author.username }}</strong>, {{ note.timestamp|date:"d F Y H:i" }}</h3>
             <dl class="uk-description-list uk-margin-top">
-                <dt>Timestamp</dt>
-                <dd>{{ note.timestamp|date:"d F Y H:i" }}</dd>
+                <dt>Ref</dt>
+                <dd>{{ note.sqid }}</dd>
                 <dt>Category</dt>
                 <dd><span class="uk-label uk-label-success">{{ note.get_category_display }}</span></dd>
-                <dt>Author</dt>
-                <dd>{{ note.author.get_full_name|default:note.author.username }} ({{ note.author.get_user_type_display }})</dd>
             </dl>
         </div>
     </div>
@@ -34,7 +32,7 @@
     <!-- Content Card -->
     <div>
         <div class="uk-card uk-card-default uk-card-body">
-            <h3 class="uk-card-title uk-margin-remove-bottom">Content</h3>
+            <h3 class="uk-card-title uk-margin-remove-bottom">Notes</h3>
             <div class="uk-margin-top" style="white-space: pre-wrap;">{{ note.content|linebreaksbr }}</div>
         </div>
     </div>
@@ -46,7 +44,7 @@
             <h3 class="uk-card-title uk-margin-remove-bottom">Client(s)</h3>
             <ul class="uk-list uk-list-divider uk-margin-top">
                 {% for client in note.clients.all %}
-                <li>{{ client.first_name }} {{ client.last_name }}{% if client.alias %} ({{ client.alias }}){% endif %}</li>
+                <li><a href="{% url 'client-detail' client.sqid %}">{{ client.display_name }}</a></li>
                 {% endfor %}
             </ul>
         </div>
@@ -60,7 +58,7 @@
             <h3 class="uk-card-title uk-margin-remove-bottom">Project</h3>
             <dl class="uk-description-list uk-margin-top">
                 <dt>Project</dt>
-                <dd>{{ note.project.name }}</dd>
+                <dd><a href="{% url 'project-detail' note.project.id %}">{{ note.project.name }}</a></dd>
                 {% if note.project.contract %}<dt>Contract</dt><dd>{{ note.project.contract.name }}</dd>{% endif %}
                 {% if note.project.lead_practitioner %}
                 <dt>Lead Practitioner</dt>

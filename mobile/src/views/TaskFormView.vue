@@ -397,7 +397,7 @@ async function onSubmit() {
   saving.value = true;
   try {
     if (isEdit.value) {
-      await taskStore.updateTask(Number(route.params.id), form.value);
+      await taskStore.updateTask(String(route.params.id), form.value);
       showToast('Task updated');
     } else if (isDraftEdit.value) {
       await taskStore.submitTask(form.value, String(route.params.id));
@@ -419,7 +419,7 @@ onMounted(() => {
   projectStore.fetchProjects();
 
   if (isEdit.value) {
-    const task = taskStore.tasks.find((t) => t.id === Number(route.params.id));
+    const task = taskStore.tasks.find((t) => t.sqid === String(route.params.id));
     if (task) {
       form.value = {
         project_id: task.project.id,

@@ -174,7 +174,7 @@ class TargetAdmin(admin.ModelAdmin):
 class ClientAdmin(admin.ModelAdmin):
     list_display = ("display_name", "alias", "borough", "identity_status")
     list_filter = ("borough", "identity_status")
-    search_fields = ("first_name", "last_name", "alias", "chain_id")
+    search_fields = ("sqid__exact", "first_name", "last_name", "alias", "chain_id")
     inlines = [CaseNoteInline, TaskRecordInline]
 
 
@@ -189,7 +189,7 @@ class TaskRecordAdmin(AuditlogHistoryAdminMixin, admin.ModelAdmin):
         "staff",
     )
     list_filter = ("task_type", "interaction_type", "project", "staff", "date")
-    search_fields = ("details",)
+    search_fields = ("sqid__exact", "details",)
     date_hierarchy = "date"
     filter_horizontal = ("clients",)
 
@@ -204,7 +204,7 @@ class CaseNoteAdmin(AuditlogHistoryAdminMixin, admin.ModelAdmin):
     show_auditlog_history_link = True
     list_display = ("timestamp", "client_list", "project", "author", "category")
     list_filter = ("category", "timestamp", "project")
-    search_fields = ("content",)
+    search_fields = ("sqid__exact", "content",)
     filter_horizontal = ("clients",)
     inlines = [AttachmentInline]
 

@@ -80,6 +80,7 @@ class ClientIn(Schema):
 
 class ClientOut(Schema):
     id: int
+    sqid: str
     display_name: str
     first_name: str | None = None
     last_name: str | None = None
@@ -95,6 +96,7 @@ class ClientOut(Schema):
 
 class TaskRecordOut(Schema):
     id: int
+    sqid: str
     project: ProjectRef
     clients: list[ClientRef] = []
     staff: UserRef
@@ -118,8 +120,13 @@ class TaskRecordIn(Schema):
 # --- Case Note schemas ---
 
 
+class ContentUpdate(Schema):
+    content: str
+
+
 class CaseNoteOut(Schema):
     id: int
+    sqid: str
     project: ProjectRef | None = None
     clients: list[ClientRef] = []
     author: UserRef

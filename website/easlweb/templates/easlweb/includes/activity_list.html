@@ -1,0 +1,56 @@
+{# Reusable activity feed include #}
+{# Usage: {% include "easlweb/includes/activity_list.html" with activities=activities %} #}
+<style>
+  .activity-client-badge {
+    display: inline-block;
+    padding: 2px 10px;
+    margin: 2px 4px 2px 0;
+    background: #f0f0f0;
+    border-radius: 4px;
+    font-size: 0.875em;
+  }
+</style>
+
+{% if activities %}
+<div class="uk-card uk-card-default uk-card-body">
+  <h3 class="uk-card-title uk-heading-small uk-margin-remove-bottom">Recent Activity</h3>
+  <hr class="uk-divider-small uk-margin-small">
+
+  <ul class="uk-list uk-list-striped">
+    {% for activity in activities %}
+    <li>
+      <div class="uk-flex uk-flex-between uk-flex-middle">
+        <div class="uk-flex uk-flex-column">
+          <div class="uk-margin-remove-bottom">
+            <a href="{{ activity.url }}" class="uk-link-reset">
+              {% if activity.type == 'task' %}
+                <span class="uk-label uk-label-success uk-margin-small-right uk-text-small">TASK</span>
+              {% elif activity.type == 'note' %}
+                <span class="uk-label uk-label-primary uk-margin-small-right uk-text-small">NOTE</span>
+              {% endif %}
+              <strong>{{ activity.summary }}</strong>
+            </a>
+          </div>
+          <p class="uk-margin-remove-top">
+            {% if activity.related_items %}
+              {% for item in activity.related_items %}
+                <a href="{{ item.url }}" class="uk-text-small uk-link-reset activity-client-badge">{{ item.name }}</a>
+              {% endfor %}
+            {% else %}
+              <span class="uk-text-meta">No clients</span>
+            {% endif %}
+          </p>
+        </div>
+        <div class="uk-text-muted uk-text-small uk-text-right">
+          {{ activity.timestamp|date:"j M Y H:i" }}
+        </div>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+{% else %}
+<div class="uk-card uk-card-default uk-card-body uk-text-center uk-text-muted">
+  <p>No recent activity.</p>
+</div>
+{% endif %}

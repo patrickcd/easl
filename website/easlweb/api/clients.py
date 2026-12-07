@@ -13,6 +13,7 @@ router = Router()
 def _client_to_dict(client: Client) -> dict:
     return {
         "id": client.id,
+        "sqid": client.sqid,
         "display_name": client.display_name,
         "first_name": client.first_name,
         "last_name": client.last_name,

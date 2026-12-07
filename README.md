@@ -69,7 +69,7 @@ This completes the chain: **Backend Logic** $\rightarrow$ **OpenAPI Spec** $\rig
 
 ## High-Level Architecture
 
-- **Data Model**: A person-centric model centered around `Clients`, linked to `TaskRecords` and `CaseNotes`. These encounters are contextualized within `Projects` and `Contracts`.
+- **Data Model**: A person-centric model centered around `Clients`, linked to `TaskRecords` and `CaseNotes`. These encounters are contextualized within `Projects` and `Contracts`. Primary keys (`id`) are never exposed in URLs or the API — instead, each entity has a `sqid` (encoded via the `django-sqids` library) used for public-facing URLs and API parameters, keeping numeric IDs hidden.
 - **API Layer**: The backend exposes an OpenAPI-compliant specification.
 - **Consuming Clients**: Both the **Mobile App** and the **Dashboard** consume this API. The Mobile App uses an auto-generated TypeScript SDK to interact with the backend endpoints.
 

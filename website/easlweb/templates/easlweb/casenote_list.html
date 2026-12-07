@@ -10,7 +10,7 @@
 
 {% if notes %}
   {% for note in notes %}
-  <div class="uk-card uk-card-default uk-card-body uk-card-small uk-margin-bottom">
+  <div class="uk-card uk-card-default uk-card-body uk-card-small uk-margin-bottom" style="cursor: pointer" onclick="location.href='{% url 'note-detail' note.sqid %}'">
     <div class="uk-flex uk-flex-between uk-flex-middle uk-margin-small-bottom">
       <div>
         <strong class="uk-text-emphasis">{% if note.project %}{{ note.project.name }}{% else %}No project{% endif %}</strong>
@@ -18,7 +18,7 @@
       </div>
       <div class="uk-flex uk-flex-middle uk-gap-small">
         <span class="uk-label uk-margin-small-right">{{ note.get_category_display }}</span>
-        <a href="{% url 'note-detail' note.pk %}" class="uk-button uk-button-text uk-padding-zero" title="View details">→</a>
+        <a href="{% url 'note-detail' note.sqid %}" class="uk-button uk-button-text uk-padding-zero" title="View details" onclick="event.stopPropagation()">→</a>
       </div>
     </div>
 
@@ -37,7 +37,7 @@
     <p class="uk-text-meta uk-margin-remove-bottom">
       <span uk-icon="icon: download"></span>
       {% for att in note.attachments.all %}
-        <a href="{% url 'attachment-download' att.pk %}">{{ att.original_filename }}</a>{% if not forloop.last %}, {% endif %}
+        <a href="{% url 'attachment-download' att.pk %}" onclick="event.stopPropagation()">{{ att.original_filename }}</a>{% if not forloop.last %}, {% endif %}
       {% endfor %}
     </p>
     {% endif %}

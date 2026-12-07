@@ -17,19 +17,19 @@
 </div>
 
 <div class="uk-margin">
-    <h3 class="uk-heading-bullet">Boroughs</h3>
+    <h3 class="uk-heading-bullet">Projects</h3>
     <div class="uk-child-width-1-2@s uk-child-width-1-3@m uk-grid-small" uk-grid>
         {% for project in projects %}
         <div>
-            <a href="{% url 'report-borough' project.id %}" class="uk-card uk-card-default uk-card-body uk-card-hover uk-link-reset">
+            <a href="{% url 'report-project' project.id %}" class="uk-card uk-card-default uk-card-body uk-card-hover uk-link-reset">
                 <h4 class="uk-card-title uk-margin-remove-bottom">{{ project.name }}</h4>
-                <p class="uk-text-meta uk-margin-remove-top">Borough report &amp; dashboard</p>
+                <p class="uk-text-meta uk-margin-remove-top">Project report &amp; dashboard</p>
             </a>
         </div>
         {% empty %}
         <div class="uk-width-1-1">
             <div class="uk-alert uk-alert-primary" uk-alert>
-                <p>No boroughs (projects) configured yet.</p>
+                <p>No projects configured yet.
             </div>
         </div>
         {% endfor %}

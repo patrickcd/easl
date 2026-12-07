@@ -40,6 +40,7 @@ Contract → Project → Target        (funding / KPI context)
 - `TaskRecord` → `clients` is **ManyToMany** (supports project-level tasks with zero, one, or many clients).
 - `CaseNote` → `clients` is **ManyToMany** and links to an optional `Project` (supports project-wide notes with zero, one, or many clients).
 - `CaseNote` has `CaseNoteAttachment` (separate model, future-proofed for SharePoint/Azure Blob).
+- **Hidden IDs**: Primary keys are never exposed in URLs or the API. Each entity has a `sqid` (via `django-sqids`) — a short, URL-safe encoded string — used for public-facing routes and API parameters. This prevents enumeration attacks and hides database row counts.
 
 **API** (Django Ninja, auto-generated OpenAPI):
 

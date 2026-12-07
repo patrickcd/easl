@@ -1,7 +1,9 @@
 <template>
   <div class="chart-container">
     <div class="chart-title">{{ title }}</div>
-    <canvas ref="canvasRef"></canvas>
+    <div class="canvas-wrapper">
+      <canvas ref="canvasRef"></canvas>
+    </div>
   </div>
 </template>
 
@@ -105,8 +107,8 @@ onBeforeUnmount(() => {
   margin-bottom: 0.5rem;
 }
 
-canvas {
+.canvas-wrapper {
   flex: 1;
-  min-height: 0;
+  position: relative;
 }
 </style>

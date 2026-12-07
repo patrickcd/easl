@@ -21,6 +21,7 @@ class TaskFilter(Schema):
 def _task_to_dict(task: TaskRecord) -> dict:
     return {
         "id": task.id,
+        "sqid": task.sqid,
         "project": {
             "id": task.project_id,
             "name": task.project.name,
@@ -56,12 +57,12 @@ def list_tasks(request, filters: Query[TaskFilter]):
 
 
 @router.get("/{task_id}/", response=TaskRecordOut)
-def get_task(request, task_id: int):
+def get_task(request, task_id: str):
     task = get_object_or_404(
         TaskRecord.objects.select_related(
             "project", "staff"
         ).prefetch_related("clients"),
-        id=task_id,
+        sqid=task_id,
     )
     return _task_to_dict(task)
 
@@ -93,8 +94,8 @@ def create_task(request, payload: TaskRecordIn):
 
 
 @router.patch("/{task_id}/", response=TaskRecordOut)
-def update_task(request, task_id: int, payload: TaskRecordIn):
-    task = get_object_or_404(TaskRecord, id=task_id, staff=request.auth)
+def update_task(request, task_id: str, payload: TaskRecordIn):
+    task = get_object_or_404(TaskRecord, sqid=task_id, staff=request.auth)
     data = payload.dict()
 
     project_id = data.pop("project_id")

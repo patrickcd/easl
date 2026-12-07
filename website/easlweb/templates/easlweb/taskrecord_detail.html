@@ -1,0 +1,77 @@
+{% extends "easlweb/base.html" %}
+
+{% block title %}Task Record — {{ task.sqid }}{% endblock %}
+
+{% block content %}
+<div class="uk-flex uk-flex-between uk-flex-middle uk-margin-bottom">
+    <h1 class="uk-heading-small uk-margin-remove-bottom">Task Record</h1>
+    <div class="uk-flex uk-flex-middle uk-gap-small">
+        <a href="{% url 'task-list' %}" class="uk-button uk-button-text">Back to List</a>
+    </div>
+</div>
+
+<div class="uk-grid-small uk-child-width-1-1" uk-grid>
+
+    <!-- Metadata Card -->
+    <div>
+        <div class="uk-card uk-card-default uk-card-body">
+            <h3 class="uk-card-title uk-margin-remove-bottom">Recorded by <strong>{{ task.staff.get_full_name|default:task.staff.username }}</strong>, {{ task.date|date:"d F Y H:i" }}</h3>
+            <dl class="uk-description-list uk-margin-top">
+                <dt>Ref</dt>
+                <dd>{{ task.sqid }}</dd>
+                <dt>Type</dt>
+                <dd><span class="uk-label uk-label-success">{{ task.get_task_type_display }}</span></dd>
+                <dt>Interaction</dt>
+                <dd>{{ task.get_interaction_type_display }}</dd>
+                {% if task.sessions_taken %}
+                <dt>Sessions</dt>
+                <dd>{{ task.get_sessions_taken_display }}</dd>
+                {% endif %}
+            </dl>
+        </div>
+    </div>
+
+    <!-- Project Card -->
+    {% if task.project %}
+    <div>
+        <div class="uk-card uk-card-default uk-card-body">
+            <h3 class="uk-card-title uk-margin-remove-bottom">Project</h3>
+            <dl class="uk-description-list uk-margin-top">
+                <dt>Project</dt>
+                <dd><a href="{% url 'project-detail' task.project.pk %}">{{ task.project.name }}</a></dd>
+                {% if task.project.contract %}<dt>Contract</dt><dd>{{ task.project.contract.name }}</dd>{% endif %}
+                {% if task.project.lead_practitioner %}
+                <dt>Lead Practitioner</dt>
+                <dd>{{ task.project.lead_practitioner.get_full_name|default:task.project.lead_practitioner.username }}</dd>
+                {% endif %}
+            </dl>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Client(s) Card -->
+    {% if task.clients.all %}
+    <div>
+        <div class="uk-card uk-card-default uk-card-body">
+            <h3 class="uk-card-title uk-margin-remove-bottom">Client(s)</h3>
+            <ul class="uk-list uk-list-divider uk-margin-top">
+                {% for client in task.clients.all %}
+                <li><a href="{% url 'client-detail' client.sqid %}">{{ client.display_name }}</a></li>
+                {% endfor %}
+            </ul>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Details Card -->
+    {% if task.details %}
+    <div>
+        <div class="uk-card uk-card-default uk-card-body">
+            <h3 class="uk-card-title uk-margin-remove-bottom">Details</h3>
+            <div class="uk-margin-top" style="white-space: pre-wrap;">{{ task.details|linebreaksbr }}</div>
+        </div>
+    </div>
+    {% endif %}
+
+</div>
+{% endblock %}

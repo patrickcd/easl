@@ -1,9 +1,9 @@
 {% extends "easlweb/base.html" %}
 
-{% block title %}Edit Case Note — {{ note.pk }}{% endblock %}
+{% block title %}Edit Case Note — {{ note.sqid }}{% endblock %}
 
 {% block content %}
-<h1 class="uk-heading-small">Edit Case Note #{{ note.pk }}</h1>
+<h1 class="uk-heading-small">Update Case Note {{ note.sqid }}</h1>
 
 <div class="uk-card uk-card-default uk-card-body">
     <form method="post" enctype="multipart/form-data" class="uk-form-stacked">
@@ -83,8 +83,13 @@
             <p class="uk-text-meta uk-margin-remove-bottom">Hold Ctrl/Cmd to select multiple files.</p>
         </div>
 
+        <!-- Auto-save status indicator -->
+        <div class="uk-margin">
+            <span id="save-status" class="uk-text-meta"></span>
+        </div>
+
         <div class="uk-margin uk-flex uk-flex-right uk-flex-middle uk-gap-small">
-            <a href="{% url 'note-detail' note.pk %}" class="uk-button uk-button-default">Cancel</a>
+            <a href="{% url 'note-detail' note.sqid %}" class="uk-button uk-button-default">Cancel</a>
             <button type="submit" class="uk-button uk-button-primary">Save Changes</button>
         </div>
     </form>
@@ -144,4 +149,56 @@ window._clientNames[{{ c.id }}] = "{{ c.display_name|escapejs }}";
         <button class="uk-modal-close-default" type="button" uk-close></button>
     </div>
 </div>
+
+<!-- --- Auto-save: debounced content persistence --- -->
+<script>
+(function() {
+    const contentEl = document.getElementById('{{ form.content.id_for_label }}');
+    const statusEl  = document.getElementById('save-status');
+    const noteId    = '{{ note.sqid }}';
+    const saveUrl   = `/api/case-notes/${noteId}/content/`;
+    let  hasChanges = false;
+    let  timer      = null;
+    const DEBOUNCE_MS = 2000;
+
+    function setStatus(text, className) {
+        statusEl.textContent = text;
+        statusEl.className   = 'uk-text-meta' + (className ? ' ' + className : '');
+    }
+
+    function scheduleSave() {
+        if (!hasChanges) return;
+        clearTimeout(timer);
+        setStatus('Saving...', '');
+        timer = setTimeout(function() {
+            const payload = JSON.stringify({ content: contentEl.value });
+            fetch(saveUrl, {
+                method: 'PATCH',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+                },
+                body: payload,
+            })
+            .then(function(resp) {
+                if (resp.ok) {
+                    hasChanges = false;
+                    setStatus('Saved', 'uk-text-success');
+                    setTimeout(function() { setStatus('', ''); }, 3000);
+                } else {
+                    setStatus('⚠️ Not Saved', 'uk-text-danger');
+                }
+            })
+            .catch(function() {
+                setStatus('⚠️ Not Saved', 'uk-text-danger');
+            });
+        }, DEBOUNCE_MS);
+    }
+
+    contentEl.addEventListener('input', function() {
+        hasChanges = true;
+        scheduleSave();
+    });
+})();
+</script>
 {% endblock %}

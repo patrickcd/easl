@@ -1,12 +1,13 @@
 {% extends "easlweb/base.html" %}
 
-{% block title %}New Case Note — EASL Portal{% endblock %}
+{% block title %}New Case Note — Setup — EASL Portal{% endblock %}
 
 {% block content %}
-<h1 class="uk-heading-small">Write Case Note</h1>
+<h1 class="uk-heading-small">New Case Note</h1>
+<p class="uk-text-meta">Set the context for your note. Content will be composed in the next step.</p>
 
 <div class="uk-card uk-card-default uk-card-body">
-    <form method="post" enctype="multipart/form-data" class="uk-form-stacked">
+    <form method="post" class="uk-form-stacked">
         {% csrf_token %}
 
         <div class="uk-margin">
@@ -20,7 +21,7 @@
         </div>
 
         <div class="uk-margin">
-            <label class="uk-form-label" for="client-search">Clients</label>
+            <label class="uk-form-label">Clients</label>
             <div class="uk-form-controls">
                 <input class="uk-input" type="search" id="client-search" name="client_search" placeholder="Search by name or chain ID…"
                        hx-get="{% url 'client-search' %}"
@@ -45,16 +46,6 @@
         </div>
 
         <div class="uk-margin">
-            <label class="uk-form-label" for="{{ form.category.id_for_label }}">Category</label>
-            <div class="uk-form-controls">
-                {{ form.category }}
-            </div>
-            {% if form.category.errors %}
-                <div class="uk-text-danger uk-text-small">{{ form.category.errors }}</div>
-            {% endif %}
-        </div>
-
-        <div class="uk-margin">
             <label class="uk-form-label" for="{{ form.task_record.id_for_label }}">Linked Task</label>
             <div class="uk-form-controls">
                 {{ form.task_record }}
@@ -64,28 +55,9 @@
             {% endif %}
         </div>
 
-        <div class="uk-margin">
-            <label class="uk-form-label" for="{{ form.content.id_for_label }}">Content</label>
-            <div class="uk-form-controls">
-                {{ form.content }}
-            </div>
-            {% if form.content.errors %}
-                <div class="uk-text-danger uk-text-small">{{ form.content.errors }}</div>
-            {% endif %}
-        </div>
-
-        <div class="uk-margin">
-            <label class="uk-form-label" for="id_attachments">Attachments</label>
-            <div uk-form-custom="target: true">
-                <input type="file" name="attachments" id="id_attachments" multiple>
-                <input class="uk-input uk-form-width-medium" type="text" placeholder="Select files…" disabled>
-            </div>
-            <p class="uk-text-meta uk-margin-remove-bottom">Hold Ctrl/Cmd to select multiple files.</p>
-        </div>
-
         <div class="uk-margin uk-flex uk-flex-right uk-flex-middle uk-gap-small">
             <a href="{% url 'note-list' %}" class="uk-button uk-button-default">Cancel</a>
-            <button type="submit" class="uk-button uk-button-primary">Save Case Note</button>
+            <button type="submit" class="uk-button uk-button-primary">Continue to Editor</button>
         </div>
     </form>
 </div>
@@ -128,11 +100,6 @@ function selectClient(btn) {
 function removeClient(id) {
     var ids = getClientIds().filter(function(x) { return x !== id; });
     setClientIds(ids);
-}
-function clearClient() {
-    setClientIds([]);
-    document.getElementById('client-search').value = '';
-    document.getElementById('client-results').innerHTML = '';
 }
 {% if selected_clients %}
 window._clientNames = window._clientNames || {};

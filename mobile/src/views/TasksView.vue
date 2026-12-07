@@ -51,7 +51,7 @@ function onRefresh() {
 }
 
 function onTaskClick(task: Record<string, any>) {
-  router.push({ name: 'task-edit', params: { id: task.id } });
+  router.push({ name: 'task-edit', params: { id: task.sqid } });
 }
 
 function formatDate(iso: string) {

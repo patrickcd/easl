@@ -1,11 +1,12 @@
 """Case Note CRUD endpoints."""
 
+from django.utils import timezone
 from django.shortcuts import get_object_or_404
 from ninja import Query, Router, Schema
 
 from easlweb.models import CaseNote
 
-from .schemas import CaseNoteIn, CaseNoteOut
+from .schemas import CaseNoteIn, CaseNoteOut, ContentUpdate
 from .tasks import _task_to_dict
 
 router = Router()
@@ -20,6 +21,7 @@ class NoteFilter(Schema):
 def _note_to_dict(note: CaseNote) -> dict:
     return {
         "id": note.id,
+        "sqid": note.sqid,
         "project": (
             {"id": note.project_id, "name": note.project.name}
             if note.project_id
@@ -60,7 +62,7 @@ def list_notes(request, filters: Query[NoteFilter]):
 
 
 @router.get("/{note_id}/", response=CaseNoteOut)
-def get_note(request, note_id: int):
+def get_note(request, note_id: str):
     note = get_object_or_404(
         CaseNote.objects.select_related(
             "project",
@@ -68,7 +70,7 @@ def get_note(request, note_id: int):
             "task_record__project",
             "task_record__staff",
         ).prefetch_related("clients"),
-        id=note_id,
+        sqid=note_id,
     )
     return _note_to_dict(note)
 
@@ -95,8 +97,8 @@ def create_note(request, payload: CaseNoteIn):
 
 
 @router.patch("/{note_id}/", response=CaseNoteOut)
-def update_note(request, note_id: int, payload: CaseNoteIn):
-    note = get_object_or_404(CaseNote, id=note_id, author=request.auth)
+def update_note(request, note_id: str, payload: CaseNoteIn):
+    note = get_object_or_404(CaseNote, sqid=note_id, author=request.auth)
     data = payload.dict()
     project_id = data.pop("project_id", None)
     client_ids = data.pop("client_ids", [])
@@ -117,4 +119,13 @@ def update_note(request, note_id: int, payload: CaseNoteIn):
     note.save()
     note.clients.set(client_ids)
     note.refresh_from_db()
+    return _note_to_dict(note)
+
+
+@router.patch("/{note_id}/content/", response=CaseNoteOut)
+def update_note_content(request, note_id: str, payload: ContentUpdate):
+    """Auto-save endpoint: updates only the content field."""
+    note = get_object_or_404(CaseNote, sqid=note_id, author=request.auth)
+    note.content = payload.content
+    note.save(updated_by=request.auth)
     return _note_to_dict(note)
