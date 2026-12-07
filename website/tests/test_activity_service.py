@@ -185,6 +185,15 @@ def test_home_activity_search_uses_filters(user, task_record, case_note):
     ]
     assert b"Filter" in response.content
     assert b"Interaction type" in response.content
+    # The selected record type persists in a hidden control, so later plain
+    # Search/Apply/checkbox submissions keep it (PR review fix).
+    assert b'name="type" value="task"' in response.content
+    # Hidden input must precede the tab buttons: without JS both values are
+    # submitted and Django QueryDict.get takes the LAST (the clicked tab).
+    content = response.content
+    assert content.index(b'<input type="hidden" name="type"') < content.index(
+        b'<button type="submit" name="type"'
+    )
     # The Recent Activity search icon is a toggle button, and the panel is
     # revealed because a search/filter is active.
     assert b'uk-toggle="target: #activity-search"' in response.content
@@ -241,6 +250,31 @@ def test_home_activity_search_panel_hidden_by_default(user):
     assert b"hidden" not in _search_form_tag(all_records)
 
 
+def test_home_htmx_type_change_returns_area_fragment(user, task_record):
+    """Switching record type re-renders the form too, so the type-specific
+    filter controls appear/disappear with the selection (PR review fix)."""
+    client = DjangoClient()
+    client.force_login(user)
+
+    response = client.get(
+        reverse("home"),
+        {"type": "task"},
+        HTTP_HX_REQUEST="true",
+        HTTP_HX_TARGET="activity-search-area",
+    )
+
+    assert response.status_code == 200
+    content = response.content
+    assert b"<html" not in content
+    assert b'<div id="activity-search-area"' in content
+    assert b'<form id="activity-search"' in content
+    # Task-specific controls render; note-only controls do not.
+    assert b'name="task_type"' in content
+    assert b'"note_category"' not in content
+    # The selection persists in the hidden control for later plain searches.
+    assert b'name="type" value="task"' in content
+
+
 def test_home_htmx_request_returns_results_fragment(user, task_record):
     """htmx requests swap only the results region, not the whole page."""
     client = DjangoClient()
@@ -288,3 +322,12 @@ def test_home_activity_search_treats_invalid_filters_as_empty(user):
     )
 
     assert response.status_code == 200
+
+    # "²".isdigit() is True but int("²") raises ValueError (PR review fix).
+    unicode_digit = client.get(reverse("home"), {"project": "²"})
+
+    assert unicode_digit.status_code == 200
+    assert unicode_digit.context["activity_filters"].get("project") == "²"
+    # Non-decimal strings are treated as "no project filter" but do reveal
+    # the search panel, matching other invalid filters.
+    assert unicode_digit.context["show_search"] is True

@@ -43,12 +43,18 @@ class HomeView(LoginRequiredMixin, View):
     def get(self, request):
         context = self.get_context_data()
         if request.headers.get("HX-Request"):
-            # htmx requests swap only a region, avoiding scroll jumps.
-            # "Cancel" resets the query and hides the panel, so it swaps the
-            # whole form+results area; searches swap just the results.
+            # htmx requests swap only a region, avoiding scroll jumps. The
+            # fragment must match the hx-target that triggered the request:
+            # the form+results area for Cancel and record-type changes (their
+            # type-conditional controls live in the form), results-only for
+            # plain searches and the My Activity checkbox.
+            area = (
+                request.headers.get("HX-Target") == "activity-search-area"
+                or "panel" in request.GET
+            )
             template = (
                 "easlweb/includes/activity_search_area.html"
-                if "panel" in request.GET
+                if area
                 else "easlweb/includes/activity_results.html"
             )
         else:
@@ -61,7 +67,9 @@ class HomeView(LoginRequiredMixin, View):
         project_id = self.request.GET.get("project", "")
         project = (
             Project.objects.filter(pk=int(project_id)).first()
-            if project_id.isdigit()
+            # isdecimal (not isdigit): "²".isdigit() is True but int("²")
+            # raises ValueError.
+            if project_id.isdecimal()
             else None
         )
         try:
