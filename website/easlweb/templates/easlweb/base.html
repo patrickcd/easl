@@ -27,6 +27,23 @@
       .client-results button {
         text-align: left;
       }
+      /* Page titles — smaller than UIKit defaults (3.25rem on desktop). */
+      .uk-heading-small {
+        font-size: 1.75rem;
+        line-height: 1.2;
+      }
+      .uk-heading-medium {
+        font-size: 2rem;
+        line-height: 1.2;
+      }
+      @media (min-width: 640px) {
+        .uk-heading-small {
+          font-size: 2rem;
+        }
+        .uk-heading-medium {
+          font-size: 2.25rem;
+        }
+      }
     </style>
     {% block extra_styles %}{% endblock %}
   </head>
