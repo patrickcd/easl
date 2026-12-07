@@ -513,6 +513,51 @@
         ]
       }
     },
+    "/api/case-notes/{note_id}/content/": {
+      "patch": {
+        "operationId": "easlweb_api_notes_update_note_content",
+        "summary": "Update Note Content",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "note_id",
+            "schema": {
+              "title": "Note Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseNoteOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Auto-save endpoint: updates only the content field.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContentUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "EasyAuth": []
+          }
+        ]
+      }
+    },
     "/api/dashboard/kpis/": {
       "get": {
         "operationId": "easlweb_api_dashboard_dashboard_kpis",
@@ -2061,6 +2106,19 @@
           "content"
         ],
         "title": "CaseNoteIn",
+        "type": "object"
+      },
+      "ContentUpdate": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          }
+        },
+        "required": [
+          "content"
+        ],
+        "title": "ContentUpdate",
         "type": "object"
       },
       "DashboardFilters": {

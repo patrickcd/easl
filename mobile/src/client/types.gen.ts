@@ -399,6 +399,16 @@ export type CaseNoteIn = {
 };
 
 /**
+ * ContentUpdate
+ */
+export type ContentUpdate = {
+    /**
+     * Content
+     */
+    content: string;
+};
+
+/**
  * DashboardFilters
  */
 export type DashboardFilters = {
@@ -847,6 +857,27 @@ export type EaslwebApiNotesUpdateNoteResponses = {
 };
 
 export type EaslwebApiNotesUpdateNoteResponse = EaslwebApiNotesUpdateNoteResponses[keyof EaslwebApiNotesUpdateNoteResponses];
+
+export type EaslwebApiNotesUpdateNoteContentData = {
+    body: ContentUpdate;
+    path: {
+        /**
+         * Note Id
+         */
+        note_id: string;
+    };
+    query?: never;
+    url: '/api/case-notes/{note_id}/content/';
+};
+
+export type EaslwebApiNotesUpdateNoteContentResponses = {
+    /**
+     * OK
+     */
+    200: CaseNoteOut;
+};
+
+export type EaslwebApiNotesUpdateNoteContentResponse = EaslwebApiNotesUpdateNoteContentResponses[keyof EaslwebApiNotesUpdateNoteContentResponses];
 
 export type EaslwebApiDashboardDashboardKpisData = {
     body?: never;

@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { EaslwebApiClientsCreateClientData, EaslwebApiClientsCreateClientResponses, EaslwebApiClientsSearchClientsData, EaslwebApiClientsSearchClientsResponses, EaslwebApiDashboardContractsMatrixData, EaslwebApiDashboardContractsMatrixResponses, EaslwebApiDashboardDashboardKpisData, EaslwebApiDashboardDashboardKpisResponses, EaslwebApiDashboardSessionsByClinicianData, EaslwebApiDashboardSessionsByClinicianResponses, EaslwebApiDashboardSessionsByContractData, EaslwebApiDashboardSessionsByContractResponses, EaslwebApiDashboardSessionsByProjectData, EaslwebApiDashboardSessionsByProjectResponses, EaslwebApiDashboardSessionsByTaskTypeData, EaslwebApiDashboardSessionsByTaskTypeResponses, EaslwebApiMeMeData, EaslwebApiMeMeResponses, EaslwebApiNotesCreateNoteData, EaslwebApiNotesCreateNoteResponses, EaslwebApiNotesGetNoteData, EaslwebApiNotesGetNoteResponses, EaslwebApiNotesListNotesData, EaslwebApiNotesListNotesResponses, EaslwebApiNotesUpdateNoteData, EaslwebApiNotesUpdateNoteResponses, EaslwebApiProjectsListProjectsData, EaslwebApiProjectsListProjectsResponses, EaslwebApiProjectsListTargetsData, EaslwebApiProjectsListTargetsResponses, EaslwebApiTasksCreateTaskData, EaslwebApiTasksCreateTaskResponses, EaslwebApiTasksGetTaskData, EaslwebApiTasksGetTaskResponses, EaslwebApiTasksListTasksData, EaslwebApiTasksListTasksResponses, EaslwebApiTasksUpdateTaskData, EaslwebApiTasksUpdateTaskResponses } from './types.gen';
+import type { EaslwebApiClientsCreateClientData, EaslwebApiClientsCreateClientResponses, EaslwebApiClientsSearchClientsData, EaslwebApiClientsSearchClientsResponses, EaslwebApiDashboardContractsMatrixData, EaslwebApiDashboardContractsMatrixResponses, EaslwebApiDashboardDashboardKpisData, EaslwebApiDashboardDashboardKpisResponses, EaslwebApiDashboardSessionsByClinicianData, EaslwebApiDashboardSessionsByClinicianResponses, EaslwebApiDashboardSessionsByContractData, EaslwebApiDashboardSessionsByContractResponses, EaslwebApiDashboardSessionsByProjectData, EaslwebApiDashboardSessionsByProjectResponses, EaslwebApiDashboardSessionsByTaskTypeData, EaslwebApiDashboardSessionsByTaskTypeResponses, EaslwebApiMeMeData, EaslwebApiMeMeResponses, EaslwebApiNotesCreateNoteData, EaslwebApiNotesCreateNoteResponses, EaslwebApiNotesGetNoteData, EaslwebApiNotesGetNoteResponses, EaslwebApiNotesListNotesData, EaslwebApiNotesListNotesResponses, EaslwebApiNotesUpdateNoteContentData, EaslwebApiNotesUpdateNoteContentResponses, EaslwebApiNotesUpdateNoteData, EaslwebApiNotesUpdateNoteResponses, EaslwebApiProjectsListProjectsData, EaslwebApiProjectsListProjectsResponses, EaslwebApiProjectsListTargetsData, EaslwebApiProjectsListTargetsResponses, EaslwebApiTasksCreateTaskData, EaslwebApiTasksCreateTaskResponses, EaslwebApiTasksGetTaskData, EaslwebApiTasksGetTaskResponses, EaslwebApiTasksListTasksData, EaslwebApiTasksListTasksResponses, EaslwebApiTasksUpdateTaskData, EaslwebApiTasksUpdateTaskResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -148,6 +148,21 @@ export const easlwebApiNotesGetNote = <ThrowOnError extends boolean = false>(opt
 export const easlwebApiNotesUpdateNote = <ThrowOnError extends boolean = false>(options: Options<EaslwebApiNotesUpdateNoteData, ThrowOnError>): RequestResult<EaslwebApiNotesUpdateNoteResponses, unknown, ThrowOnError> => (options.client ?? client).patch<EaslwebApiNotesUpdateNoteResponses, unknown, ThrowOnError>({
     security: [{ name: 'X-MS-CLIENT-PRINCIPAL-NAME', type: 'apiKey' }],
     url: '/api/case-notes/{note_id}/',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Update Note Content
+ *
+ * Auto-save endpoint: updates only the content field.
+ */
+export const easlwebApiNotesUpdateNoteContent = <ThrowOnError extends boolean = false>(options: Options<EaslwebApiNotesUpdateNoteContentData, ThrowOnError>): RequestResult<EaslwebApiNotesUpdateNoteContentResponses, unknown, ThrowOnError> => (options.client ?? client).patch<EaslwebApiNotesUpdateNoteContentResponses, unknown, ThrowOnError>({
+    security: [{ name: 'X-MS-CLIENT-PRINCIPAL-NAME', type: 'apiKey' }],
+    url: '/api/case-notes/{note_id}/content/',
     ...options,
     headers: {
         'Content-Type': 'application/json',
