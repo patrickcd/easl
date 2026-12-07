@@ -9,6 +9,9 @@ wheels/
 # Virtual environments
 .venv
 
+# Environment settings (secrets)
+.env
+
 *_solution*
 *.sqlite3
 staticfiles

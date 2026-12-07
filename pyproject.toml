@@ -9,6 +9,7 @@ dependencies = [
     "django>=6.1.1",
     "django-allauth>=65.19.4",
     "django-auditlog>=3.4.2",
+    "django-environ>=0.14.0",
     "django-ninja>=1.5.0",
     "django-sqids>=0.2.2",
     "gunicorn>=26.2.0",

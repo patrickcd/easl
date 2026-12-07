@@ -1,17 +1,38 @@
-"""Django settings for easlweb project."""
+"""Django settings for easlweb project.
+
+Deployment-specific settings are read from a website/.env file (see
+.env.example).  Missing settings fall back to the safe defaults below,
+so a fresh checkout runs with no configuration at all.
+"""
 
 from pathlib import Path
 
+import environ
+
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# No-op if the file does not exist.
+environ.Env.read_env(BASE_DIR / ".env")
+env = environ.Env()
 
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
-# Quick-start development settings - unsuitable for production
-SECRET_KEY = "django-insecure-el+fj75-1irmmt1^dr)+7#mj-i&6iy7o^z=$w5@b(c#kue8loy"
+# Security: always set a real SECRET_KEY via .env outside development.
+# DEBUG must never be True in production — set DEBUG=False in .env.
+SECRET_KEY = env(
+    "SECRET_KEY",
+    default="django-insecure-el+fj75-1irmmt1^dr)+7#mj-i&6iy7o^z=$w5@b(c#kue8loy",
+)
+DEBUG = env.bool("DEBUG", default=False)
 
-DEBUG = True
+ALLOWED_HOSTS = env.list(
+    "ALLOWED_HOSTS", default=["easl.hauteluce.net", "localhost"]
+)
 
-ALLOWED_HOSTS = ["easl.hauteluce.net", "localhost"]
+# Django 4+ requires explicit origins for HTTPS POSTs.
+CSRF_TRUSTED_ORIGINS = env.list(
+    "CSRF_TRUSTED_ORIGINS", default=["https://easl.hauteluce.net"]
+)
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -55,11 +76,12 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "easlweb.wsgi.application"
 
+# Set DATABASE_URL in .env to use another backend (e.g. postgres://...).
 DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
-    }
+    "default": env.db_url(
+        "DATABASE_URL",
+        default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
+    )
 }
 
 AUTH_PASSWORD_VALIDATORS = [

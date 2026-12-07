@@ -1,0 +1,19 @@
+{% extends "easlweb/base.html" %}
+
+{% block title %}Something went wrong — EASL Portal{% endblock %}
+
+{% block content %}
+<div class="uk-section">
+    <div class="uk-container uk-container-small uk-text-center">
+        <h1 class="uk-heading-medium">Sorry — something went wrong</h1>
+        <p class="uk-text-lead">
+            An unexpected error occurred while processing your request.
+        </p>
+        <p class="uk-text-muted">
+            The problem has been recorded in the server logs. Please try again,
+            and if it keeps happening let the team know what you were doing.
+        </p>
+        <a href="/" class="uk-button uk-button-primary uk-margin-top">Back to Home</a>
+    </div>
+</div>
+{% endblock %}
