@@ -58,12 +58,12 @@ const clinicianId = boundSelect('clinicianId')
 <template>
   <el-form :inline="true">
     <el-form-item label="Year">
-      <el-select v-model="year">
+      <el-select v-model="year" class="date-select">
         <el-option v-for="y in YEARS" :key="y" :label="String(y)" :value="y" />
       </el-select>
     </el-form-item>
     <el-form-item label="Quarter">
-      <el-select v-model="quarter" clearable placeholder="All">
+      <el-select v-model="quarter" clearable placeholder="All"  class="date-select">
         <el-option v-for="q in QUARTERS" :key="q.value" :label="q.label" :value="q.value" />
       </el-select>
     </el-form-item>
@@ -123,3 +123,11 @@ const clinicianId = boundSelect('clinicianId')
     </el-form-item>
   </el-form>
 </template>
+
+<style scoped>
+
+.date-select {
+  width: 80px;
+}
+
+</style>
