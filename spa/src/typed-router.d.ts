@@ -66,12 +66,12 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
-    '/notes/[sqid]': RouteRecordInfo<
-      '/notes/[sqid]',
+    '/notes/[sqid]/': RouteRecordInfo<
+      '/notes/[sqid]/',
       '/notes/:sqid',
       { sqid: ParamValue<true> },
       { sqid: ParamValue<false> },
-      | '/notes/[sqid]/edit'
+      | never
     >,
     '/notes/[sqid]/edit': RouteRecordInfo<
       '/notes/[sqid]/edit',
@@ -161,14 +161,13 @@ declare module 'vue-router/auto-routes' {
       pathParamNames:
         | never
     }
-    'src/pages/notes/[sqid].vue': {
+    'src/pages/notes/[sqid]/index.vue': {
       routes:
-        | '/notes/[sqid]'
-        | '/notes/[sqid]/edit'
+        | '/notes/[sqid]/'
       views:
-        | 'default'
+        | never
       pathParamNames:
-        | 'sqid'
+        | never
     }
     'src/pages/notes/[sqid]/edit.vue': {
       routes:

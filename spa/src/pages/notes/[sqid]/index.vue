@@ -16,7 +16,7 @@ import {
 import { renderMarkdown } from '~/lib/markdown'
 import { useProjectsStore } from '~/stores/projects'
 
-const route = useRoute('/notes/[sqid]')
+const route = useRoute('/notes/[sqid]/')
 const router = useRouter()
 
 const { data: note, loading, error } = useDetail(async () => {
