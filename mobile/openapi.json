@@ -1805,6 +1805,31 @@
           }
         ]
       }
+    },
+    "/api/dashboard/filter-options/": {
+      "get": {
+        "operationId": "easlweb_api_dashboard_filter_options",
+        "summary": "Filter Options",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardFilterOptionsOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Dropdown options for the dashboard filters.\n\nClinicians are limited to users who actually have task records \u2014 those\nare the only values the clinician filter can meaningfully select on.",
+        "security": [
+          {
+            "EasyAuth": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -3082,6 +3107,48 @@
           "rows"
         ],
         "title": "ContractsMatrixOut",
+        "type": "object"
+      },
+      "DashboardFilterOptionsOut": {
+        "properties": {
+          "boroughs": {
+            "items": {
+              "$ref": "#/components/schemas/IdName"
+            },
+            "title": "Boroughs",
+            "type": "array"
+          },
+          "clinicians": {
+            "items": {
+              "$ref": "#/components/schemas/IdName"
+            },
+            "title": "Clinicians",
+            "type": "array"
+          }
+        },
+        "required": [
+          "boroughs",
+          "clinicians"
+        ],
+        "title": "DashboardFilterOptionsOut",
+        "type": "object"
+      },
+      "IdName": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "IdName",
         "type": "object"
       }
     },

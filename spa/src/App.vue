@@ -22,7 +22,7 @@ onMounted(async () => {
 })
 
 /** Routes handled inside this SPA — everything else is Django-served. */
-const internalRoutes = new Set(['/', '/contracts'])
+const internalRoutes = new Set(['/', '/contracts', '/dashboard'])
 
 function onSelect(index: string) {
   if (index === '/logout/') {
@@ -66,8 +66,8 @@ function getCsrfToken(): string {
           <el-menu-item index="/">
             Home
           </el-menu-item>
-          <el-menu-item index="/dashboard/">
-            <a href="/dashboard/">Dashboard</a>
+          <el-menu-item index="/dashboard">
+            Dashboard
           </el-menu-item>
           <el-menu-item index="/contracts">
             Contracts
@@ -88,7 +88,7 @@ function getCsrfToken(): string {
       </el-menu>
     </header>
 
-    <main class="app-main">
+    <main class="app-main" :class="{ 'app-main--full': route.path === '/dashboard' }">
       <RouterView />
     </main>
 
@@ -131,6 +131,11 @@ function getCsrfToken(): string {
   max-width: 60rem;
   margin: 0 auto;
   padding: 1.5rem 1rem 2rem;
+}
+
+/* The monitoring dashboard uses the full viewport width. */
+.app-main--full {
+  max-width: none;
 }
 
 .app-footer {

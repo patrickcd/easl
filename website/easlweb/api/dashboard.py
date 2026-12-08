@@ -6,7 +6,7 @@ from enum import IntEnum
 
 from ninja import Query, Router, Schema
 
-from easlweb.models import Contract, Project, TaskRecord
+from easlweb.models import Borough, Contract, Project, TaskRecord, User
 
 router = Router()
 
@@ -56,7 +56,7 @@ def _session_value(sessions_taken: str | None) -> float:
     """Convert a session string to a numeric value."""
     try:
         return float(sessions_taken or "0")
-    except ValueError, TypeError:
+    except (ValueError, TypeError):
         return 0.0
 
 
@@ -156,6 +156,16 @@ class ContractsMatrixOut(Schema):
     rows: list[ContractMatrixRow]
 
 
+class IdName(Schema):
+    id: int
+    name: str
+
+
+class DashboardFilterOptionsOut(Schema):
+    boroughs: list[IdName]
+    clinicians: list[IdName]
+
+
 # ---------------------------------------------------------------------------
 # Endpoints
 # ---------------------------------------------------------------------------
@@ -245,6 +255,7 @@ def sessions_by_clinician(request, filters: Query[DashboardFilters]):
         contract_id=filters.contract_id,
         project_id=filters.project_id,
         borough_id=filters.borough_id,
+        clinician_id=filters.clinician_id,
     )
 
     clinician_totals = defaultdict(float)
@@ -389,3 +400,28 @@ def contracts_matrix(request, filters: Query[DashboardFilters]):
     # Sort by sessions delivered descending
     rows.sort(key=lambda r: r.sessions_delivered, reverse=True)
     return ContractsMatrixOut(rows=rows)
+
+
+@router.get("/filter-options/", response=DashboardFilterOptionsOut)
+def filter_options(request):
+    """Dropdown options for the dashboard filters.
+
+    Clinicians are limited to users who actually have task records — those
+    are the only values the clinician filter can meaningfully select on.
+    """
+    clinician_ids = set(
+        TaskRecord.objects.values_list("staff_id", flat=True).distinct()
+    )
+    clinicians = User.objects.filter(id__in=clinician_ids).order_by(
+        "first_name", "last_name", "username"
+    )
+    return DashboardFilterOptionsOut(
+        boroughs=[
+            IdName(id=b.id, name=b.name)
+            for b in Borough.objects.order_by("ordering_value", "name")
+        ],
+        clinicians=[
+            IdName(id=u.id, name=u.get_full_name() or u.username)
+            for u in clinicians
+        ],
+    )

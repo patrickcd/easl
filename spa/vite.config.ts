@@ -39,7 +39,6 @@ export default defineConfig({
     proxy: {
       '/api': djangoDev,
       '/attachments': djangoDev,
-      '/dashboard': djangoDev,
       '/easldb': djangoDev,
       '/field': djangoDev,
       '/login': djangoDev,
