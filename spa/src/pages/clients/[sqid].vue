@@ -10,11 +10,19 @@ import { formatDate, identityStatusTag } from '~/lib/activity'
 const route = useRoute('/clients/[sqid]')
 const router = useRouter()
 
-const { data: client, loading, error } = useDetail(async () => {
+const { data: client, loading, error, reload } = useDetail(async () => {
   const result = await easlwebApiClientsGetClient<true>({
     path: { client_id: route.params.sqid },
   })
   return result.data
+})
+
+// vue-router reuses this component instance when navigating between clients
+// (e.g. clicking another client's name in the activity feed), so the
+// mount-time fetch must be re-run on param change.
+watch(() => route.params.sqid, (sqid, old) => {
+  if (sqid !== old)
+    void reload()
 })
 
 // The client's recent activity feed (numeric id resolved once the client
@@ -26,10 +34,12 @@ const {
   fetchActivities,
 } = useActivityFeed(() => ({ clientId: client.value?.id, limit: 10 }))
 
+// Refetch the feed whenever the client record is (re)loaded — this covers
+// both the initial load and navigation to a different client.
 watch(client, (loaded) => {
   if (loaded)
     void fetchActivities()
-}, { once: true })
+})
 
 const statusTag = computed(() =>
   client.value ? identityStatusTag(client.value.identity_status) : null,
