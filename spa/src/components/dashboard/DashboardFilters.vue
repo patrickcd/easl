@@ -58,24 +58,23 @@ const clinicianId = boundSelect('clinicianId')
 <template>
   <el-form :inline="true">
     <el-form-item label="Year">
-      <el-select v-model="year" class="w-24">
+      <el-select v-model="year">
         <el-option v-for="y in YEARS" :key="y" :label="String(y)" :value="y" />
       </el-select>
     </el-form-item>
     <el-form-item label="Quarter">
-      <el-select v-model="quarter" class="w-28" clearable placeholder="All">
+      <el-select v-model="quarter" clearable placeholder="All">
         <el-option v-for="q in QUARTERS" :key="q.value" :label="q.label" :value="q.value" />
       </el-select>
     </el-form-item>
     <el-form-item label="Month">
-      <el-select v-model="month" class="w-36" clearable placeholder="All" filterable>
+      <el-select v-model="month" clearable placeholder="All" filterable>
         <el-option v-for="m in MONTHS" :key="m.value" :label="m.label" :value="m.value" />
       </el-select>
     </el-form-item>
     <el-form-item label="Contract">
       <el-select
         v-model="contractId"
-        class="w-52"
         clearable
         filterable
         placeholder="All"
@@ -87,7 +86,6 @@ const clinicianId = boundSelect('clinicianId')
     <el-form-item label="Project">
       <el-select
         v-model="projectId"
-        class="w-52"
         clearable
         filterable
         placeholder="All"
@@ -99,7 +97,6 @@ const clinicianId = boundSelect('clinicianId')
     <el-form-item label="Borough">
       <el-select
         v-model="boroughId"
-        class="w-40"
         clearable
         filterable
         placeholder="All"
@@ -111,7 +108,6 @@ const clinicianId = boundSelect('clinicianId')
     <el-form-item label="Clinician">
       <el-select
         v-model="clinicianId"
-        class="w-48"
         clearable
         filterable
         placeholder="All"
