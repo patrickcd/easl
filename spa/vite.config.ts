@@ -8,7 +8,7 @@ import { defineConfig } from 'vite'
 
 import VueRouter from 'vue-router/vite'
 
-const djangoDev = 'http://127.0.0.1:8000'
+const djangoDev = 'http://localhost:8000'
 
 // https://vitejs.dev/config/
 export default defineConfig({
