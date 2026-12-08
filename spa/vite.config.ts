@@ -45,6 +45,12 @@ export default defineConfig({
       '/login': djangoDev,
       '/logout': djangoDev,
       '/media': djangoDev,
+      // Django-served pages linked from the activity feed until the SPA
+      // implements its own detail routes.
+      '/clients': djangoDev,
+      '/notes': djangoDev,
+      '/projects': djangoDev,
+      '/tasks': djangoDev,
       '/reports': djangoDev,
       '/static': djangoDev,
     },
