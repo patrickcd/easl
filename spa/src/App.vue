@@ -1,25 +1,142 @@
 <script setup lang="ts">
+import type { UserOut } from '~/client'
+import { onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { easlwebApiMeMe } from '~/client'
+
+const route = useRoute()
+const router = useRouter()
+
+const user = ref<UserOut | null>(null)
+
+onMounted(async () => {
+  try {
+    const { data, error } = await easlwebApiMeMe()
+    if (!error && data)
+      user.value = data
+  }
+  catch {
+    // Backend unreachable (e.g. `pnpm dev` without Django running)
+    user.value = null
+  }
+})
+
+/** Routes handled inside this SPA — everything else is Django-served. */
+const internalRoutes = new Set(['/'])
+
+function onSelect(index: string) {
+  if (index === '/logout/') {
+    void logout()
+    return
+  }
+  if (internalRoutes.has(index))
+    router.push(index)
+  // External (Django-served) items navigate via their own <a> links
+}
+
+async function logout() {
+  await fetch('/logout/', {
+    method: 'POST',
+    headers: { 'X-CSRFToken': getCsrfToken() },
+  })
+  window.location.href = '/'
+}
+
+function getCsrfToken(): string {
+  const match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/)
+  return match ? decodeURIComponent(match[1]) : ''
+}
 </script>
 
 <template>
   <el-config-provider namespace="ep">
-    <BaseHeader />
-    <div class="main-container flex">
-      <BaseSide />
-      <div w="full" py="4">
-        <RouterView />
-      </div>
-    </div>
+    <header class="app-header">
+      <el-menu
+        mode="horizontal"
+        :ellipsis="false"
+        :default-active="route.path"
+        class="app-menu"
+        @select="onSelect"
+      >
+        <el-menu-item index="/" class="logo">
+          EASL
+        </el-menu-item>
+        <div class="flex-grow" />
+        <template v-if="user">
+          <el-menu-item index="/">
+            Home
+          </el-menu-item>
+          <el-menu-item index="/dashboard/">
+            <a href="/dashboard/">Dashboard</a>
+          </el-menu-item>
+          <el-menu-item index="/reports/project-hours/">
+            <a href="/reports/project-hours/">Reports</a>
+          </el-menu-item>
+          <el-menu-item index="/field/">
+            <a href="/field/">Mobile</a>
+          </el-menu-item>
+          <el-menu-item index="/easldb/">
+            <a href="/easldb/">Admin</a>
+          </el-menu-item>
+          <el-menu-item index="/logout/">
+            Log out
+          </el-menu-item>
+        </template>
+        <el-menu-item v-else index="/login/">
+          <a href="/login/">Log in</a>
+        </el-menu-item>
+      </el-menu>
+    </header>
+
+    <main class="app-main">
+      <RouterView />
+    </main>
+
+    <footer class="app-footer">
+      <p>EASL Case Management Portal</p>
+    </footer>
   </el-config-provider>
 </template>
 
-<style>
-#app {
-  text-align: center;
-  color: var(--ep-text-color-primary);
+<style scoped>
+.app-menu {
+  width: 100%;
+  max-width: 75rem;
+  margin: 0 auto;
 }
 
-.main-container {
-  height: calc(100vh - var(--ep-menu-item-height) - 4px);
+.logo {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+/* The logo duplicates the Home item — never highlight it. */
+.app-menu .logo.is-active {
+  color: var(--ep-text-color-primary);
+  border-bottom: none;
+}
+
+.flex-grow {
+  flex-grow: 1;
+}
+
+/* Make external links fill the menu item, with inherited colours. */
+.app-menu a {
+  display: inline-block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.app-main {
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 2rem;
+}
+
+.app-footer {
+  padding: 1rem;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--ep-text-color-secondary);
 }
 </style>

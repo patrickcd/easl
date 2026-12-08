@@ -8,6 +8,8 @@ import { defineConfig } from 'vite'
 
 import VueRouter from 'vue-router/vite'
 
+const djangoDev = 'http://127.0.0.1:8000'
+
 // https://vitejs.dev/config/
 export default defineConfig({
   resolve: {
@@ -30,6 +32,22 @@ export default defineConfig({
       'element-plus/es/components/table/style/index',
       'element-plus/es/components/table-column/style/index',
     ],
+  },
+
+  server: {
+    // Proxy Django-served paths so `pnpm dev` works against a local backend.
+    proxy: {
+      '/api': djangoDev,
+      '/attachments': djangoDev,
+      '/dashboard': djangoDev,
+      '/easldb': djangoDev,
+      '/field': djangoDev,
+      '/login': djangoDev,
+      '/logout': djangoDev,
+      '/media': djangoDev,
+      '/reports': djangoDev,
+      '/static': djangoDev,
+    },
   },
 
   plugins: [
