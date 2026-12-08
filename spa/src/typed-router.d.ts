@@ -66,27 +66,6 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
-    '/nav/1/item-1': RouteRecordInfo<
-      '/nav/1/item-1',
-      '/nav/1/item-1',
-      Record<never, never>,
-      Record<never, never>,
-      | never
-    >,
-    '/nav/2': RouteRecordInfo<
-      '/nav/2',
-      '/nav/2',
-      Record<never, never>,
-      Record<never, never>,
-      | never
-    >,
-    '/nav/4': RouteRecordInfo<
-      '/nav/4',
-      '/nav/4',
-      Record<never, never>,
-      Record<never, never>,
-      | never
-    >,
     '/notes/[sqid]/': RouteRecordInfo<
       '/notes/[sqid]/',
       '/notes/:sqid',
@@ -120,13 +99,6 @@ declare module 'vue-router/auto-routes' {
       '/tasks/:sqid',
       { sqid: ParamValue<true> },
       { sqid: ParamValue<false> },
-      | never
-    >,
-    '/theming': RouteRecordInfo<
-      '/theming',
-      '/theming',
-      Record<never, never>,
-      Record<never, never>,
       | never
     >,
   }
@@ -182,30 +154,6 @@ declare module 'vue-router/auto-routes' {
       pathParamNames:
         | never
     }
-    'src/pages/nav/1/item-1.vue': {
-      routes:
-        | '/nav/1/item-1'
-      views:
-        | never
-      pathParamNames:
-        | never
-    }
-    'src/pages/nav/2.vue': {
-      routes:
-        | '/nav/2'
-      views:
-        | never
-      pathParamNames:
-        | never
-    }
-    'src/pages/nav/4.vue': {
-      routes:
-        | '/nav/4'
-      views:
-        | never
-      pathParamNames:
-        | never
-    }
     'src/pages/notes/[sqid]/index.vue': {
       routes:
         | '/notes/[sqid]/'
@@ -245,14 +193,6 @@ declare module 'vue-router/auto-routes' {
         | never
       pathParamNames:
         | 'sqid'
-    }
-    'src/pages/theming.vue': {
-      routes:
-        | '/theming'
-      views:
-        | never
-      pathParamNames:
-        | never
     }
   }
 

@@ -63,7 +63,7 @@ const clinicianId = boundSelect('clinicianId')
       </el-select>
     </el-form-item>
     <el-form-item label="Quarter">
-      <el-select v-model="quarter" clearable placeholder="All"  class="date-select">
+      <el-select v-model="quarter" clearable placeholder="All" class="date-select">
         <el-option v-for="q in QUARTERS" :key="q.value" :label="q.label" :value="q.value" />
       </el-select>
     </el-form-item>
@@ -125,9 +125,7 @@ const clinicianId = boundSelect('clinicianId')
 </template>
 
 <style scoped>
-
 .date-select {
   width: 80px;
 }
-
 </style>
