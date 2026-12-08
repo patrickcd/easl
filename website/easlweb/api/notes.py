@@ -1,9 +1,11 @@
 """Case Note CRUD endpoints."""
 
+from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from ninja import Query, Router, Schema
 
 from easlweb.models import CaseNote
+from easlweb.reports.casenote_report import generate_casenote_document
 
 from .schemas import CaseNoteIn, CaseNoteOut, ContentUpdate
 from .tasks import _task_to_dict
@@ -27,7 +29,8 @@ def _note_to_dict(note: CaseNote) -> dict:
             else None
         ),
         "clients": [
-            {"id": c.id, "display_name": c.display_name} for c in note.clients.all()
+            {"id": c.id, "sqid": c.sqid, "display_name": c.display_name}
+            for c in note.clients.all()
         ],
         "author": {
             "id": note.author_id,
@@ -38,6 +41,16 @@ def _note_to_dict(note: CaseNote) -> dict:
         "timestamp": note.timestamp,
         "category": note.category,
         "content": note.content,
+        "attachments": [
+            {
+                "id": att.id,
+                "original_filename": att.original_filename,
+                "description": att.description,
+                "size_bytes": att.size_bytes,
+                "uploaded_at": att.uploaded_at,
+            }
+            for att in note.attachments.all()
+        ],
     }
 
 
@@ -68,10 +81,24 @@ def get_note(request, note_id: str):
             "author",
             "task_record__project",
             "task_record__staff",
-        ).prefetch_related("clients"),
+        ).prefetch_related("clients", "attachments"),
         sqid=note_id,
     )
     return _note_to_dict(note)
+
+
+@router.get("/{note_id}/export/")
+def export_note(request, note_id: str):
+    """Download the case note as a Word document (docx attachment)."""
+    note = get_object_or_404(CaseNote, sqid=note_id)
+    buf = generate_casenote_document(note)
+    filename = f"CaseNote_{note.pk}_{note.timestamp.strftime('%Y%m%d_%H%M')}.docx"
+    return FileResponse(
+        buf,
+        as_attachment=True,
+        filename=filename,
+        content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    )
 
 
 @router.post("", response=CaseNoteOut)

@@ -58,6 +58,40 @@
         ]
       }
     },
+    "/api/projects/{project_id}/": {
+      "get": {
+        "operationId": "easlweb_api_projects_get_project",
+        "summary": "Get Project",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "EasyAuth": []
+          }
+        ]
+      }
+    },
     "/api/projects/{project_id}/targets/": {
       "get": {
         "operationId": "easlweb_api_projects_list_targets",
@@ -160,6 +194,41 @@
           },
           "required": true
         },
+        "security": [
+          {
+            "EasyAuth": []
+          }
+        ]
+      }
+    },
+    "/api/clients/{client_id}/": {
+      "get": {
+        "operationId": "easlweb_api_clients_get_client",
+        "summary": "Get Client",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "schema": {
+              "title": "Client Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Fetch a single client by sqid (the client detail page).",
         "security": [
           {
             "EasyAuth": []
@@ -506,6 +575,34 @@
           },
           "required": true
         },
+        "security": [
+          {
+            "EasyAuth": []
+          }
+        ]
+      }
+    },
+    "/api/case-notes/{note_id}/export/": {
+      "get": {
+        "operationId": "easlweb_api_notes_export_note",
+        "summary": "Export Note",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "note_id",
+            "schema": {
+              "title": "Note Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "description": "Download the case note as a Word document (docx attachment).",
         "security": [
           {
             "EasyAuth": []
@@ -1740,6 +1837,17 @@
             ],
             "title": "Contract Name"
           },
+          "contract_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract Id"
+          },
           "lead_practitioner": {
             "anyOf": [
               {
@@ -1914,6 +2022,17 @@
               }
             ],
             "title": "Chain Id"
+          },
+          "identifying_features": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Identifying Features"
           }
         },
         "required": [
@@ -2032,6 +2151,10 @@
             "title": "Id",
             "type": "integer"
           },
+          "sqid": {
+            "title": "Sqid",
+            "type": "string"
+          },
           "display_name": {
             "title": "Display Name",
             "type": "string"
@@ -2039,6 +2162,7 @@
         },
         "required": [
           "id",
+          "sqid",
           "display_name"
         ],
         "title": "ClientRef",
@@ -2190,6 +2314,46 @@
         "title": "NoteFilter",
         "type": "object"
       },
+      "AttachmentOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "original_filename": {
+            "title": "Original Filename",
+            "type": "string"
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "size_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Bytes"
+          },
+          "uploaded_at": {
+            "format": "date-time",
+            "title": "Uploaded At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "original_filename",
+          "uploaded_at"
+        ],
+        "title": "AttachmentOut",
+        "type": "object"
+      },
       "CaseNoteOut": {
         "properties": {
           "id": {
@@ -2243,6 +2407,14 @@
           "content": {
             "title": "Content",
             "type": "string"
+          },
+          "attachments": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AttachmentOut"
+            },
+            "title": "Attachments",
+            "type": "array"
           }
         },
         "required": [

@@ -1,5 +1,7 @@
 """Client search and detail endpoints."""
 
+from django.shortcuts import get_object_or_404
+
 from django.db.models import Q
 from ninja import Router
 
@@ -22,6 +24,7 @@ def _client_to_dict(client: Client) -> dict:
         "dob": client.dob,
         "borough_name": client.borough.name if client.borough else None,
         "chain_id": client.chain_id,
+        "identifying_features": client.identifying_features,
     }
 
 
@@ -36,6 +39,16 @@ def search_clients(request, q: str = ""):
         | Q(chain_id__icontains=q)
     ).select_related("borough")[:20]
     return [_client_to_dict(c) for c in qs]
+
+
+@router.get("/{client_id}/", response=ClientOut)
+def get_client(request, client_id: str):
+    """Fetch a single client by sqid (the client detail page)."""
+    client = get_object_or_404(
+        Client.objects.select_related("borough"),
+        sqid=client_id,
+    )
+    return _client_to_dict(client)
 
 
 @router.post("", response=ClientOut)

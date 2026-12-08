@@ -15,6 +15,7 @@ class ProjectRef(Schema):
 
 class ClientRef(Schema):
     id: int
+    sqid: str
     display_name: str
 
 
@@ -60,6 +61,7 @@ class ProjectOut(Schema):
     id: int
     name: str
     contract_name: str | None = None
+    contract_id: int | None = None
     lead_practitioner: UserRef | None = None
     chain_borough_required: bool
     targets: list[TargetOut] = []
@@ -89,6 +91,7 @@ class ClientOut(Schema):
     dob: date | None = None
     borough_name: str | None = None
     chain_id: str | None = None
+    identifying_features: str | None = None
 
 
 # --- Task Record schemas ---
@@ -124,6 +127,14 @@ class ContentUpdate(Schema):
     content: str
 
 
+class AttachmentOut(Schema):
+    id: int
+    original_filename: str
+    description: str = ""
+    size_bytes: int | None = None
+    uploaded_at: datetime
+
+
 class CaseNoteOut(Schema):
     id: int
     sqid: str
@@ -134,6 +145,7 @@ class CaseNoteOut(Schema):
     timestamp: datetime
     category: str
     content: str
+    attachments: list[AttachmentOut] = []
 
 
 class CaseNoteIn(Schema):

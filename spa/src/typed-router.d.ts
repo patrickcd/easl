@@ -38,6 +38,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/clients/[sqid]': RouteRecordInfo<
+      '/clients/[sqid]',
+      '/clients/:sqid',
+      { sqid: ParamValue<true> },
+      { sqid: ParamValue<false> },
+      | never
+    >,
     '/nav/1/item-1': RouteRecordInfo<
       '/nav/1/item-1',
       '/nav/1/item-1',
@@ -57,6 +64,27 @@ declare module 'vue-router/auto-routes' {
       '/nav/4',
       Record<never, never>,
       Record<never, never>,
+      | never
+    >,
+    '/notes/[sqid]': RouteRecordInfo<
+      '/notes/[sqid]',
+      '/notes/:sqid',
+      { sqid: ParamValue<true> },
+      { sqid: ParamValue<false> },
+      | never
+    >,
+    '/projects/[id]': RouteRecordInfo<
+      '/projects/[id]',
+      '/projects/:id',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
+    '/tasks/[sqid]': RouteRecordInfo<
+      '/tasks/[sqid]',
+      '/tasks/:sqid',
+      { sqid: ParamValue<true> },
+      { sqid: ParamValue<false> },
       | never
     >,
     '/theming': RouteRecordInfo<
@@ -87,6 +115,14 @@ declare module 'vue-router/auto-routes' {
       pathParamNames:
         | never
     }
+    'src/pages/clients/[sqid].vue': {
+      routes:
+        | '/clients/[sqid]'
+      views:
+        | never
+      pathParamNames:
+        | 'sqid'
+    }
     'src/pages/nav/1/item-1.vue': {
       routes:
         | '/nav/1/item-1'
@@ -110,6 +146,30 @@ declare module 'vue-router/auto-routes' {
         | never
       pathParamNames:
         | never
+    }
+    'src/pages/notes/[sqid].vue': {
+      routes:
+        | '/notes/[sqid]'
+      views:
+        | never
+      pathParamNames:
+        | 'sqid'
+    }
+    'src/pages/projects/[id].vue': {
+      routes:
+        | '/projects/[id]'
+      views:
+        | never
+      pathParamNames:
+        | 'id'
+    }
+    'src/pages/tasks/[sqid].vue': {
+      routes:
+        | '/tasks/[sqid]'
+      views:
+        | never
+      pathParamNames:
+        | 'sqid'
     }
     'src/pages/theming.vue': {
       routes:

@@ -27,6 +27,15 @@ export const NOTE_CATEGORIES = [
   { value: 'GENERAL', label: 'General Social Care' },
 ] as const
 
+/** TaskRecord.SessionCount choices (legacy session lengths). */
+export const SESSION_COUNTS = [
+  { value: '0', label: '0 (0 mins)' },
+  { value: '0.5', label: '0.5 (1hr 45 mins)' },
+  { value: '1', label: '1 (3 hrs 30 mins)' },
+  { value: '1.5', label: '1.5 (5 hrs 15 mins)' },
+  { value: '2', label: '2 (7 hrs)' },
+] as const
+
 /** Which records the feed shows: '' = tasks and notes. */
 export type ActivityType = '' | 'task' | 'note'
 
@@ -148,6 +157,36 @@ export function searchPanelOpen(query: LocationQuery): boolean {
   return filterDetailsOpen(query) || firstValue(query, 'q') !== '' || 'search' in query
 }
 
+// --- Label helpers (mirror Django's get_*_display()) -----------------------
+
+export function taskTypeLabel(value: string): string {
+  return TASK_TYPES.find(t => t.value === value)?.label ?? value
+}
+
+export function interactionTypeLabel(value: string): string {
+  return INTERACTION_TYPES.find(t => t.value === value)?.label ?? value
+}
+
+export function noteCategoryLabel(value: string): string {
+  return NOTE_CATEGORIES.find(c => c.value === value)?.label ?? value
+}
+
+export function sessionLabel(value: string | null | undefined): string | null {
+  return value ? SESSION_COUNTS.find(s => s.value === value)?.label ?? value : null
+}
+
+/** Identity status with its Element Plus tag type. */
+export function identityStatusTag(status: string): { label: string, type: 'success' | 'warning' | 'info' } {
+  switch (status) {
+    case 'confirmed':
+      return { label: 'Confirmed', type: 'success' }
+    case 'alias':
+      return { label: 'Alias', type: 'warning' }
+    default:
+      return { label: 'Anonymous', type: 'info' }
+  }
+}
+
 // --- Display helpers -------------------------------------------------------
 
 const timestampFormat = new Intl.DateTimeFormat('en-GB', {
@@ -159,18 +198,63 @@ const timestampFormat = new Intl.DateTimeFormat('en-GB', {
   hour12: false,
 })
 
+const longDateTimeFormat = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+})
+
+const longDateFormat = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+})
+
 /** "5 Mar 2025, 14:30" — same granularity as the Django feed template. */
 export function formatActivityTimestamp(iso: string): string {
   const date = new Date(iso)
   return Number.isNaN(date.getTime()) ? iso : timestampFormat.format(date)
 }
 
-/** Django detail page for a task record or case note. */
-export function activityDetailUrl(activity: { type: string, sqid: string }): string {
-  return activity.type === 'task' ? `/tasks/${activity.sqid}/` : `/notes/${activity.sqid}/`
+/** "5 December 2026, 14:30" — detail-page granularity (Django "d F Y H:i"). */
+export function formatDateTime(iso: string): string {
+  const date = new Date(iso)
+  return Number.isNaN(date.getTime()) ? iso : longDateTimeFormat.format(date)
 }
 
-/** Django client profile page. */
+/** "5 December 2026" — date-only values (treated as local, not UTC). */
+export function formatDate(iso: string): string {
+  // Date-only strings would be parsed as UTC and shift a day west of GMT.
+  const date = new Date(iso.length === 10 ? `${iso}T00:00:00` : iso)
+  return Number.isNaN(date.getTime()) ? iso : longDateFormat.format(date)
+}
+
+export function formatBytes(bytes: number | null | undefined): string {
+  if (bytes == null)
+    return '—'
+  if (bytes < 1024)
+    return `${bytes} bytes`
+  if (bytes < 1024 * 1024)
+    return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+// --- Detail page URLs (SPA routes; ids are sqids, never numeric PKs) -------
+
+/** Detail page for a task record or case note. */
+export function activityDetailUrl(activity: { type: string, sqid: string }): string {
+  return activity.type === 'task' ? `/tasks/${activity.sqid}` : `/notes/${activity.sqid}`
+}
+
+/** Client profile page. */
 export function clientUrl(sqid: string): string {
-  return `/clients/${sqid}/`
+  return `/clients/${sqid}`
+}
+
+/** Project profile page. */
+export function projectUrl(id: number): string {
+  return `/projects/${id}`
 }

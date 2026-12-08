@@ -105,7 +105,7 @@ async function cancelFilters() {
       EASL
     </h1>
 
-    <el-card v-show="showPanel" class="filter-panel" shadow="never">
+    <el-card v-show="showPanel" class="mb-4" shadow="never">
       <el-form label-position="top" @submit.prevent="applyFilters">
         <div class="flex flex-wrap items-center gap-2">
           <el-input
@@ -237,15 +237,3 @@ async function cancelFilters() {
     />
   </section>
 </template>
-
-<style scoped>
-.filter-panel {
-  margin-bottom: 1rem;
-}
-
-/* el-form-item adds a bottom margin meant for stacked forms; the filter
-   grid already spaces its fields. */
-.filter-panel :deep(.el-form-item) {
-  margin-bottom: 0.75rem;
-}
-</style>
