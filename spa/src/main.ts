@@ -1,3 +1,4 @@
+import { createPinia } from 'pinia'
 import { createApp } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
 
@@ -24,6 +25,7 @@ import '~/api' // configure the generated hey-api client (session auth + 401 red
 
 const app = createApp(App)
 
+app.use(createPinia())
 app.use(createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes,

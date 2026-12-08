@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import type { ProjectOut } from '~/client'
 import type { ActivityType } from '~/lib/activity'
+import { storeToRefs } from 'pinia'
 import { onMounted, reactive, ref } from 'vue'
 import { onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
-import { easlwebApiProjectsListProjects } from '~/client'
 import ActivityList from '~/components/activity/ActivityList.vue'
 import { useActivityFeed } from '~/composables/useActivityFeed'
 import {
@@ -17,10 +16,16 @@ import {
   searchPanelOpen,
   TASK_TYPES,
 } from '~/lib/activity'
+import { useProjectsStore } from '~/stores/projects'
 
 const route = useRoute()
 const router = useRouter()
 const { activities, loading, error, fetchActivities } = useActivityFeed()
+
+// Project options for the filter dropdown — served from the shared,
+// session-cached Pinia store.
+const projectsStore = useProjectsStore()
+const { projects } = storeToRefs(projectsStore)
 
 // Filter state is seeded from the URL and pushed back to it on every
 // apply, mirroring the htmx `hx-push-url` behaviour of the Django page so
@@ -29,18 +34,10 @@ const filters = reactive(queryToFilters(route.query))
 const showPanel = ref(searchPanelOpen(route.query))
 const openSections = ref<string[]>(filterDetailsOpen(route.query) ? ['filters'] : [])
 
-const projects = ref<ProjectOut[]>([])
-
 onMounted(() => {
   void fetchActivities(filters)
-  void loadProjects()
+  void projectsStore.fetchProjects()
 })
-
-async function loadProjects() {
-  const { data } = await easlwebApiProjectsListProjects()
-  if (data)
-    projects.value = data
-}
 
 /** Re-apply filters when the query changes (e.g. browser back/forward). */
 onBeforeRouteUpdate((to) => {

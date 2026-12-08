@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { easlwebApiProjectsListProjects, easlwebApiTasksGetTask } from '~/client'
+import { easlwebApiTasksGetTask } from '~/client'
 import { useDetail } from '~/composables/useDetail'
 import {
   clientUrl,
@@ -11,6 +11,7 @@ import {
   sessionLabel,
   taskTypeLabel,
 } from '~/lib/activity'
+import { useProjectsStore } from '~/stores/projects'
 
 const route = useRoute('/tasks/[sqid]')
 const router = useRouter()
@@ -23,11 +24,10 @@ const { data: task, loading, error } = useDetail(async () => {
 })
 
 // Contract and lead practitioner live on the project record, not the task.
-const { data: projects } = useDetail(async () =>
-  (await easlwebApiProjectsListProjects<true>()).data,
-)
+const projectsStore = useProjectsStore()
+void projectsStore.fetchProjects()
 const projectInfo = computed(() =>
-  projects.value?.find(p => p.id === task.value?.project.id),
+  task.value ? projectsStore.byId(task.value.project.id) : undefined,
 )
 </script>
 

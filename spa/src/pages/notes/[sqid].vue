@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { easlwebApiNotesGetNote, easlwebApiProjectsListProjects } from '~/client'
+import { easlwebApiNotesGetNote } from '~/client'
 import { useDetail } from '~/composables/useDetail'
 import {
   clientUrl,
@@ -14,6 +14,7 @@ import {
   taskTypeLabel,
 } from '~/lib/activity'
 import { renderMarkdown } from '~/lib/markdown'
+import { useProjectsStore } from '~/stores/projects'
 
 const route = useRoute('/notes/[sqid]')
 const router = useRouter()
@@ -26,11 +27,10 @@ const { data: note, loading, error } = useDetail(async () => {
 })
 
 // Contract and lead practitioner live on the project record, not the note.
-const { data: projects } = useDetail(async () =>
-  (await easlwebApiProjectsListProjects<true>()).data,
-)
+const projectsStore = useProjectsStore()
+void projectsStore.fetchProjects()
 const projectInfo = computed(() =>
-  projects.value?.find(p => p.id === note.value?.project?.id),
+  note.value?.project ? projectsStore.byId(note.value.project.id) : undefined,
 )
 
 const renderedContent = computed(() =>
