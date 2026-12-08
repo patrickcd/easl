@@ -67,7 +67,7 @@ const renderedContent = computed(() =>
           {{ note.sqid }}
         </el-descriptions-item>
         <el-descriptions-item label="Category">
-          <el-tag type="success" size="small">
+          <el-tag type="warning" size="small">
             {{ noteCategoryLabel(note.category) }}
           </el-tag>
         </el-descriptions-item>

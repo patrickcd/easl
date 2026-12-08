@@ -168,7 +168,21 @@ export function interactionTypeLabel(value: string): string {
 }
 
 export function noteCategoryLabel(value: string): string {
+  // Stage-1 (setup) notes are saved with an empty category.
+  if (!value)
+    return 'Uncategorised'
   return NOTE_CATEGORIES.find(c => c.value === value)?.label ?? value
+}
+
+/**
+ * Feed badge for an activity record: label and Element Plus tag type.
+ * The colours deliberately contrast (green tasks / orange notes / blue
+ * client tags) because the theme's primary colour is also green.
+ */
+export function activityTypeTag(type: string): { label: string, type: 'success' | 'warning' } {
+  return type === 'task'
+    ? { label: 'TASK', type: 'success' }
+    : { label: 'NOTE', type: 'warning' }
 }
 
 export function sessionLabel(value: string | null | undefined): string | null {
@@ -247,6 +261,11 @@ export function formatBytes(bytes: number | null | undefined): string {
 /** Detail page for a task record or case note. */
 export function activityDetailUrl(activity: { type: string, sqid: string }): string {
   return activity.type === 'task' ? `/tasks/${activity.sqid}` : `/notes/${activity.sqid}`
+}
+
+/** Server-side feed summaries are empty for notes without a category. */
+export function activitySummary(activity: { type: string, summary: string }): string {
+  return activity.summary || 'Uncategorised'
 }
 
 /** Client profile page. */

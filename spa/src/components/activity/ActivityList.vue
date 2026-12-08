@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ActivityOut } from '~/client'
-import { activityDetailUrl, clientUrl, formatActivityTimestamp } from '~/lib/activity'
+import { activityDetailUrl, activitySummary, activityTypeTag, clientUrl, formatActivityTimestamp } from '~/lib/activity'
 
 defineProps<{
   activities: ActivityOut[]
@@ -37,11 +37,13 @@ const emit = defineEmits<{ toggleSearch: [] }>()
     <el-table v-else :data="activities" stripe empty-text="No recent activity.">
       <el-table-column label="Activity" min-width="220">
         <template #default="{ row }">
-          <el-tag :type="row.type === 'task' ? 'success' : 'primary'" size="small" class="mr-2">
-            {{ row.type === 'task' ? 'TASK' : 'NOTE' }}
-          </el-tag>
+          <RouterLink :to="activityDetailUrl(row as ActivityOut)" class="mr-2 align-middle">
+            <el-tag :type="activityTypeTag(row.type).type" size="small">
+              {{ activityTypeTag(row.type).label }}
+            </el-tag>
+          </RouterLink>
           <RouterLink :to="activityDetailUrl(row as ActivityOut)">
-            <strong>{{ row.summary }}</strong>
+            <strong>{{ activitySummary(row as ActivityOut) }}</strong>
           </RouterLink>
         </template>
       </el-table-column>
@@ -53,7 +55,7 @@ const emit = defineEmits<{ toggleSearch: [] }>()
               :key="item.sqid"
               size="small"
               type="info"
-              class="mr-1"
+              class="mx-1"
             >
               <RouterLink :to="clientUrl(item.sqid)">
                 {{ item.display_name }}
