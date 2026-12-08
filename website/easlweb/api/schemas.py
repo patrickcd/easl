@@ -67,6 +67,17 @@ class ProjectOut(Schema):
     targets: list[TargetOut] = []
 
 
+# --- Contract schemas ---
+
+
+class ContractOut(Schema):
+    id: int
+    name: str
+    expectations: str | None = None
+    is_gla_contract: bool
+    project_count: int
+
+
 # --- Client schemas ---
 
 

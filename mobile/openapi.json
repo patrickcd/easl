@@ -130,6 +130,68 @@
         ]
       }
     },
+    "/api/contracts/": {
+      "get": {
+        "operationId": "easlweb_api_contracts_list_contracts",
+        "summary": "List Contracts",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ContractOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "EasyAuth": []
+          }
+        ]
+      }
+    },
+    "/api/contracts/{contract_id}/": {
+      "get": {
+        "operationId": "easlweb_api_contracts_get_contract",
+        "summary": "Get Contract",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contract_id",
+            "schema": {
+              "title": "Contract Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "EasyAuth": []
+          }
+        ]
+      }
+    },
     "/api/clients/": {
       "get": {
         "operationId": "easlweb_api_clients_search_clients",
@@ -729,6 +791,22 @@
                 }
               ],
               "title": "Client Id"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "contract_id",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Contract Id"
             },
             "required": false
           },
@@ -1938,6 +2016,45 @@
         "title": "UserRef",
         "type": "object"
       },
+      "ContractOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "expectations": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expectations"
+          },
+          "is_gla_contract": {
+            "title": "Is Gla Contract",
+            "type": "boolean"
+          },
+          "project_count": {
+            "title": "Project Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "is_gla_contract",
+          "project_count"
+        ],
+        "title": "ContractOut",
+        "type": "object"
+      },
       "ClientOut": {
         "properties": {
           "id": {
@@ -2538,6 +2655,17 @@
               }
             ],
             "title": "Client Id"
+          },
+          "contract_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract Id"
           },
           "task_type": {
             "anyOf": [

@@ -21,6 +21,8 @@ export interface ActivityFeedScope {
   clientId?: number
   /** Numeric project id. */
   projectId?: number
+  /** Numeric contract id — spans all of the contract's projects. */
+  contractId?: number
   /** Page size override. */
   limit?: number
 }
@@ -52,6 +54,7 @@ export function useActivityFeed(scope?: MaybeRefOrGetter<ActivityFeedScope>) {
         type: filters.type || undefined,
         project_id: filters.project ?? feedScope?.projectId ?? undefined,
         client_id: feedScope?.clientId ?? undefined,
+        contract_id: feedScope?.contractId ?? undefined,
         // Type-conditional filters are only meaningful for their record type.
         task_type: filters.type === 'task' && filters.taskType ? filters.taskType : undefined,
         interaction_type: filters.type === 'task' && filters.interactionType ? filters.interactionType : undefined,

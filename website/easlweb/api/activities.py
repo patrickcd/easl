@@ -7,7 +7,7 @@ from django.shortcuts import get_object_or_404
 from ninja import Field, Query, Router
 from ninja import Schema
 
-from easlweb.models import Client, Project
+from easlweb.models import Client, Contract, Project
 from easlweb.services import ActivityService, NormalizedActivity
 
 router = Router()
@@ -21,6 +21,7 @@ class ActivityFilter(Schema):
     type: Literal["task", "note"] | None = None
     project_id: int | None = None
     client_id: int | None = None
+    contract_id: int | None = None
     task_type: str | None = None
     interaction_type: str | None = None
     note_category: str | None = None
@@ -79,10 +80,16 @@ def list_activities(request, filters: Query[ActivityFilter]):
         if filters.client_id is not None
         else None
     )
+    contract = (
+        get_object_or_404(Contract, pk=filters.contract_id)
+        if filters.contract_id is not None
+        else None
+    )
     activities = ActivityService.get_recent_activities(
         user=user,
         client=client,
         project=project,
+        contract=contract,
         limit=filters.limit,
         search=filters.q,
         activity_type=filters.type or "",

@@ -22,7 +22,7 @@ onMounted(async () => {
 })
 
 /** Routes handled inside this SPA — everything else is Django-served. */
-const internalRoutes = new Set(['/'])
+const internalRoutes = new Set(['/', '/contracts'])
 
 function onSelect(index: string) {
   if (index === '/logout/') {
@@ -69,8 +69,8 @@ function getCsrfToken(): string {
           <el-menu-item index="/dashboard/">
             <a href="/dashboard/">Dashboard</a>
           </el-menu-item>
-          <el-menu-item index="/reports/project-hours/">
-            <a href="/reports/project-hours/">Reports</a>
+          <el-menu-item index="/contracts">
+            Contracts
           </el-menu-item>
           <el-menu-item index="/field/">
             <a href="/field/">Mobile</a>

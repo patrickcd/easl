@@ -6,7 +6,7 @@ import pytest
 from django.test import Client as DjangoClient
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
-from easlweb.models import CaseNote, Client, Project, TaskRecord, User
+from easlweb.models import CaseNote, Client, Contract, Project, TaskRecord, User
 
 pytestmark = pytest.mark.django_db
 
@@ -212,9 +212,41 @@ def test_project_filter(user, project, contract, task_record):
     assert [i["sqid"] for i in items] == [task_record.sqid]
 
 
-def test_unknown_project_or_client_returns_404(user):
+def test_contract_filter_spans_projects(user, project, contract, task_record):
+    """Contract scoping aggregates activity across all of the contract's projects."""
+    second_project = Project.objects.create(
+        name="Second Project", contract=contract, lead_practitioner=user
+    )
+    second_task = TaskRecord.objects.create(
+        project=second_project,
+        staff=user,
+        date=timezone.now(),
+        task_type=TaskRecord.TaskType.OTHER,
+        interaction_type=TaskRecord.InteractionType.TELEPHONE,
+        details="On another project under the same contract",
+    )
+    other_contract = Contract.objects.create(name="Other Contract")
+    orphan_project = Project.objects.create(
+        name="Unrelated Project", contract=other_contract, lead_practitioner=user
+    )
+    TaskRecord.objects.create(
+        project=orphan_project,
+        staff=user,
+        date=timezone.now(),
+        task_type=TaskRecord.TaskType.OTHER,
+        interaction_type=TaskRecord.InteractionType.TELEPHONE,
+        details="Under a different contract",
+    )
+
+    items = _get(user, f"?contract_id={contract.id}&mine=false").json()
+
+    assert {i["sqid"] for i in items} == {task_record.sqid, second_task.sqid}
+
+
+def test_unknown_project_or_client_or_contract_returns_404(user):
     assert _get(user, "?project_id=999999").status_code == 404
     assert _get(user, "?client_id=999999").status_code == 404
+    assert _get(user, "?contract_id=999999").status_code == 404
 
 
 def test_client_filter(user, project, client, task_record, case_note):

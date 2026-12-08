@@ -17,7 +17,7 @@ from django.db.models.functions import Coalesce
 if TYPE_CHECKING:
     from django.contrib.auth.models import User
 
-    from easlweb.models import Client, Project
+    from easlweb.models import Client, Contract, Project
 
 
 @dataclass
@@ -43,6 +43,7 @@ class ActivityService:
         user: User | None = None,
         client: Client | None = None,
         project: Project | None = None,
+        contract: Contract | None = None,
         limit: int = 10,
         *,
         search: str = "",
@@ -61,6 +62,7 @@ class ActivityService:
                     user,
                     client,
                     project,
+                    contract,
                     search,
                     activity_type,
                     task_type,
@@ -75,6 +77,7 @@ class ActivityService:
                 ActivityService._activities_all(
                     client,
                     project,
+                    contract,
                     search,
                     activity_type,
                     task_type,
@@ -93,12 +96,34 @@ class ActivityService:
     #  Private helpers
     # ------------------------------------------------------------------ #
 
+    @staticmethod
+    def _scope_filter(
+        client: Client | None,
+        project: Project | None,
+        contract: Contract | None,
+    ) -> Q | None:
+        """Combine optional scope filters (ANDed) into a single Q, or None."""
+        filters: list[Q] = []
+        if client is not None:
+            filters.append(Q(clients=client))
+        if project is not None:
+            filters.append(Q(project=project))
+        if contract is not None:
+            filters.append(Q(project__contract=contract))
+        if not filters:
+            return None
+        combined: Q = filters[0]
+        for extra in filters[1:]:
+            combined &= extra
+        return combined
+
     @classmethod
     def _activities_for_user(
         cls,
         user: User,
         client: Client | None,
         project: Project | None,
+        contract: Contract | None,
         search: str,
         activity_type: str,
         task_type: str,
@@ -150,24 +175,7 @@ class ActivityService:
 
         results: list[NormalizedActivity] = []
 
-        # Build client filter for narrowing
-        client_filter: Q | None = None
-        if client is not None:
-            client_filter = Q(clients=client)
-
-        project_filter: Q | None = None
-        if project is not None:
-            project_filter = Q(project=project)
-
-        # Combine filters
-        combined_filter: Q | None = None
-        if client_filter and project_filter:
-            combined_filter = client_filter & project_filter
-        elif client_filter:
-            combined_filter = client_filter
-        elif project_filter:
-            combined_filter = project_filter
-
+        combined_filter = cls._scope_filter(client, project, contract)
         if combined_filter:
             user_tasks = user_tasks.filter(combined_filter)
             user_notes = user_notes.filter(combined_filter)
@@ -264,6 +272,7 @@ class ActivityService:
         cls,
         client: Client | None,
         project: Project | None,
+        contract: Contract | None,
         search: str,
         activity_type: str,
         task_type: str,
@@ -286,23 +295,7 @@ class ActivityService:
             "task_record",
         ).prefetch_related("clients", "contributors")
 
-        # Apply optional filters
-        client_filter: Q | None = None
-        if client is not None:
-            client_filter = Q(clients=client)
-
-        project_filter: Q | None = None
-        if project is not None:
-            project_filter = Q(project=project)
-
-        combined_filter: Q | None = None
-        if client_filter and project_filter:
-            combined_filter = client_filter & project_filter
-        elif client_filter:
-            combined_filter = client_filter
-        elif project_filter:
-            combined_filter = project_filter
-
+        combined_filter = cls._scope_filter(client, project, contract)
         if combined_filter:
             task_qs = task_qs.filter(combined_filter)
             note_qs = note_qs.filter(combined_filter)

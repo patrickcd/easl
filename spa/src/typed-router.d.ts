@@ -45,6 +45,20 @@ declare module 'vue-router/auto-routes' {
       { sqid: ParamValue<false> },
       | never
     >,
+    '/contracts/': RouteRecordInfo<
+      '/contracts/',
+      '/contracts',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/contracts/[id]': RouteRecordInfo<
+      '/contracts/[id]',
+      '/contracts/:id',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
     '/nav/1/item-1': RouteRecordInfo<
       '/nav/1/item-1',
       '/nav/1/item-1',
@@ -136,6 +150,22 @@ declare module 'vue-router/auto-routes' {
         | never
       pathParamNames:
         | 'sqid'
+    }
+    'src/pages/contracts/index.vue': {
+      routes:
+        | '/contracts/'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/contracts/[id].vue': {
+      routes:
+        | '/contracts/[id]'
+      views:
+        | never
+      pathParamNames:
+        | 'id'
     }
     'src/pages/nav/1/item-1.vue': {
       routes:

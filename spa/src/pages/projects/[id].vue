@@ -74,12 +74,12 @@ watchEffect(() => {
         <el-card shadow="never" header="Quick Links">
           <el-link
             v-if="project.contract_id"
-            :href="`/reports/contract/${project.contract_id}/`"
+            :href="`/contracts/${project.contract_id}`"
             type="primary"
           >
-            Contract Report{{ project.contract_name ? ` (${project.contract_name})` : '' }}
+            Contract{{ project.contract_name ? ` (${project.contract_name})` : '' }}
           </el-link>
-          <span v-else>No contract reports available.</span>
+          <span v-else>No contract.</span>
         </el-card>
       </el-col>
     </el-row>
