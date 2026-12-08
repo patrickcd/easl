@@ -115,7 +115,9 @@ def update_note(request, note_id: str, payload: CaseNoteIn):
     else:
         note.task_record_id = None
 
-    note.save()
+    # Stamp the collaborative-editing metadata so edited notes surface in the
+    # activity feed (which orders by last_updated_at).
+    note.save(updated_by=request.auth)
     note.clients.set(client_ids)
     note.refresh_from_db()
     return _note_to_dict(note)

@@ -11,7 +11,8 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import TYPE_CHECKING
 
-from django.db.models import Q
+from django.db.models import DateTimeField, Q
+from django.db.models.functions import Coalesce
 
 if TYPE_CHECKING:
     from django.contrib.auth.models import User
@@ -192,6 +193,7 @@ class ActivityService:
                 {
                     "name": c.display_name,
                     "url": reverse("client-detail", kwargs={"sqid": c.sqid}),
+                    "sqid": c.sqid,
                 }
                 for c in task.clients.all()[:3]
             ]
@@ -214,6 +216,7 @@ class ActivityService:
                 {
                     "name": c.display_name,
                     "url": reverse("client-detail", kwargs={"sqid": c.sqid}),
+                    "sqid": c.sqid,
                 }
                 for c in note.clients.all()[:3]
             ]
@@ -221,7 +224,8 @@ class ActivityService:
                 NormalizedActivity(
                     type="note",
                     instance=note,
-                    timestamp=note.timestamp,
+                    # Effective update time: edits bump the note up the feed.
+                    timestamp=note.last_updated_at or note.timestamp,
                     summary=note.get_category_display(),
                     url=reverse("note-detail", kwargs={"pk": note.sqid}),
                     related_items=related_items,
@@ -236,6 +240,7 @@ class ActivityService:
                 {
                     "name": c.display_name,
                     "url": reverse("client-detail", kwargs={"sqid": c.sqid}),
+                    "sqid": c.sqid,
                 }
                 for c in note.clients.all()[:3]
             ]
@@ -243,7 +248,8 @@ class ActivityService:
                 NormalizedActivity(
                     type="note",
                     instance=note,
-                    timestamp=note.timestamp,
+                    # Effective update time: edits bump the note up the feed.
+                    timestamp=note.last_updated_at or note.timestamp,
                     summary=note.get_category_display(),
                     url=reverse("note-detail", kwargs={"pk": note.sqid}),
                     related_items=related_items,
@@ -323,6 +329,7 @@ class ActivityService:
                 {
                     "name": c.display_name,
                     "url": reverse("client-detail", kwargs={"sqid": c.sqid}),
+                    "sqid": c.sqid,
                 }
                 for c in task.clients.all()[:3]
             ]
@@ -345,6 +352,7 @@ class ActivityService:
                 {
                     "name": c.display_name,
                     "url": reverse("client-detail", kwargs={"sqid": c.sqid}),
+                    "sqid": c.sqid,
                 }
                 for c in note.clients.all()[:3]
             ]
@@ -352,7 +360,8 @@ class ActivityService:
                 NormalizedActivity(
                     type="note",
                     instance=note,
-                    timestamp=note.timestamp,
+                    # Effective update time: edits bump the note up the feed.
+                    timestamp=note.last_updated_at or note.timestamp,
                     summary=note.get_category_display(),
                     url=reverse("note-detail", kwargs={"pk": note.sqid}),
                     related_items=related_items,
@@ -400,17 +409,27 @@ class ActivityService:
             collaborative_note_qs = collaborative_note_qs.filter(
                 category=note_category
             )
+        if date_from or date_to:
+            # Date filters match the effective update time so that they agree
+            # with the feed ordering (edited notes count as recent activity).
+            effective_ts = Coalesce(
+                "last_updated_at", "timestamp", output_field=DateTimeField()
+            )
+            note_qs = note_qs.annotate(effective_ts=effective_ts)
+            collaborative_note_qs = collaborative_note_qs.annotate(
+                effective_ts=effective_ts
+            )
         if date_from:
             task_qs = task_qs.filter(date__date__gte=date_from)
-            note_qs = note_qs.filter(timestamp__date__gte=date_from)
+            note_qs = note_qs.filter(effective_ts__date__gte=date_from)
             collaborative_note_qs = collaborative_note_qs.filter(
-                timestamp__date__gte=date_from
+                effective_ts__date__gte=date_from
             )
         if date_to:
             task_qs = task_qs.filter(date__date__lte=date_to)
-            note_qs = note_qs.filter(timestamp__date__lte=date_to)
+            note_qs = note_qs.filter(effective_ts__date__lte=date_to)
             collaborative_note_qs = collaborative_note_qs.filter(
-                timestamp__date__lte=date_to
+                effective_ts__date__lte=date_to
             )
 
         return task_qs.distinct(), note_qs.distinct(), collaborative_note_qs.distinct()
