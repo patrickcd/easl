@@ -39,7 +39,10 @@ const emit = defineEmits<{ toggleSearch: [] }>()
         <template #default="{ row }">
           <RouterLink :to="activityDetailUrl(row as ActivityOut)" class="mr-2 align-middle">
             <el-tag :type="activityTypeTag(row.type).type" size="small">
-              {{ activityTypeTag(row.type).label }}
+              <span class="inline-flex items-center gap-1">
+                <AppIcon :name="activityTypeTag(row.type).icon" />
+                {{ activityTypeTag(row.type).label }}
+              </span>
             </el-tag>
           </RouterLink>
           <RouterLink :to="activityDetailUrl(row as ActivityOut)">

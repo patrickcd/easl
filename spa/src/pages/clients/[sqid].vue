@@ -37,11 +37,13 @@ const statusTag = computed(() =>
 </script>
 
 <template>
-  <el-page-header
-    :content="client?.display_name ?? 'Client'"
-    class="mb-4"
-    @back="router.push('/')"
-  >
+  <el-page-header class="mb-4" @back="router.push('/')">
+    <template #content>
+      <span class="inline-flex items-center gap-2">
+        <AppIcon name="User" />
+        {{ client?.display_name ?? 'Client' }}
+      </span>
+    </template>
     <template #extra>
       <el-button tag="a" :href="`/task/new/?sqid=${route.params.sqid}`" type="primary">
         Log Task

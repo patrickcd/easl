@@ -175,14 +175,15 @@ export function noteCategoryLabel(value: string): string {
 }
 
 /**
- * Feed badge for an activity record: label and Element Plus tag type.
- * The colours deliberately contrast (green tasks / orange notes / blue
- * client tags) because the theme's primary colour is also green.
+ * Feed badge for an activity record: label, Element Plus tag type and
+ * content-type icon. The colours deliberately contrast (green tasks /
+ * orange notes / blue client tags) because the theme's primary colour is
+ * also green.
  */
-export function activityTypeTag(type: string): { label: string, type: 'success' | 'warning' } {
+export function activityTypeTag(type: string): { label: string, type: 'success' | 'warning', icon: string } {
   return type === 'task'
-    ? { label: 'TASK', type: 'success' }
-    : { label: 'NOTE', type: 'warning' }
+    ? { label: 'TASK', type: 'success', icon: 'Timer' }
+    : { label: 'NOTE', type: 'warning', icon: 'Document' }
 }
 
 export function sessionLabel(value: string | null | undefined): string | null {

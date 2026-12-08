@@ -32,7 +32,14 @@ const projectInfo = computed(() =>
 </script>
 
 <template>
-  <el-page-header content="Task Record" class="mb-4" @back="router.push('/')" />
+  <el-page-header class="mb-4" @back="router.push('/')">
+    <template #content>
+      <span class="inline-flex items-center gap-2">
+        <AppIcon name="Timer" />
+        Task Record
+      </span>
+    </template>
+  </el-page-header>
 
   <el-alert v-if="error" type="error" :title="error" :closable="false" />
   <el-skeleton v-else-if="loading" :rows="6" animated />

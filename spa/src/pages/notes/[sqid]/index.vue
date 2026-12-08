@@ -39,7 +39,13 @@ const renderedContent = computed(() =>
 </script>
 
 <template>
-  <el-page-header content="Case Note" class="mb-4" @back="router.push('/')">
+  <el-page-header class="mb-4" @back="router.push('/')">
+    <template #content>
+      <span class="inline-flex items-center gap-2">
+        <AppIcon name="Document" />
+        Case Note
+      </span>
+    </template>
     <template #extra>
       <el-button
         tag="a"
