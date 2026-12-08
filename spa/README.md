@@ -87,13 +87,17 @@ change.
 
 ## CI & deployment status
 
-⚠️ **The spa is not yet wired into CI or the deploy pipeline.** The `clients`
-job in `.github/workflows/ci.yml` and the build steps in `deploy.sh` cover
-only the **mobile** and **dashboard** apps, so nothing currently gates merges
-on this app's lint/typecheck/build, and it is not built on the VPS. Until it
-is added, run `pnpm lint && pnpm typecheck && pnpm build` locally before
-raising a PR. Wiring it up needs pnpm (not npm) steps in the CI matrix, a
-build step in `deploy.sh`, and the still-undecided Django mount path.
+⚠️ **The spa is deliberately not yet wired into CI or the deploy pipeline.**
+The `clients` job in `.github/workflows/ci.yml` and the build steps in
+`deploy.sh` cover only the **mobile** and **dashboard** apps. The plan is to
+wire the spa in when the dashboard app is folded into it (at that point
+dashboard's entries are dropped and replaced by the spa's). Deploy wiring
+also needs the still-undecided Django mount path.
+
+Until then, changes are verified manually: pull the branch, run the Django
+dev server plus `pnpm dev`, and exercise the app in the browser (see the dev
+setup above). `pnpm lint && pnpm typecheck && pnpm build` are quick sanity
+checks worth running before pushing.
 
 Once wired in, the intent matches the other apps: built to static assets and
 served by Django behind a catch-all view, with only green builds able to

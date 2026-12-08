@@ -13,10 +13,18 @@ pnpm typecheck  # vue-tsc --noEmit
 pnpm api:sync   # regenerate src/client/ from openapi.json
 ```
 
-**CI does not cover this app yet** — the `clients` matrix in
-`.github/workflows/ci.yml` (and `deploy.sh`) only builds mobile + dashboard.
-Treat `pnpm lint && pnpm typecheck && pnpm build` as the merge gate and run
-all three locally before finishing.
+**Verification is manual e2e, not CI.** The owner works on a branch without
+CI, pulls to their local machine and exercises the app in the browser (CI
+will be wired in only when the dashboard app is folded in — don't add it
+ever earlier; the `clients` matrix builds mobile + dashboard only). So:
+
+- Always finish with `pnpm lint && pnpm typecheck && pnpm build` — they are
+  the only automated checks anything runs.
+- Always end your summary with a short **manual test path**: which URLs to
+  visit (e.g. `/notes/new` → create → editor → detail), what to click, and
+  what should happen, so the owner can e2e-check quickly.
+- Backend behaviour you can't reach from a page: verify via the API directly
+  (see Local backend notes) and say what you tested.
 
 ## Generated files — never hand-edit, but DO commit them
 
@@ -135,10 +143,17 @@ Note content is markdown. Render only through `lib/markdown.ts`
 
 ## Local backend notes
 
-- `runserver` on port 8000 may already be occupied by the user's own server —
+The owner's e2e setup: Django on `127.0.0.1:8000` + `pnpm dev`, then browse
+the Vite origin (default `http://localhost:5173`) and sign in through
+Django's `/login/` page. Useful facts for that setup:
+
+- Fresh dev database: `cd website && uv run python manage.py migrate &&
+  uv run python manage.py populate_data` (sqlite at `website/db.sqlite3`).
+- `runserver` on port 8000 may already be occupied by the owner's own server —
   pick another port and test that directly.
 - `ALLOWED_HOSTS` is `["easl.hauteluce.net", "localhost"]` — smoke-test with
   `http://localhost:<port>/`, not `127.0.0.1`, or Django returns 400.
-- Dev auth: send header `X-MS-CLIENT-PRINCIPAL-NAME: <email>` (auto-creates the
-  user); Django session auth works via the test client (`force_login`).
+- Headless/API verification without a browser: send header
+  `X-MS-CLIENT-PRINCIPAL-NAME: <email>` (auto-creates the user); Django
+  session auth works via the test client (`force_login`).
 - `curl` chokes on `[sqid]` file paths — use `--globoff`.
