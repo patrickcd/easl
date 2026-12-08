@@ -558,6 +558,202 @@
         ]
       }
     },
+    "/api/activities/": {
+      "get": {
+        "operationId": "easlweb_api_activities_list_activities",
+        "summary": "List Activities",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "mine",
+            "schema": {
+              "default": true,
+              "title": "Mine",
+              "type": "boolean"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "default": "",
+              "title": "Q",
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "task",
+                    "note"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Type"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "project_id",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project Id"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "client_id",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Client Id"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "task_type",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Task Type"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "interaction_type",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Interaction Type"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "note_category",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Note Category"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "date_from",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date From"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ActivityOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "Merged feed of tasks and case notes, newest first.\n\nPer org policy all authenticated staff can see everything; `mine=true`\n(the default) narrows the feed to the caller's own tasks/notes plus\ncollaborative notes they contributed to. Fetch detail for an item via\n`/task-records/{sqid}/` or `/case-notes/{sqid}/`.",
+        "security": [
+          {
+            "EasyAuth": []
+          }
+        ]
+      }
+    },
     "/api/dashboard/kpis/": {
       "get": {
         "operationId": "easlweb_api_dashboard_dashboard_kpis",
@@ -2119,6 +2315,188 @@
           "content"
         ],
         "title": "ContentUpdate",
+        "type": "object"
+      },
+      "ActivityFilter": {
+        "description": "Query parameters for the merged activity feed.",
+        "properties": {
+          "mine": {
+            "default": true,
+            "title": "Mine",
+            "type": "boolean"
+          },
+          "q": {
+            "default": "",
+            "title": "Q",
+            "type": "string"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "task",
+                  "note"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "client_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Id"
+          },
+          "task_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Type"
+          },
+          "interaction_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interaction Type"
+          },
+          "note_category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note Category"
+          },
+          "date_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date From"
+          },
+          "date_to": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date To"
+          },
+          "limit": {
+            "default": 50,
+            "maximum": 100,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "title": "ActivityFilter",
+        "type": "object"
+      },
+      "ActivityOut": {
+        "properties": {
+          "type": {
+            "enum": [
+              "task",
+              "note"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "sqid": {
+            "title": "Sqid",
+            "type": "string"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "actor": {
+            "title": "Actor",
+            "type": "string"
+          },
+          "related_items": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/RelatedItemOut"
+            },
+            "title": "Related Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "type",
+          "sqid",
+          "timestamp",
+          "summary",
+          "actor"
+        ],
+        "title": "ActivityOut",
+        "type": "object"
+      },
+      "RelatedItemOut": {
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "sqid": {
+            "title": "Sqid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "display_name",
+          "sqid"
+        ],
+        "title": "RelatedItemOut",
         "type": "object"
       },
       "DashboardFilters": {

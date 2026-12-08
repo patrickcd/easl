@@ -30,8 +30,10 @@ ALLOWED_HOSTS = env.list(
 )
 
 # Django 4+ requires explicit origins for HTTPS POSTs.
+# http://localhost:5173 is the vite dev server for the `spa` app.
 CSRF_TRUSTED_ORIGINS = env.list(
-    "CSRF_TRUSTED_ORIGINS", default=["https://easl.hauteluce.net"]
+    "CSRF_TRUSTED_ORIGINS",
+    default=["https://easl.hauteluce.net", "http://localhost:5173"],
 )
 
 INSTALLED_APPS = [

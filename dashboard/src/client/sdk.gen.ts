@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { EaslwebApiClientsCreateClientData, EaslwebApiClientsCreateClientResponses, EaslwebApiClientsSearchClientsData, EaslwebApiClientsSearchClientsResponses, EaslwebApiDashboardContractsMatrixData, EaslwebApiDashboardContractsMatrixResponses, EaslwebApiDashboardDashboardKpisData, EaslwebApiDashboardDashboardKpisResponses, EaslwebApiDashboardSessionsByClinicianData, EaslwebApiDashboardSessionsByClinicianResponses, EaslwebApiDashboardSessionsByContractData, EaslwebApiDashboardSessionsByContractResponses, EaslwebApiDashboardSessionsByProjectData, EaslwebApiDashboardSessionsByProjectResponses, EaslwebApiDashboardSessionsByTaskTypeData, EaslwebApiDashboardSessionsByTaskTypeResponses, EaslwebApiMeMeData, EaslwebApiMeMeResponses, EaslwebApiNotesCreateNoteData, EaslwebApiNotesCreateNoteResponses, EaslwebApiNotesGetNoteData, EaslwebApiNotesGetNoteResponses, EaslwebApiNotesListNotesData, EaslwebApiNotesListNotesResponses, EaslwebApiNotesUpdateNoteContentData, EaslwebApiNotesUpdateNoteContentResponses, EaslwebApiNotesUpdateNoteData, EaslwebApiNotesUpdateNoteResponses, EaslwebApiProjectsListProjectsData, EaslwebApiProjectsListProjectsResponses, EaslwebApiProjectsListTargetsData, EaslwebApiProjectsListTargetsResponses, EaslwebApiTasksCreateTaskData, EaslwebApiTasksCreateTaskResponses, EaslwebApiTasksGetTaskData, EaslwebApiTasksGetTaskResponses, EaslwebApiTasksListTasksData, EaslwebApiTasksListTasksResponses, EaslwebApiTasksUpdateTaskData, EaslwebApiTasksUpdateTaskResponses } from './types.gen';
+import type { EaslwebApiActivitiesListActivitiesData, EaslwebApiActivitiesListActivitiesResponses, EaslwebApiClientsCreateClientData, EaslwebApiClientsCreateClientResponses, EaslwebApiClientsSearchClientsData, EaslwebApiClientsSearchClientsResponses, EaslwebApiDashboardContractsMatrixData, EaslwebApiDashboardContractsMatrixResponses, EaslwebApiDashboardDashboardKpisData, EaslwebApiDashboardDashboardKpisResponses, EaslwebApiDashboardSessionsByClinicianData, EaslwebApiDashboardSessionsByClinicianResponses, EaslwebApiDashboardSessionsByContractData, EaslwebApiDashboardSessionsByContractResponses, EaslwebApiDashboardSessionsByProjectData, EaslwebApiDashboardSessionsByProjectResponses, EaslwebApiDashboardSessionsByTaskTypeData, EaslwebApiDashboardSessionsByTaskTypeResponses, EaslwebApiMeMeData, EaslwebApiMeMeResponses, EaslwebApiNotesCreateNoteData, EaslwebApiNotesCreateNoteResponses, EaslwebApiNotesGetNoteData, EaslwebApiNotesGetNoteResponses, EaslwebApiNotesListNotesData, EaslwebApiNotesListNotesResponses, EaslwebApiNotesUpdateNoteContentData, EaslwebApiNotesUpdateNoteContentResponses, EaslwebApiNotesUpdateNoteData, EaslwebApiNotesUpdateNoteResponses, EaslwebApiProjectsListProjectsData, EaslwebApiProjectsListProjectsResponses, EaslwebApiProjectsListTargetsData, EaslwebApiProjectsListTargetsResponses, EaslwebApiTasksCreateTaskData, EaslwebApiTasksCreateTaskResponses, EaslwebApiTasksGetTaskData, EaslwebApiTasksGetTaskResponses, EaslwebApiTasksListTasksData, EaslwebApiTasksListTasksResponses, EaslwebApiTasksUpdateTaskData, EaslwebApiTasksUpdateTaskResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -168,6 +168,22 @@ export const easlwebApiNotesUpdateNoteContent = <ThrowOnError extends boolean = 
         'Content-Type': 'application/json',
         ...options.headers
     }
+});
+
+/**
+ * List Activities
+ *
+ * Merged feed of tasks and case notes, newest first.
+ *
+ * Per org policy all authenticated staff can see everything; `mine=true`
+ * (the default) narrows the feed to the caller's own tasks/notes plus
+ * collaborative notes they contributed to. Fetch detail for an item via
+ * `/task-records/{sqid}/` or `/case-notes/{sqid}/`.
+ */
+export const easlwebApiActivitiesListActivities = <ThrowOnError extends boolean = false>(options?: Options<EaslwebApiActivitiesListActivitiesData, ThrowOnError>): RequestResult<EaslwebApiActivitiesListActivitiesResponses, unknown, ThrowOnError> => (options?.client ?? client).get<EaslwebApiActivitiesListActivitiesResponses, unknown, ThrowOnError>({
+    security: [{ name: 'X-MS-CLIENT-PRINCIPAL-NAME', type: 'apiKey' }],
+    url: '/api/activities/',
+    ...options
 });
 
 /**

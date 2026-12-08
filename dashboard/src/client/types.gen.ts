@@ -409,6 +409,102 @@ export type ContentUpdate = {
 };
 
 /**
+ * ActivityFilter
+ *
+ * Query parameters for the merged activity feed.
+ */
+export type ActivityFilter = {
+    /**
+     * Mine
+     */
+    mine?: boolean;
+    /**
+     * Q
+     */
+    q?: string;
+    /**
+     * Type
+     */
+    type?: 'task' | 'note' | null;
+    /**
+     * Project Id
+     */
+    project_id?: number | null;
+    /**
+     * Client Id
+     */
+    client_id?: number | null;
+    /**
+     * Task Type
+     */
+    task_type?: string | null;
+    /**
+     * Interaction Type
+     */
+    interaction_type?: string | null;
+    /**
+     * Note Category
+     */
+    note_category?: string | null;
+    /**
+     * Date From
+     */
+    date_from?: string | null;
+    /**
+     * Date To
+     */
+    date_to?: string | null;
+    /**
+     * Limit
+     */
+    limit?: number;
+};
+
+/**
+ * ActivityOut
+ */
+export type ActivityOut = {
+    /**
+     * Type
+     */
+    type: 'task' | 'note';
+    /**
+     * Sqid
+     */
+    sqid: string;
+    /**
+     * Timestamp
+     */
+    timestamp: string;
+    /**
+     * Summary
+     */
+    summary: string;
+    /**
+     * Actor
+     */
+    actor: string;
+    /**
+     * Related Items
+     */
+    related_items?: Array<RelatedItemOut>;
+};
+
+/**
+ * RelatedItemOut
+ */
+export type RelatedItemOut = {
+    /**
+     * Display Name
+     */
+    display_name: string;
+    /**
+     * Sqid
+     */
+    sqid: string;
+};
+
+/**
  * DashboardFilters
  */
 export type DashboardFilters = {
@@ -878,6 +974,69 @@ export type EaslwebApiNotesUpdateNoteContentResponses = {
 };
 
 export type EaslwebApiNotesUpdateNoteContentResponse = EaslwebApiNotesUpdateNoteContentResponses[keyof EaslwebApiNotesUpdateNoteContentResponses];
+
+export type EaslwebApiActivitiesListActivitiesData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Mine
+         */
+        mine?: boolean;
+        /**
+         * Q
+         */
+        q?: string;
+        /**
+         * Type
+         */
+        type?: 'task' | 'note' | null;
+        /**
+         * Project Id
+         */
+        project_id?: number | null;
+        /**
+         * Client Id
+         */
+        client_id?: number | null;
+        /**
+         * Task Type
+         */
+        task_type?: string | null;
+        /**
+         * Interaction Type
+         */
+        interaction_type?: string | null;
+        /**
+         * Note Category
+         */
+        note_category?: string | null;
+        /**
+         * Date From
+         */
+        date_from?: string | null;
+        /**
+         * Date To
+         */
+        date_to?: string | null;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/activities/';
+};
+
+export type EaslwebApiActivitiesListActivitiesResponses = {
+    /**
+     * Response
+     *
+     * OK
+     */
+    200: Array<ActivityOut>;
+};
+
+export type EaslwebApiActivitiesListActivitiesResponse = EaslwebApiActivitiesListActivitiesResponses[keyof EaslwebApiActivitiesListActivitiesResponses];
 
 export type EaslwebApiDashboardDashboardKpisData = {
     body?: never;
