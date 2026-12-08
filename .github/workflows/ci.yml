@@ -15,6 +15,11 @@ jobs:
         run: |
           uv sync --frozen
           uv run pytest
+      - name: Fail if OpenAPI spec is stale (run ./sync-api.sh)
+        run: |
+          cd website
+          uv run python manage.py export_openapi
+          git diff --exit-code -- openapi.json
 
   clients:
     runs-on: ubuntu-latest
@@ -28,10 +33,14 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: ${{ matrix.app }}/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+        working-directory: ${{ matrix.app }}
+      - name: Regenerate API client from OpenAPI spec
+        run: npm run api:sync
+        working-directory: ${{ matrix.app }}
       - name: Type-check & build
-        run: |
-          npm ci
-          npm run build
+        run: npm run build
         working-directory: ${{ matrix.app }}
 
   # Only on pushes to main, after backend + client checks pass
