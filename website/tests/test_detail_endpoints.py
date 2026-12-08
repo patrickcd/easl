@@ -125,3 +125,86 @@ def test_note_export_unknown_sqid(user, case_note):
 def test_note_export_requires_authentication(case_note):
     response = _client_for().get(f"/api/case-notes/{case_note.sqid}/export/")
     assert response.status_code == 401
+
+
+# ---------------------------------------------------------------------------
+# Note edit permissions (author or staff, matching CaseNoteUpdateView)
+# ---------------------------------------------------------------------------
+
+
+def _note_payload(case_note) -> dict:
+    return {
+        "project_id": case_note.project_id,
+        "client_ids": list(case_note.clients.values_list("id", flat=True)),
+        "task_record_id": case_note.task_record_id,
+        "category": case_note.category,
+        "content": case_note.content,
+    }
+
+
+def test_author_can_edit_note(user, case_note):
+    response = _client_for(user).patch(
+        f"/api/case-notes/{case_note.sqid}/",
+        _note_payload(case_note),
+        content_type="application/json",
+    )
+    assert response.status_code == 200
+
+
+def test_staff_can_edit_other_users_note(user, case_note):
+    other = User.objects.create(
+        username="author2",
+        first_name="Other",
+        last_name="Author",
+        email_address="author2@example.com",
+    )
+    case_note.author = other
+    case_note.save()
+
+    payload = _note_payload(case_note) | {"content": "Staff edited"}
+    response = _client_for(_staff_user()).patch(
+        f"/api/case-notes/{case_note.sqid}/",
+        payload,
+        content_type="application/json",
+    )
+    assert response.status_code == 200
+    case_note.refresh_from_db()
+    assert case_note.content == "Staff edited"
+
+
+def test_non_author_cannot_edit_note(user, case_note):
+    other = User.objects.create(
+        username="author3",
+        first_name="Other",
+        last_name="Author",
+        email_address="author3@example.com",
+    )
+    case_note.author = other
+    case_note.save()
+
+    response = _client_for(user).patch(
+        f"/api/case-notes/{case_note.sqid}/",
+        _note_payload(case_note),
+        content_type="application/json",
+    )
+    assert response.status_code == 404
+
+
+def test_staff_can_autosave_other_users_note_content(user, case_note):
+    other = User.objects.create(
+        username="author4",
+        first_name="Other",
+        last_name="Author",
+        email_address="author4@example.com",
+    )
+    case_note.author = other
+    case_note.save()
+
+    response = _client_for(_staff_user()).patch(
+        f"/api/case-notes/{case_note.sqid}/content/",
+        {"content": "Autosaved by staff"},
+        content_type="application/json",
+    )
+    assert response.status_code == 200
+    case_note.refresh_from_db()
+    assert case_note.content == "Autosaved by staff"

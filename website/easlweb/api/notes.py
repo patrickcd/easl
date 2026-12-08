@@ -19,6 +19,17 @@ class NoteFilter(Schema):
     client_id: int | None = None
 
 
+def _editable_note(request, note_id: str) -> CaseNote:
+    """Note the caller may edit: their own, or any if staff — same
+    permission as the CaseNoteUpdateView queryset."""
+    qs = (
+        CaseNote.objects.all()
+        if request.auth.is_staff
+        else CaseNote.objects.filter(author=request.auth)
+    )
+    return get_object_or_404(qs, sqid=note_id)
+
+
 def _note_to_dict(note: CaseNote) -> dict:
     return {
         "id": note.id,
@@ -124,7 +135,7 @@ def create_note(request, payload: CaseNoteIn):
 
 @router.patch("/{note_id}/", response=CaseNoteOut)
 def update_note(request, note_id: str, payload: CaseNoteIn):
-    note = get_object_or_404(CaseNote, sqid=note_id, author=request.auth)
+    note = _editable_note(request, note_id)
     data = payload.dict()
     project_id = data.pop("project_id", None)
     client_ids = data.pop("client_ids", [])
@@ -153,7 +164,7 @@ def update_note(request, note_id: str, payload: CaseNoteIn):
 @router.patch("/{note_id}/content/", response=CaseNoteOut)
 def update_note_content(request, note_id: str, payload: ContentUpdate):
     """Auto-save endpoint: updates only the content field."""
-    note = get_object_or_404(CaseNote, sqid=note_id, author=request.auth)
+    note = _editable_note(request, note_id)
     note.content = payload.content
     note.save(updated_by=request.auth)
     return _note_to_dict(note)

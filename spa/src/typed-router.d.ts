@@ -71,6 +71,20 @@ declare module 'vue-router/auto-routes' {
       '/notes/:sqid',
       { sqid: ParamValue<true> },
       { sqid: ParamValue<false> },
+      | '/notes/[sqid]/edit'
+    >,
+    '/notes/[sqid]/edit': RouteRecordInfo<
+      '/notes/[sqid]/edit',
+      '/notes/:sqid/edit',
+      { sqid: ParamValue<true> },
+      { sqid: ParamValue<false> },
+      | never
+    >,
+    '/notes/new': RouteRecordInfo<
+      '/notes/new',
+      '/notes/new',
+      Record<never, never>,
+      Record<never, never>,
       | never
     >,
     '/projects/[id]': RouteRecordInfo<
@@ -150,10 +164,27 @@ declare module 'vue-router/auto-routes' {
     'src/pages/notes/[sqid].vue': {
       routes:
         | '/notes/[sqid]'
+        | '/notes/[sqid]/edit'
+      views:
+        | 'default'
+      pathParamNames:
+        | 'sqid'
+    }
+    'src/pages/notes/[sqid]/edit.vue': {
+      routes:
+        | '/notes/[sqid]/edit'
       views:
         | never
       pathParamNames:
-        | 'sqid'
+        | never
+    }
+    'src/pages/notes/new.vue': {
+      routes:
+        | '/notes/new'
+      views:
+        | never
+      pathParamNames:
+        | never
     }
     'src/pages/projects/[id].vue': {
       routes:

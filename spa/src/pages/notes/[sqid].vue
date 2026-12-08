@@ -48,7 +48,7 @@ const renderedContent = computed(() =>
       >
         Generate Word Document
       </el-button>
-      <el-button tag="a" :href="`/notes/${route.params.sqid}/edit/`">
+      <el-button @click="router.push(`/notes/${route.params.sqid}/edit`)">
         Edit
       </el-button>
     </template>

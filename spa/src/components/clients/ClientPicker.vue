@@ -1,0 +1,190 @@
+<script setup lang="ts">
+import type { ClientOut } from '~/client'
+import { useDebounceFn } from '@vueuse/core'
+import { ElMessage } from 'element-plus'
+import { computed, onMounted, reactive, ref } from 'vue'
+import { easlwebApiClientsCreateClient, easlwebApiClientsSearchClients } from '~/client'
+import { extractErrorMessage } from '~/lib/api'
+
+const props = defineProps<{
+  /** Selected client ids (v-model). */
+  modelValue: number[]
+  /** Display names for ids chosen before mount (e.g. an existing note). */
+  initialClients?: Array<{ id: number, display_name: string }>
+}>()
+
+const emit = defineEmits<{ 'update:modelValue': [ids: number[]] }>()
+
+const selected = computed({
+  get: () => props.modelValue,
+  set: (ids: number[]) => emit('update:modelValue', [...ids]),
+})
+
+/** id -> display name, for options of ids that aren't in the current search. */
+const names = ref<Record<number, string>>({})
+
+const query = ref('')
+const results = ref<ClientOut[]>([])
+const searching = ref(false)
+const searchError = ref('')
+
+const runSearch = useDebounceFn(async (q: string) => {
+  query.value = q
+  const trimmed = q.trim()
+  searchError.value = ''
+  if (trimmed.length < 2) {
+    results.value = []
+    return
+  }
+  searching.value = true
+  try {
+    const { data } = await easlwebApiClientsSearchClients<true>({
+      query: { q: trimmed },
+    })
+    results.value = data
+    for (const client of data)
+      names.value[client.id] = client.display_name
+  }
+  catch (err) {
+    searchError.value = extractErrorMessage(err)
+  }
+  finally {
+    searching.value = false
+  }
+}, 300)
+
+/** Dropdown options: current search results plus the selected clients. */
+const options = computed(() => {
+  const chosen = props.modelValue.map(id => ({
+    id,
+    display_name: names.value[id] ?? `Client #${id}`,
+  }))
+  const extra = results.value
+    .filter(client => !props.modelValue.includes(client.id))
+    .map(client => ({ id: client.id, display_name: client.display_name }))
+  return [...chosen, ...extra]
+})
+
+// --- Quick create (mirrors the Django client_quick_create view) ------------
+
+const showCreate = ref(false)
+const creating = ref(false)
+const createError = ref('')
+const createForm = reactive({ alias: '', first_name: '', last_name: '' })
+
+function openCreate() {
+  const trimmed = query.value.trim()
+  const parts = trimmed.split(/\s+/)
+  if (parts.length === 1) {
+    createForm.alias = trimmed
+    createForm.first_name = ''
+    createForm.last_name = ''
+  }
+  else if (parts.length >= 2) {
+    createForm.alias = trimmed
+    createForm.first_name = parts[0]
+    createForm.last_name = parts.slice(1).join(' ')
+  }
+  else {
+    createForm.alias = ''
+    createForm.first_name = ''
+    createForm.last_name = ''
+  }
+  createError.value = ''
+  showCreate.value = true
+}
+
+async function submitCreate() {
+  if (!createForm.alias.trim()) {
+    createError.value = 'Alias is required.'
+    return
+  }
+  creating.value = true
+  createError.value = ''
+  try {
+    const { data } = await easlwebApiClientsCreateClient<true>({
+      body: {
+        alias: createForm.alias.trim(),
+        first_name: createForm.first_name.trim() || undefined,
+        last_name: createForm.last_name.trim() || undefined,
+      },
+    })
+    names.value[data.id] = data.display_name
+    if (!selected.value.includes(data.id))
+      emit('update:modelValue', [...selected.value, data.id])
+    showCreate.value = false
+    ElMessage.success(`Client created: ${data.display_name}`)
+  }
+  catch (err) {
+    createError.value = extractErrorMessage(err)
+  }
+  finally {
+    creating.value = false
+  }
+}
+
+onMounted(() => {
+  for (const client of props.initialClients ?? [])
+    names.value[client.id] = client.display_name
+})
+</script>
+
+<template>
+  <div>
+    <el-select
+      v-model="selected"
+      multiple
+      filterable
+      remote
+      clearable
+      reserve-keyword
+      :remote-method="runSearch"
+      :loading="searching"
+      placeholder="Search by name or chain ID…"
+      class="w-full"
+    >
+      <el-option
+        v-for="option in options"
+        :key="option.id"
+        :label="option.display_name"
+        :value="option.id"
+      />
+      <template #empty>
+        <el-text v-if="query.trim().length < 2" type="info" size="small">
+          Type at least 2 characters…
+        </el-text>
+        <el-button v-else link type="primary" @click="openCreate">
+          Create '{{ query.trim() }}'?
+        </el-button>
+      </template>
+    </el-select>
+    <el-text v-if="searchError" type="danger" size="small">
+      {{ searchError }}
+    </el-text>
+
+    <el-dialog v-model="showCreate" title="Create Client" width="420">
+      <el-form label-position="top" @submit.prevent="submitCreate">
+        <el-form-item label="Street Name / Alias" required>
+          <el-input v-model="createForm.alias" />
+        </el-form-item>
+        <el-form-item label="First Name">
+          <el-input v-model="createForm.first_name" />
+        </el-form-item>
+        <el-form-item label="Last Name">
+          <el-input v-model="createForm.last_name" />
+        </el-form-item>
+        <el-text v-if="createError" type="danger" size="small">
+          {{ createError }}
+        </el-text>
+      </el-form>
+      <template #footer>
+        <el-button @click="showCreate = false">
+          Cancel
+        </el-button>
+        <el-button type="primary" :loading="creating" @click="submitCreate">
+          Create
+        </el-button>
+      </template>
+    </el-dialog>
+  </div>
+</template>
