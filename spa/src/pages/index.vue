@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ActivityType } from '~/lib/activity'
-import { Document, Timer, IPhone } from '@element-plus/icons-vue'
+import { Document, Iphone, Timer } from '@element-plus/icons-vue'
 import { storeToRefs } from 'pinia'
 import { onMounted, reactive, ref } from 'vue'
 import { onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
@@ -115,18 +115,20 @@ async function cancelFilters() {
         </el-button>
       </el-col>
       <el-col :span="7">
-        <el-button type="primary" :icon="IPhone" @click="router.push('/tasks/new')">
+        <!-- Django-served field app — plain link, not a router push. -->
+        <el-button type="primary" tag="a" :icon="Iphone" href="/field/">
           Mobile App
         </el-button>
       </el-col>
       <el-col :span="3">
-        <el-checkbox
+        <el-switch
           :model-value="filters.mine"
+          inline-prompt
+          active-text="My Activity"
+          inactive-text="All Activity"
           style="margin-bottom: 0.5rem"
           @update:model-value="setMine"
-        >
-          My Activity
-        </el-checkbox>
+        />
       </el-col>
     </el-row>
 
