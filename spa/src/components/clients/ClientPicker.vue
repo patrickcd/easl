@@ -2,7 +2,7 @@
 import type { ClientOut } from '~/client'
 import { useDebounceFn } from '@vueuse/core'
 import { ElMessage } from 'element-plus'
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { easlwebApiClientsCreateClient, easlwebApiClientsSearchClients } from '~/client'
 import { extractErrorMessage } from '~/lib/api'
 
@@ -123,10 +123,21 @@ async function submitCreate() {
   }
 }
 
-onMounted(() => {
-  for (const client of props.initialClients ?? [])
-    names.value[client.id] = client.display_name
-})
+// Seed display names synchronously (immediate watch, runs during setup)
+// so the first render already labels preselected clients correctly.
+// el-select in remote mode never refreshes a tag's label after its option
+// has registered (setSelected is skipped for remote on label change), so
+// seeding any later would leave the raw id / "Client #N" fallback visible.
+// The watcher also covers props that arrive after mount (notes edit loads
+// its clients async and passes them once the detail fetch resolves).
+watch(
+  () => props.initialClients,
+  (clients) => {
+    for (const client of clients ?? [])
+      names.value[client.id] = client.display_name
+  },
+  { immediate: true },
+)
 </script>
 
 <template>

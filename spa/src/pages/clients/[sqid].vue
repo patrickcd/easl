@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Timer } from '@element-plus/icons-vue'
 import { computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { easlwebApiClientsGetClient } from '~/client'
@@ -55,7 +56,7 @@ const statusTag = computed(() =>
       </span>
     </template>
     <template #extra>
-      <el-button type="primary" @click="router.push(`/tasks/new?sqid=${route.params.sqid}`)">
+      <el-button type="primary" :icon="Timer" @click="router.push(`/tasks/new?sqid=${route.params.sqid}`)">
         Log Task
       </el-button>
     </template>
