@@ -37,7 +37,7 @@ export default defineConfig({
   build: {
     // Emit hashed assets to dist/static/ so the built index.html references
     // /static/... and Django's collectstatic (STATICFILES_DIRS points at
-    // spa/dist/static) serves them — the same layout the rsbuild apps use.
+    // spa/dist/static) serves them.
     // Dev is unaffected: assets are still served from the vite dev server.
     assetsDir: 'static',
   },

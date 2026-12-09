@@ -4,7 +4,8 @@ Vue 3 + Element Plus single-page application. It replaces the Django
 server-rendered pages (templates + htmx) in `../website/` with a typed,
 API-driven client, and is the consolidation target: the standalone
 `../dashboard/` app has already been folded into it (as the `/dashboard`
-route), and `../mobile/` is likely to follow.
+route), and the retired `../mobile/` field app's crucial functions are
+being folded in as mobile-friendly pages.
 
 ## Stack
 
@@ -70,11 +71,10 @@ lists, reports, the admin site, and the field app.
 
 All server communication goes through a TypeScript client auto-generated
 from the Django Ninja OpenAPI spec. If the backend API changes, the build
-fails rather than breaking silently at runtime — the same guarantee applies
-to the mobile app, which shares the spec.
+fails rather than breaking silently at runtime.
 
 ```bash
-# From the repo root — regenerates mobile and this app:
+# From the repo root:
 ./sync-api.sh
 
 # This app only:
@@ -100,12 +100,12 @@ change.
 
 ## CI & deployment
 
-The spa is wired into CI and the deploy pipeline alongside the mobile app:
+The spa is wired into CI and the deploy pipeline:
 
 - **CI** (`.github/workflows/ci.yml`): every PR runs `pnpm lint`,
   `pnpm typecheck` and `pnpm build` (after regenerating the API client from
   the committed `openapi.json`). The backend job fails if any committed spec
-  copy (`website/`, `mobile/`, `spa/`) is stale — run `./sync-api.sh` after
+  copy (`website/`, `spa/`) is stale — run `./sync-api.sh` after
   backend API changes.
 - **Deploy** (`deploy.sh` on merges to `main`): builds the spa with pnpm
   (pinned via `packageManager`, provisioned through corepack) before

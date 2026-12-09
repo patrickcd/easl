@@ -72,9 +72,6 @@ function getCsrfToken(): string {
           <el-menu-item index="/dashboard">
             Dashboard
           </el-menu-item>
-          <el-menu-item index="/field/">
-            <a href="/field/">Mobile</a>
-          </el-menu-item>
           <el-menu-item index="/easldb/">
             <a href="/easldb/">Admin</a>
           </el-menu-item>

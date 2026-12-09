@@ -33,23 +33,20 @@ if [ -z "${NODE_BIN:-}" ]; then
 fi
 export PATH="$NODE_BIN:$PATH"
 
-echo "==> [1/6] Syncing Python dependencies"
+echo "==> [1/5] Syncing Python dependencies"
 uv sync --frozen
 
-echo "==> [2/6] Migrations"
+echo "==> [2/5] Migrations"
 uv run python website/manage.py migrate --no-input
 
-echo "==> [3/6] Syncing API clients (OpenAPI -> TS SDK)"
+echo "==> [3/5] Syncing API clients (OpenAPI -> TS SDK)"
 ./sync-api.sh
 
-echo "==> [4/6] Building mobile app"
-(cd mobile && npm ci && npm run build)
-
-echo "==> [5/6] Building web app (spa)"
+echo "==> [4/5] Building web app (spa)"
 # pnpm is pinned via packageManager; corepack ships with node and provides it.
 (cd spa && COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack pnpm install --frozen-lockfile && corepack pnpm run build)
 
-echo "==> [6/6] Collecting static files"
+echo "==> [5/5] Collecting static files"
 uv run python website/manage.py collectstatic --no-input
 
 echo "==> Restarting gunicorn"

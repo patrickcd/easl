@@ -21,7 +21,6 @@ from easlweb.views import (
     attachment_download,
     client_quick_create,
     client_search,
-    serve_spa,
     serve_web_app,
 )
 
@@ -63,9 +62,6 @@ urlpatterns = [
     path(
         "favicon.png", RedirectView.as_view(url="/static/favicon.png", permanent=False)
     ),
-    # Field app (mobile SPA) catch-all
-    path("field/", serve_spa, name="field-app"),
-    path("field/<path:path>", serve_spa),
 ]
 
 if settings.DEBUG:

@@ -15,7 +15,6 @@ python manage.py runserver
   from `../spa/` (needs `pnpm build` in `../spa` first; see its README)
 - Admin: `http://localhost:8000/easldb/`
 - API docs: `http://localhost:8000/api/docs/`
-- Field app (mobile SPA): `http://localhost:8000/field/`
 
 ---
 
@@ -100,7 +99,7 @@ Key `settings.py` entries:
 | `STATIC_URL` | `static/` |
 | `MEDIA_URL` / `MEDIA_ROOT` | `media/` / `./media` (for attachments) |
 | `STORAGES` | FileSystem default, Whitenoise for staticfiles |
-| `STATICFILES_DIRS` | Includes `mobile/dist`/`mobile/dist/static` and `spa/dist/static` (built client apps) |
+| `STATICFILES_DIRS` | Includes `spa/dist/static` (built web app) |
 | `ALLOWED_HOSTS` | `easl.hauteluce.net`, `localhost` |
 
 ---

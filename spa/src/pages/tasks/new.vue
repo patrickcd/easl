@@ -80,7 +80,7 @@ async function submit() {
       body: {
         project_id: projectId,
         client_ids: form.clientIds,
-        // Aware UTC timestamp — same as the mobile app posts to this endpoint.
+        // Aware UTC timestamp.
         date: date.toISOString(),
         task_type: form.taskType,
         interaction_type: form.interactionType,
@@ -234,9 +234,9 @@ async function submit() {
 
 <style scoped>
 /*
- * Mobile layout for the field form — this page replaces the standalone
- * mobile app for task logging, so it bends the "Element Plus defaults
- * only" styling rule by owner decision.
+ * Mobile-friendly layout for the task form — this page took over field
+ * task logging when the standalone mobile app was retired, so it bends
+ * the "Element Plus defaults only" styling rule by owner decision.
  */
 
 /* iOS Safari auto-zooms the viewport when an input with font-size < 16px

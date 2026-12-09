@@ -19,26 +19,7 @@ jobs:
         run: |
           cd website
           uv run python manage.py export_openapi
-          git diff --exit-code -- openapi.json ../mobile/openapi.json ../spa/openapi.json
-
-  clients-mobile:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: mobile/package-lock.json
-      - name: Install dependencies
-        run: npm ci
-        working-directory: mobile
-      - name: Regenerate API client from OpenAPI spec
-        run: npm run api:sync
-        working-directory: mobile
-      - name: Type-check & build
-        run: npm run build
-        working-directory: mobile
+          git diff --exit-code -- openapi.json ../spa/openapi.json
 
   clients-spa:
     runs-on: ubuntu-latest
@@ -67,7 +48,7 @@ jobs:
   # Only on pushes to main, after backend + client checks pass
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [backend, clients-mobile, clients-spa]
+    needs: [backend, clients-spa]
     runs-on: ubuntu-latest
     steps:
       - name: Deploy to demo VPS over SSH

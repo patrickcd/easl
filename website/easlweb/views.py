@@ -673,20 +673,6 @@ class ProjectDetailView(LoginRequiredMixin, DetailView):
 
 # --- SPA catch-all ---
 
-SPA_INDEX = (
-    Path(__file__).resolve().parent.parent.parent / "mobile" / "dist" / "index.html"
-)
-
-
-@login_required
-def serve_spa(request, path=""):
-    """Serve the Vue SPA index.html for all /field/ routes.
-
-    Vue Router handles client-side routing; we just return the same HTML.
-    """
-    return HttpResponse(SPA_INDEX.read_text(), content_type="text/html")
-
-
 WEB_APP_INDEX = (
     Path(__file__).resolve().parent.parent.parent / "spa" / "dist" / "index.html"
 )
