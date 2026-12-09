@@ -188,6 +188,13 @@ def test_form_only_offers_conflicting_fields():
         "field_alias",
         "field_dob",
     }
+    # Radio labels are the bare values (record identity comes from the
+    # table column header in the intermediate page).
+    assert [label for _, label in form.fields["field_alias"].choices] == ["A", "B"]
+    assert [label for _, label in form.fields["field_dob"].choices] == [
+        "\u2014",
+        "1990-01-02",
+    ]
     # Default source for a conflicting field: the first record with a value.
     assert form.fields["field_dob"].initial == b.pk
 
@@ -239,6 +246,10 @@ def test_merge_page_renders_selection(django_admin_client, client):
     assert 'name="primary"' in body
     assert 'name="field_alias"' in body
     assert 'name="field_dob"' in body
+    # Conflict rows are a value grid: the other record's dob value appears
+    # as the radio label in its column.
+    assert f'field_dob" value="{other.pk}"' in body
+    assert "1990-03-03</label>" in body
 
 
 def test_merge_page_rejects_unknown_ids(django_admin_client):

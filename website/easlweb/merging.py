@@ -118,14 +118,13 @@ class ClientMergeForm(forms.Form):
             values = [display_value(c, field_name) for c in self.clients]
             if len(set(values)) < 2:
                 continue  # identical everywhere — nothing to arbitrate
+            # Radio choice labels are the bare values: the record identity
+            # comes from the table column header in the intermediate page.
             self.fields[f"field_{field_name}"] = forms.TypedChoiceField(
                 coerce=int,
                 widget=forms.RadioSelect,
                 label=field_label(field_name),
-                choices=[
-                    (c.pk, f"{record_label(c)}: {value}")
-                    for c, value in zip(self.clients, values)
-                ],
+                choices=[(c.pk, value) for c, value in zip(self.clients, values)],
                 initial=next(
                     (c.pk for c, value in zip(self.clients, values) if value != BLANK),
                     None,

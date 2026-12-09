@@ -4,8 +4,11 @@
   {{ block.super }}
   <style>
     .merge-choice { margin: 4px 0; }
-    .merge-field { margin-bottom: 1.4em; }
-    .merge-field h3 { margin: 0 0 4px; font-size: 0.8125rem; }
+    /* Highlight whichever value cell is currently selected. */
+    #merge-conflicts td:has(input:checked) {
+      background: var(--darkened-bg, #e6f2f7);
+      font-weight: 600;
+    }
   </style>
 {% endblock %}
 
@@ -41,21 +44,37 @@
     </fieldset>
 
     {% if form.fields|length > 1 %}
-      <fieldset class="module aligned">
-        <h2>Conflicting field values</h2>
-        {% for field in form %}
-          {% if field.name != "primary" %}
-            <div class="merge-field">
-              <h3>{{ field.label }}</h3>
-              {% for radio in field %}
-                <div class="merge-choice">
-                  {{ radio.tag }}
-                  <label for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label>
-                </div>
+      <fieldset class="module">
+        <h2>Conflicting values — pick what to keep</h2>
+        <table id="merge-conflicts">
+          <thead>
+            <tr>
+              <th>Field</th>
+              {% for c in clients %}
+                <th>{{ c }} <small>[{{ c.sqid }}]</small></th>
               {% endfor %}
-              {{ field.errors }}
-            </div>
-          {% endif %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for field in form %}
+              {% if field.name != "primary" %}
+                {# Radio subwidgets are emitted in `clients` order, so the
+                   cells line up with the header columns above. #}
+                <tr>
+                  <th>{{ field.label }}</th>
+                  {% for radio in field %}
+                    <td>
+                      {{ radio.tag }}
+                      <label for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label>
+                    </td>
+                  {% endfor %}
+                </tr>
+              {% endif %}
+            {% endfor %}
+          </tbody>
+        </table>
+        {% for field in form %}
+          {% if field.name != "primary" %}{{ field.errors }}{% endif %}
         {% endfor %}
       </fieldset>
     {% endif %}
