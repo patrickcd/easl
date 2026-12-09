@@ -48,14 +48,9 @@ export default defineConfig({
       '/api': djangoDev,
       '/attachments': djangoDev,
       '/easldb': djangoDev,
-      '/field': djangoDev,
       '/login': djangoDev,
       '/logout': djangoDev,
       '/media': djangoDev,
-      // Django-served pages still linked from the SPA (reports) until they
-      // are migrated. Regex keys so they don't shadow the SPA's own /tasks,
-      // /notes, /clients and /projects routes.
-      '/reports': djangoDev,
       '/static': djangoDev,
     },
   },

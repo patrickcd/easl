@@ -1,7 +1,6 @@
 from auditlog.registry import auditlog
 from django.contrib.auth.models import AbstractUser
 from django.db import models
-from django.urls import reverse
 from django.utils import timezone
 from django_sqids import SqidsField, shuffle_alphabet
 
@@ -240,9 +239,6 @@ class CaseNote(models.Model):
 
     def __str__(self):
         return f"Note by {self.author.last_name} ({self.timestamp})"
-
-    def get_absolute_url(self):
-        return reverse("note-detail", kwargs={"pk": self.sqid})
 
     def save(self, *args, updated_by=None, **kwargs):
         if updated_by is not None:

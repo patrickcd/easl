@@ -28,11 +28,10 @@ class NormalizedActivity:
     instance: object  # TaskRecord or CaseNote
     timestamp: datetime
     summary: str
-    url: str
     actor: str = ""  # display name of staff/author
     related_items: list[dict] = field(
         default_factory=list
-    )  # [{"name": str, "url": str}]
+    )  # [{"name": str, "sqid": str}]
 
 
 class ActivityService:
@@ -195,12 +194,9 @@ class ActivityService:
         )
 
         for task in user_tasks:
-            from django.urls import reverse
-
             related_items = [
                 {
                     "name": c.display_name,
-                    "url": reverse("client-detail", kwargs={"sqid": c.sqid}),
                     "sqid": c.sqid,
                 }
                 for c in task.clients.all()[:3]
@@ -211,19 +207,15 @@ class ActivityService:
                     instance=task,
                     timestamp=task.date,
                     summary=task.get_task_type_display(),
-                    url=reverse("task-detail", kwargs={"sqid": task.sqid}),
                     related_items=related_items,
                     actor=task.staff.get_full_name() or task.staff.username,
                 )
             )
 
         for note in user_notes:
-            from django.urls import reverse
-
             related_items = [
                 {
                     "name": c.display_name,
-                    "url": reverse("client-detail", kwargs={"sqid": c.sqid}),
                     "sqid": c.sqid,
                 }
                 for c in note.clients.all()[:3]
@@ -235,19 +227,15 @@ class ActivityService:
                     # Effective update time: edits bump the note up the feed.
                     timestamp=note.last_updated_at or note.timestamp,
                     summary=note.get_category_display(),
-                    url=reverse("note-detail", kwargs={"pk": note.sqid}),
                     related_items=related_items,
                     actor=note.author.get_full_name() or note.author.username,
                 )
             )
 
         for note in related_notes:
-            from django.urls import reverse
-
             related_items = [
                 {
                     "name": c.display_name,
-                    "url": reverse("client-detail", kwargs={"sqid": c.sqid}),
                     "sqid": c.sqid,
                 }
                 for c in note.clients.all()[:3]
@@ -259,7 +247,6 @@ class ActivityService:
                     # Effective update time: edits bump the note up the feed.
                     timestamp=note.last_updated_at or note.timestamp,
                     summary=note.get_category_display(),
-                    url=reverse("note-detail", kwargs={"pk": note.sqid}),
                     related_items=related_items,
                     actor=note.author.get_full_name() or note.author.username,
                 )
@@ -316,12 +303,9 @@ class ActivityService:
         results: list[NormalizedActivity] = []
 
         for task in task_qs:
-            from django.urls import reverse
-
             related_items = [
                 {
                     "name": c.display_name,
-                    "url": reverse("client-detail", kwargs={"sqid": c.sqid}),
                     "sqid": c.sqid,
                 }
                 for c in task.clients.all()[:3]
@@ -332,19 +316,15 @@ class ActivityService:
                     instance=task,
                     timestamp=task.date,
                     summary=task.get_task_type_display(),
-                    url=reverse("task-detail", kwargs={"sqid": task.sqid}),
                     related_items=related_items,
                     actor=task.staff.get_full_name() or task.staff.username,
                 )
             )
 
         for note in note_qs:
-            from django.urls import reverse
-
             related_items = [
                 {
                     "name": c.display_name,
-                    "url": reverse("client-detail", kwargs={"sqid": c.sqid}),
                     "sqid": c.sqid,
                 }
                 for c in note.clients.all()[:3]
@@ -356,7 +336,6 @@ class ActivityService:
                     # Effective update time: edits bump the note up the feed.
                     timestamp=note.last_updated_at or note.timestamp,
                     summary=note.get_category_display(),
-                    url=reverse("note-detail", kwargs={"pk": note.sqid}),
                     related_items=related_items,
                     actor=note.author.get_full_name() or note.author.username,
                 )

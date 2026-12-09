@@ -42,7 +42,8 @@ Contract → Project → Target        (funding / KPI context)
 - `CaseNote` has `CaseNoteAttachment` (separate model, future-proofed for SharePoint/Azure Blob).
 - **Hidden IDs**: Primary keys are never exposed in URLs or the API. Each entity has a `sqid` (via `django-sqids`) — a short, URL-safe encoded string — used for public-facing routes and API parameters. This prevents enumeration attacks and hides database row counts.
 
-**API** (Django Ninja, auto-generated OpenAPI):
+**API** (Django Ninja, auto-generated OpenAPI — browse the full surface at
+`/api/docs/`; regenerate the SPA client with `./sync-api.sh` after changes):
 
 | Endpoint | Description |
 | :--- | :--- |
@@ -55,21 +56,22 @@ Contract → Project → Target        (funding / KPI context)
 | `GET /api/case-notes/` | List notes (query: `mine`, `limit`, `client_id`) |
 | `POST /api/case-notes/` | Create note (`client_ids`, optional `project_id`) |
 | `PATCH /api/case-notes/{id}/` | Update note (`client_ids`, `project_id`) |
+| `GET /api/case-notes/{sqid}/export/` | Download case note as a Word (.docx) document |
+| `GET /api/contracts/{id}/report/?period_start=&period_end=` | Download contract monitoring report as a Word (.docx) document |
 
-**Web Views** (HTMX + UIKit — most pages have moved to the Vue SPA in `../spa/`,
-which Django serves at `/` behind a catch-all; these trailing-slash pages remain):
+**Web views** — all pages live in the Vue SPA (`../spa/`), which Django serves
+at `/` behind a login-required catch-all. Only these server-rendered concerns
+remain:
 
-| URL | View |
+| URL | Purpose |
 | :--- | :--- |
 | `/` | Web SPA index (`../spa/` build) + catch-all for all SPA routes |
-| `/tasks/` | My Tasks list (paginated) |
-| `/task/new/` | Create task form (multi-client) |
-| `/notes/` | My Case Notes list (paginated) |
-| `/notes/new/` | Create case note form (multi-client, optional project, multi-file attachments) |
-| `/attachments/{pk}/download/` | Download attachment (auth-gated) |
-| `/easldb/` | Django Admin (inlines for client history) |
+| `/login/` / `/logout/` | Django session auth (login form) |
+| `/attachments/{pk}/download/` | Download case note attachment (auth-gated) |
+| `/easldb/` | Django Admin (inlines for client history; also where attachments are uploaded) |
 
-**Templates** live in `./easlweb/templates/easlweb/` (`base.html`, `casenote_list.html`, `casenote_form.html`, `taskrecord_list.html`, `taskrecord_form.html`, `login.html`).
+**Templates** live in `./easlweb/templates/` — just `base.html` + `login.html`
+(UKit styling) and the `404.html` / `500.html` error pages.
 
 ---
 
@@ -106,9 +108,12 @@ Key `settings.py` entries:
 
 ## Development Notes
 
-### Adding new web views
+### Adding pages
 
-Pattern: add `MyXxxView` in `website/easlweb/views.py` → wire URL in `website/easlweb/urls.py` → create template in `templates/easlweb/`. The existing views use `LoginRequiredMixin`, UIKit styling, and HTMX for dynamic partials.
+New pages belong in the Vue SPA (`../spa/`, see its README) consuming the
+Ninja API. Only server-side concerns (auth, admin, file downloads) stay in
+Django: `views.py` holds just `attachment_download` and the `serve_web_app`
+catch-all, wired in `urls.py`.
 
 ### Adding API endpoints
 
@@ -116,6 +121,6 @@ Add a new router module in `website/easlweb/api/` (see `tasks.py` / `notes.py` f
 
 ### File attachments
 
-- Web form: `enctype="multipart/form-data"`, multi-file input, handled in `CaseNoteCreateView.form_valid()`
+- Uploads currently happen via the Django admin (`/easldb/`); an API upload endpoint is TODO
 - `CaseNoteAttachment` has `external_id` / `external_url` / `storage_backend` fields ready for SharePoint migration
-- Download protected by `attachment_download` view (author / staff only)
+- Download protected by the `attachment_download` view (author / staff only)

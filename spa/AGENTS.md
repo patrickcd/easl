@@ -97,10 +97,10 @@ return result.data
 - Entity ids in URLs are **sqids** (`/tasks/:sqid`, `/notes/:sqid`,
   `/clients/:sqid`) — never numeric PKs. Exception: projects use numeric ids
   (`/projects/:id`), matching Django.
-- SPA-internal paths have **no trailing slash**; Django-served pages keep it.
-- Some pages/actions still live in Django (task create `/task/new/`, note
-  lists, reports, admin, the field app). Link to them with plain
-  `<a>`/`el-button tag="a"`; the dev proxy decides who serves what (see below).
+- SPA-internal paths have **no trailing slash**; Django-served URLs keep it.
+- Only a few things still live in Django (login/logout, admin `/easldb/`,
+  attachment downloads). Link to them with plain `<a>`/`el-button tag="a"`;
+  the dev proxy decides who serves what (see below).
 - `/dashboard` is the SPA's own route (full-width page) — the old standalone
   `../dashboard/` app has been deleted.
 - **In production Django serves this SPA at `/`** (`serve_web_app` in

@@ -34,8 +34,7 @@ pnpm typecheck  # vue-tsc --noEmit
 
 `pnpm dev` expects the Django development server on `127.0.0.1:8000` and
 proxies backend-owned paths to it (`/api`, `/login`, `/logout`, `/static`,
-`/media`, `/attachments`, the field app, and Django pages the SPA
-does not implement yet — see `vite.config.ts`). Sign-in goes through Django's
+`/media`, `/attachments` — see `vite.config.ts`). Sign-in goes through Django's
 `/login/` page; the SPA itself has no auth UI. If a request comes back `401`
 the client redirects to `/login/?next=…` automatically.
 
@@ -52,16 +51,19 @@ the client redirects to `/login/?next=…` automatically.
 | `/tasks/:sqid`      | Task record detail                                                 |
 | `/clients/:sqid`    | Client profile + recent activity                                   |
 | `/projects/:id`     | Project profile + recent activity                                  |
+| `/contracts`        | Contract list                                                      |
+| `/contracts/:id`    | Contract profile + Word report download                            |
 
-Entity ids in URLs are **sqids**, never numeric primary keys (projects are the
-exception: Django exposes their numeric id). Still Django-served: note
-lists, reports, the admin site, and the field app.
+Entity ids in URLs are **sqids**, never numeric primary keys (projects and
+contracts are the exception: Django exposes their numeric id). Still
+Django-served: login/logout, the admin site, attachment downloads, and the
+SPA shell itself (every unmatched URL returns the SPA's index.html).
 
 > **Production serving:** Django serves the built SPA as the site's index
 > page — `serve_web_app` in `../website/` is mounted for `""` plus a root
-> catch-all, registered after every Django URL. Django pages keep their
-> trailing-slash URLs (note lists, task list, reports, admin, login, the
-> field app); everything else falls through to the SPA, whose router
+> catch-all, registered after every Django URL. Django keeps only its
+> trailing-slash URLs (login, admin, attachment downloads — plus the API);
+> everything else falls through to the SPA, whose router
 > resolves it client-side. Run `pnpm build` before `collectstatic` — the
 > built assets in `dist/static/` are what Django serves under `/static/`.
 > In dev (`pnpm dev`) the vite server proxies Django-owned prefixes instead

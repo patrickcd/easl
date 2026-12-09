@@ -247,6 +247,54 @@
         ]
       }
     },
+    "/api/contracts/{contract_id}/report/": {
+      "get": {
+        "operationId": "easlweb_api_contracts_contract_report",
+        "summary": "Contract Report",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contract_id",
+            "schema": {
+              "title": "Contract Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "period_start",
+            "schema": {
+              "format": "date",
+              "title": "Period Start",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "period_end",
+            "schema": {
+              "format": "date",
+              "title": "Period End",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "description": "Download the contract's monitoring report as a Word document.",
+        "security": [
+          {
+            "EasyAuth": []
+          }
+        ]
+      }
+    },
     "/api/contracts/{contract_id}/target-progress/": {
       "get": {
         "operationId": "easlweb_api_contracts_contract_target_progress",

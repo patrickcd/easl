@@ -2,11 +2,13 @@
 
 from datetime import date
 
+from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from ninja import Router
 from ninja.errors import HttpError
 
 from easlweb.models import Contract
+from easlweb.reports.contract_report import generate_contract_report
 
 from .schemas import ContractOut, TargetProgressOut
 from .target_progress import target_progress_rows
@@ -42,6 +44,25 @@ def get_contract(request, contract_id: int):
         Contract.objects.prefetch_related("projects"), pk=contract_id
     )
     return _contract_to_dict(contract)
+
+
+@router.get("/{contract_id}/report/")
+def contract_report(request, contract_id: int, period_start: date, period_end: date):
+    """Download the contract's monitoring report as a Word document."""
+    if period_start > period_end:
+        raise HttpError(422, "period_start must be on or before period_end")
+    contract = get_object_or_404(Contract, pk=contract_id)
+    buf = generate_contract_report(contract, period_start, period_end)
+    filename = (
+        f"EASL_Monitoring_Report_{contract.name.replace(' ', '_')}_"
+        f"{period_start}.docx"
+    )
+    return FileResponse(
+        buf,
+        as_attachment=True,
+        filename=filename,
+        content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    )
 
 
 @router.get("/{contract_id}/target-progress/", response=TargetProgressOut)

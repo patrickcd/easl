@@ -11,7 +11,7 @@ A person-centric case management system for outreach workers, clinicians, and ma
 | Directory | Purpose |
 | :--- | :--- |
 | `./docs/` | Requirements & architecture docs |
-| `./website/` | **Django backend** — models, API, web views, admin |
+| `./website/` | **Django backend** — models, API, auth, admin, file downloads |
 | `./spa/` | **Vue 3 web SPA** — the portal's index page & monitoring dashboard (Element Plus + Vite) |
 
 ---
