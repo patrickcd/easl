@@ -113,6 +113,16 @@ async function cancelFilters() {
       </el-button>
     </el-space>
 
+    <!-- Always visible: tells users straight away that the feed defaults
+         to their own records (mode=all in the URL when unchecked). -->
+    <el-checkbox
+      :model-value="filters.mine"
+      style="margin-bottom: 0.5rem"
+      @update:model-value="setMine"
+    >
+      My Activity
+    </el-checkbox>
+
     <el-card v-show="showPanel" class="mb-4" shadow="never">
       <el-form label-position="top" @submit.prevent="applyFilters">
         <div class="flex flex-wrap items-center gap-2">
@@ -147,9 +157,6 @@ async function cancelFilters() {
               Case Notes
             </el-radio-button>
           </el-radio-group>
-          <el-checkbox :model-value="filters.mine" @update:model-value="setMine">
-            My Activity
-          </el-checkbox>
         </div>
 
         <el-collapse v-model="openSections" class="mt-3">
