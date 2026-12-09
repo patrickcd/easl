@@ -40,21 +40,21 @@ the client redirects to `/login/?next=…` automatically.
 
 ## What the SPA serves today
 
-| Route               | Page                                                              |
-| :------------------ | :---------------------------------------------------------------- |
-| `/`                 | Activity stream (merged task/note feed with search & filters)     |
-| `/dashboard`        | Monitoring dashboard (full-width: KPIs, charts, contracts matrix) |
-| `/notes/new`        | Case note setup (stage 1: project, clients, linked task)          |
-| `/notes/:sqid`      | Case note detail (markdown render, attachments, docx export)      |
-| `/notes/:sqid/edit` | Case note editor (stage 2, with content auto-save)                |
-| `/tasks/:sqid`      | Task record detail                                                |
-| `/clients/:sqid`    | Client profile + recent activity                                  |
-| `/projects/:id`     | Project profile + recent activity                                 |
+| Route               | Page                                                               |
+| :------------------ | :----------------------------------------------------------------- |
+| `/`                 | Activity stream (merged task/note feed with search & filters)      |
+| `/dashboard`        | Monitoring dashboard (full-width: KPIs, charts, contracts matrix)  |
+| `/notes/new`        | Case note setup (stage 1: project, clients, linked task)           |
+| `/notes/:sqid`      | Case note detail (markdown render, attachments, docx export)       |
+| `/notes/:sqid/edit` | Case note editor (stage 2, with content auto-save)                 |
+| `/tasks/new`        | Log Task form (project/client preselect via `?project_id`/`?sqid`) |
+| `/tasks/:sqid`      | Task record detail                                                 |
+| `/clients/:sqid`    | Client profile + recent activity                                   |
+| `/projects/:id`     | Project profile + recent activity                                  |
 
 Entity ids in URLs are **sqids**, never numeric primary keys (projects are the
-exception: Django exposes their numeric id). Still Django-served: task
-creation (`/task/new/`), note lists, reports, the admin site, and the
-field app.
+exception: Django exposes their numeric id). Still Django-served: note
+lists, reports, the admin site, and the field app.
 
 > **Interim note:** in production Django still serves the old standalone
 > dashboard app at `/dashboard/` (see `serve_dashboard` in `../website/`); in

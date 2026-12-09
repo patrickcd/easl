@@ -101,6 +101,13 @@ declare module 'vue-router/auto-routes' {
       { sqid: ParamValue<false> },
       | never
     >,
+    '/tasks/new': RouteRecordInfo<
+      '/tasks/new',
+      '/tasks/new',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
   }
 
   /**
@@ -193,6 +200,14 @@ declare module 'vue-router/auto-routes' {
         | never
       pathParamNames:
         | 'sqid'
+    }
+    'src/pages/tasks/new.vue': {
+      routes:
+        | '/tasks/new'
+      views:
+        | never
+      pathParamNames:
+        | never
     }
   }
 

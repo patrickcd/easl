@@ -55,7 +55,7 @@ const statusTag = computed(() =>
       </span>
     </template>
     <template #extra>
-      <el-button tag="a" :href="`/task/new/?sqid=${route.params.sqid}`" type="primary">
+      <el-button type="primary" @click="router.push(`/tasks/new?sqid=${route.params.sqid}`)">
         Log Task
       </el-button>
     </template>

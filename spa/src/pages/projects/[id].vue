@@ -39,7 +39,7 @@ watchEffect(() => {
     @back="router.push('/')"
   >
     <template #extra>
-      <el-button tag="a" :href="`/task/new/?project_id=${projectId}`" type="primary">
+      <el-button type="primary" @click="router.push(`/tasks/new?project_id=${projectId}`)">
         Log Task
       </el-button>
     </template>
