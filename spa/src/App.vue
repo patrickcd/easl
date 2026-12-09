@@ -29,9 +29,15 @@ function onSelect(index: string) {
     void logout()
     return
   }
-  if (internalRoutes.has(index))
+  if (internalRoutes.has(index)) {
     router.push(index)
-  // External (Django-served) items navigate via their own <a> links
+    return
+  }
+  // External (Django-served) item: hard-navigate so the whole menu item is
+  // clickable, not just its inner <a> link. Clicking the <a> itself navigates
+  // via the default action; assigning the same URL here is a no-op.
+  if (index.startsWith('/'))
+    window.location.assign(index)
 }
 
 async function logout() {

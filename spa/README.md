@@ -53,6 +53,7 @@ the client redirects to `/login/?next=…` automatically.
 | `/projects/:id`     | Project profile + recent activity                                  |
 | `/contracts`        | Contract list                                                      |
 | `/contracts/:id`    | Contract profile + Word report download                            |
+| *(anything else)*   | 404 page — also bounces slash-less Django URLs to Django           |
 
 Entity ids in URLs are **sqids**, never numeric primary keys (projects and
 contracts are the exception: Django exposes their numeric id). Still

@@ -38,6 +38,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/[...all]': RouteRecordInfo<
+      '/[...all]',
+      '/:all(.*)',
+      { all: ParamValue<true> },
+      { all: ParamValue<false> },
+      | never
+    >,
     '/clients/[sqid]': RouteRecordInfo<
       '/clients/[sqid]',
       '/clients/:sqid',
@@ -128,6 +135,14 @@ declare module 'vue-router/auto-routes' {
         | never
       pathParamNames:
         | never
+    }
+    'src/pages/[...all].vue': {
+      routes:
+        | '/[...all]'
+      views:
+        | never
+      pathParamNames:
+        | 'all'
     }
     'src/pages/clients/[sqid].vue': {
       routes:

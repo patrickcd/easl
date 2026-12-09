@@ -98,6 +98,10 @@ return result.data
   `/clients/:sqid`) — never numeric PKs. Exception: projects use numeric ids
   (`/projects/:id`), matching Django.
 - SPA-internal paths have **no trailing slash**; Django-served URLs keep it.
+- The SPA's `[...all].vue` catch-all is the client-side 404 page — and it
+  bounces slash-less Django URLs (`/easldb`, `/api/…`) to their slashed
+  forms, because the site's root catch-all means Django's APPEND_SLASH never
+  fires. Only add a prefix there when Django serves it with a trailing slash.
 - Only a few things still live in Django (login/logout, admin `/easldb/`,
   attachment downloads). Link to them with plain `<a>`/`el-button tag="a"`;
   the dev proxy decides who serves what (see below).
