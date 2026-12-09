@@ -92,8 +92,6 @@ watchEffect(() => {
             placeholder="Period end"
           />
         </el-form-item>
-        <!-- Own form item so its bottom edge lines up with the pickers
-             (all three items share the same label/content/margin box). -->
         <el-form-item class="mb-0">
           <el-button
             :href="reportUrl"

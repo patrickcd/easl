@@ -56,21 +56,17 @@ async function submit() {
 </script>
 
 <template>
-  <el-page-header content="New Case Note" class="mb-4" @back="router.push('/')" />
+  <el-page-header content="New Case Note" @back="router.push('/')" />
 
-  <el-text type="info">
-    Set the context for your note. Content will be composed in the next step.
-  </el-text>
 
-  <el-card shadow="never" class="mt-4">
-    <el-form label-position="top" :disabled="submitting" @submit.prevent="submit">
+  <el-card shadow="never" style="margin-top: 2rem">
+    <el-form label-position="left" size="large" label-width="auto" :disabled="submitting" @submit.prevent="submit">
       <el-form-item label="Project">
         <el-select
           v-model="form.projectId"
           placeholder="No project"
           clearable
           filterable
-          class="w-full"
         >
           <el-option
             v-for="project in projects"
@@ -92,7 +88,6 @@ async function submit() {
           clearable
           filterable
           :loading="tasksLoading"
-          class="w-full"
         >
           <el-option
             v-for="task in myTasks ?? []"
@@ -108,7 +103,6 @@ async function submit() {
         type="error"
         :title="submitError"
         :closable="false"
-        class="mb-4"
       />
 
       <div class="flex justify-end gap-2">
