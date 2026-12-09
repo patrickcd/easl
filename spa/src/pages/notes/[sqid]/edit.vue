@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { FormInstance, FormRules } from 'element-plus'
+import type { FormInstance, FormRules, TabPaneName } from 'element-plus'
 import { useDebounceFn } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { computed, reactive, ref, watch } from 'vue'
@@ -9,6 +9,7 @@ import ClientPicker from '~/components/clients/ClientPicker.vue'
 import { useDetail } from '~/composables/useDetail'
 import { formatDateTime, NOTE_CATEGORIES, taskTypeLabel } from '~/lib/activity'
 import { extractErrorMessage } from '~/lib/api'
+import { renderMarkdown } from '~/lib/markdown'
 import { useProjectsStore } from '~/stores/projects'
 
 const route = useRoute('/notes/[sqid]/edit')
@@ -82,9 +83,17 @@ const rules: FormRules = {
   content: [{ required: true, message: 'Content is required', trigger: 'blur' }],
 }
 
-// --- Auto-save: debounced content persistence (as in the Django editor) ----
+// --- Content persistence: debounced auto-save (as in the Django editor),
+// plus an immediate flush when the user switches to the Preview tab. --------
 
-const saveContent = useDebounceFn(async () => {
+let contentSaveInFlight = false
+
+async function persistContent() {
+  // A Preview-click flush may have beaten a pending debounce, or a save may
+  // still be in flight — skip when there is nothing new to persist.
+  if (contentSaveInFlight || form.content === lastSavedContent.value)
+    return
+  contentSaveInFlight = true
   saveStatus.value = 'saving'
   try {
     await easlwebApiNotesUpdateNoteContent<true>({
@@ -101,7 +110,12 @@ const saveContent = useDebounceFn(async () => {
   catch {
     saveStatus.value = 'error'
   }
-}, AUTO_SAVE_MS)
+  finally {
+    contentSaveInFlight = false
+  }
+}
+
+const saveContent = useDebounceFn(persistContent, AUTO_SAVE_MS)
 
 watch(() => form.content, (content) => {
   // Skip the hydration write and no-op edits.
@@ -109,6 +123,15 @@ watch(() => form.content, (content) => {
     return
   void saveContent()
 })
+
+const previewContent = computed(() => renderMarkdown(form.content))
+
+// Switching to Preview flushes unsaved content immediately, so the saved
+// indicator is up to date before the user reads the preview.
+function onTabChange(name: TabPaneName) {
+  if (name === 'preview')
+    void persistContent()
+}
 
 function sameIds(a: number[], b: number[]) {
   return a.length === b.length && b.every(id => a.includes(id))
@@ -279,14 +302,32 @@ async function save() {
       </el-popover>
     </h3>
 
-    <!-- Pale warm background makes the note text read as user-contributed -->
     <el-form-item prop="content">
-      <el-input
-        v-model="form.content"
-        type="textarea"
-        :rows="10"
-        style="--ep-input-bg-color: var(--ep-color-warning-light-9)"
-      />
+      <el-tabs style="width: 100%" @tab-change="onTabChange">
+        <el-tab-pane label="Edit" name="edit">
+          <!-- Pale warm background makes the note text read as user-contributed -->
+          <el-input
+            v-model="form.content"
+            type="textarea"
+            :rows="10"
+            style="--ep-input-bg-color: var(--ep-color-warning-light-9)"
+          />
+        </el-tab-pane>
+        <el-tab-pane label="Preview" name="preview">
+          <!-- Content is sanitized markdown (see lib/markdown.ts). Rendered
+               exactly like the detail page, warm background to match. -->
+          <!-- eslint-disable vue/no-v-html -->
+          <div
+            v-if="previewContent"
+            style="min-height: 14rem; padding: 0.5rem 1rem; border-radius: 4px; background-color: var(--ep-color-warning-light-9)"
+            v-html="previewContent"
+          />
+          <!-- eslint-enable vue/no-v-html -->
+          <el-text v-else type="info">
+            (no content)
+          </el-text>
+        </el-tab-pane>
+      </el-tabs>
     </el-form-item>
 
     <div class="mb-4">
@@ -316,7 +357,7 @@ async function save() {
         :loading="submitting"
         :disabled="!hasUnsavedChanges"
       >
-        Save Changes
+        {{ hasUnsavedChanges ? 'Save Changes' : 'Saved' }}
       </el-button>
     </div>
   </el-form>

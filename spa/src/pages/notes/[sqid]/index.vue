@@ -84,19 +84,18 @@ const renderedContent = computed(() =>
 
     <h3>Notes</h3>
 
-    <el-tabs>
-      <el-tab-pane label="Rendered">
-        <!-- Content is sanitized markdown (see lib/markdown.ts). -->
-        <!-- eslint-disable-next-line vue/no-v-html -->
-        <div v-if="renderedContent" class="whitespace-pre-wrap" v-html="renderedContent" />
-        <el-text v-else type="info">
-          (no content)
-        </el-text>
-      </el-tab-pane>
-      <el-tab-pane label="Plain text">
-        <span class="whitespace-pre-wrap">{{ note.content }}</span>
-      </el-tab-pane>
-    </el-tabs>
+    <!-- Content is sanitized markdown (see lib/markdown.ts). The pale warm
+         background matches the editor and marks the text as user-provided. -->
+    <!-- eslint-disable vue/no-v-html -->
+    <div
+      v-if="renderedContent"
+      style="margin-left: 2rem; padding: 1rem; border-radius: 4px; background-color: var(--ep-color-warning-light-9)"
+      v-html="renderedContent"
+    />
+    <!-- eslint-enable vue/no-v-html -->
+    <el-text v-else type="info">
+      (no content)
+    </el-text>
 
     <template v-if="note.clients?.length">
       <h3>Client(s)</h3>
