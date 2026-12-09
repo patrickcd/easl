@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ActivityType } from '~/lib/activity'
+import { Document, Timer } from '@element-plus/icons-vue'
 import { storeToRefs } from 'pinia'
 import { onMounted, reactive, ref } from 'vue'
 import { onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
@@ -101,6 +102,19 @@ async function cancelFilters() {
     <h1 class="mb-4 mt-0 text-3xl font-semibold">
       EASL
     </h1>
+
+    <el-row :gutter="16">
+      <el-col :xs="24" :md="12">
+        <el-button type="primary" :icon="Document" @click="router.push('/notes/new')">
+          New Case Note
+        </el-button>
+      </el-col>
+      <el-col :xs="24" :md="12">
+        <el-button type="primary" :icon="Timer" @click="router.push('/tasks/new')">
+          Log Task
+        </el-button>
+      </el-col>
+    </el-row>
 
     <el-card v-show="showPanel" class="mb-4" shadow="never">
       <el-form label-position="top" @submit.prevent="applyFilters">

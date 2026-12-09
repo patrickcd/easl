@@ -120,10 +120,14 @@ SPA gains a route, remove the corresponding proxy entry.
 
 ## UI conventions
 
-- **Element Plus default styling only.** No custom component CSS / scoped style
-  blocks; use stock components (`el-table`, `el-descriptions`, `el-tag`,
-  `el-page-header`, …) and UnoCSS utilities for layout. This was an explicit
-  migration decision (replacing UIkit styling).
+- **Element Plus default styling only.** Avoid all CSS — no custom component
+  CSS / scoped style blocks, and **no UnoCSS utility classes either**. Older
+  pages still contain UnoCSS utilities, but they are legacy: don't add new
+  ones. Achieve layout, alignment and icons through component props instead —
+  e.g. `el-row`/`el-col` (`:gutter`, `:span`, `:xs`/`:md`, …) for even column
+  layouts and `el-button :icon="…"` (component imported from
+  `@element-plus/icons-vue`) for button icons. This was an explicit migration
+  decision (replacing UIkit styling).
 - Namespace is `ep` (`--ep-*` custom properties), set with
   `unplugin-vue-components` + `ElementPlusResolver` (on-demand imports).
 - Theme: `src/styles/element/index.scss`. **Gotcha:** the theme overrides
