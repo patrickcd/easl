@@ -157,126 +157,130 @@ async function save() {
   <el-alert v-if="error" type="error" :title="error" :closable="false" />
   <el-skeleton v-else-if="loading" :rows="6" animated />
 
-  <el-card v-else-if="note" shadow="never">
-    <el-form
-      ref="formRef"
-      label-position="top"
-      :model="form"
-      :rules="rules"
-      :disabled="submitting"
-      @submit.prevent="save"
-    >
-      <el-form-item label="Project">
-        <el-select
-          v-model="form.projectId"
-          placeholder="No project"
-          clearable
-          filterable
-          class="w-full"
-        >
-          <el-option
-            v-for="project in projects"
-            :key="project.id"
-            :label="project.name"
-            :value="project.id"
-          />
-        </el-select>
-      </el-form-item>
+  <el-form
+    v-else-if="note"
+    ref="formRef"
+    label-position="top"
+    :model="form"
+    :rules="rules"
+    :disabled="submitting"
+    @submit.prevent="save"
+  >
+    <h3>Details</h3>
 
-      <el-form-item label="Clients">
-        <ClientPicker v-model="clientIds" :initial-clients="initialClients" />
-      </el-form-item>
-
-      <el-form-item label="Category" prop="category">
-        <el-select v-model="form.category" class="w-full">
-          <el-option
-            v-for="category in NOTE_CATEGORIES"
-            :key="category.value"
-            :label="category.label"
-            :value="category.value"
-          />
-        </el-select>
-      </el-form-item>
-
-      <el-form-item label="Linked Task">
-        <el-select
-          v-model="form.taskRecordId"
-          placeholder="No linked task"
-          clearable
-          filterable
-          :loading="tasksLoading"
-          class="w-full"
-        >
-          <el-option
-            v-for="task in myTasks ?? []"
-            :key="task.id"
-            :label="`${taskTypeLabel(task.task_type)} — ${formatDateTime(task.date)}`"
-            :value="task.id"
-          />
-        </el-select>
-      </el-form-item>
-
-      <el-form-item label="Content" prop="content">
-        <template #label>
-          <span>Content</span>
-          <el-popover placement="right" width="360" trigger="click">
-            <template #reference>
-              <el-button link aria-label="Formatting tips" title="Formatting tips">
-                <AppIcon name="QuestionFilled" />
-              </el-button>
-            </template>
-            <p class="m-0">
-              <strong>Writing tips</strong>
-            </p>
-            <p class="m-0">
-              Notes support some simple formatting. Type:
-            </p>
-            <ul class="mb-1 mt-1 pl-4">
-              <li><code># My heading</code> — a large heading</li>
-              <li><code>## My section</code> — a smaller heading</li>
-              <li><code>**important**</code> — <strong>important</strong></li>
-              <li><code>*noted*</code> — <em>noted</em></li>
-              <li><code>- point one</code> — bullet lists</li>
-              <li><code>1. first</code> — numbered lists</li>
-            </ul>
-            <el-text size="small" type="info">
-              Leave a blank line between paragraphs. Anything else is kept as
-              plain text in the Word export.
-            </el-text>
-          </el-popover>
-        </template>
-        <el-input
-          v-model="form.content"
-          type="textarea"
-          :rows="10"
+    <el-form-item label="Project">
+      <el-select
+        v-model="form.projectId"
+        placeholder="No project"
+        clearable
+        filterable
+        class="w-full"
+      >
+        <el-option
+          v-for="project in projects"
+          :key="project.id"
+          :label="project.name"
+          :value="project.id"
         />
-      </el-form-item>
+      </el-select>
+    </el-form-item>
 
-      <div class="mb-4">
-        <el-text
-          size="small"
-          :type="saveStatus === 'error' ? 'danger' : saveStatus === 'saved' ? 'success' : 'info'"
-        >
-          {{ saveStatusLabel }}
+    <el-form-item label="Clients">
+      <ClientPicker v-model="clientIds" :initial-clients="initialClients" />
+    </el-form-item>
+
+    <el-form-item label="Category" prop="category">
+      <el-select v-model="form.category" class="w-full">
+        <el-option
+          v-for="category in NOTE_CATEGORIES"
+          :key="category.value"
+          :label="category.label"
+          :value="category.value"
+        />
+      </el-select>
+    </el-form-item>
+
+    <el-form-item label="Linked Task">
+      <el-select
+        v-model="form.taskRecordId"
+        placeholder="No linked task"
+        clearable
+        filterable
+        :loading="tasksLoading"
+        class="w-full"
+      >
+        <el-option
+          v-for="task in myTasks ?? []"
+          :key="task.id"
+          :label="`${taskTypeLabel(task.task_type)} — ${formatDateTime(task.date)}`"
+          :value="task.id"
+        />
+      </el-select>
+    </el-form-item>
+
+    <h3>
+      Content
+      <el-popover placement="right" width="360" trigger="click">
+        <template #reference>
+          <el-button link aria-label="Formatting tips" title="Formatting tips">
+            <AppIcon name="QuestionFilled" />
+          </el-button>
+        </template>
+        <p class="m-0">
+          <strong>Writing tips</strong>
+        </p>
+        <p class="m-0">
+          Notes support some simple formatting. Type:
+        </p>
+        <ul class="mb-1 mt-1 pl-4">
+          <li><code># My heading</code> — a large heading</li>
+          <li><code>## My section</code> — a smaller heading</li>
+          <li><code>**important**</code> — <strong>important</strong></li>
+          <li><code>*noted*</code> — <em>noted</em></li>
+          <li><code>- point one</code> — bullet lists</li>
+          <li><code>1. first</code> — numbered lists</li>
+        </ul>
+        <el-text size="small" type="info">
+          Leave a blank line between paragraphs. Anything else is kept as
+          plain text in the Word export.
         </el-text>
-      </div>
+      </el-popover>
+    </h3>
 
-      <el-alert
-        v-if="submitError"
-        type="error"
-        :title="submitError"
-        :closable="false"
-        class="mb-4"
+    <!-- Pale warm background makes the note text read as user-contributed -->
+    <el-form-item prop="content">
+      <el-input
+        v-model="form.content"
+        type="textarea"
+        :rows="10"
+        style="--ep-input-bg-color: var(--ep-color-warning-light-9)"
       />
+    </el-form-item>
 
-      <div class="flex justify-end gap-2">
-        <el-button :disabled="submitting" @click="router.push(`/notes/${noteSqid}`)">
-          Cancel
-        </el-button>
-        <el-button type="primary" native-type="submit" :loading="submitting">
-          Save Changes
-        </el-button>
-      </div>
-    </el-form>
-  </el-card>
+    <div class="mb-4">
+      <el-text
+        size="small"
+        :type="saveStatus === 'error' ? 'danger' : saveStatus === 'saved' ? 'success' : 'info'"
+      >
+        {{ saveStatusLabel }}
+      </el-text>
+    </div>
+
+    <el-alert
+      v-if="submitError"
+      type="error"
+      :title="submitError"
+      :closable="false"
+      class="mb-4"
+    />
+
+    <div class="flex justify-end gap-2">
+      <el-button :disabled="submitting" @click="router.push(`/notes/${noteSqid}`)">
+        Cancel
+      </el-button>
+      <el-button type="primary" native-type="submit" :loading="submitting">
+        Save Changes
+      </el-button>
+    </div>
+  </el-form>
 </template>

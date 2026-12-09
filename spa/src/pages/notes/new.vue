@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import type { FormInstance, FormRules } from 'element-plus'
 import { storeToRefs } from 'pinia'
 import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { easlwebApiNotesCreateNote, easlwebApiTasksListTasks } from '~/client'
 import ClientPicker from '~/components/clients/ClientPicker.vue'
 import { useDetail } from '~/composables/useDetail'
-import { formatDateTime, taskTypeLabel } from '~/lib/activity'
+import { formatDateTime, NOTE_CATEGORIES, taskTypeLabel } from '~/lib/activity'
 import { extractErrorMessage } from '~/lib/api'
 import { useProjectsStore } from '~/stores/projects'
 
@@ -21,26 +22,38 @@ const { data: myTasks, loading: tasksLoading } = useDetail(async () =>
   (await easlwebApiTasksListTasks<true>({ query: { mine: true, limit: 20 } })).data,
 )
 
+const formRef = ref<FormInstance>()
 const form = reactive({
   projectId: null as number | null,
   taskRecordId: null as number | null,
+  category: '',
 })
+
+const rules: FormRules = {
+  category: [{ required: true, message: 'Please choose a category', trigger: 'change' }],
+}
 const clientIds = ref<number[]>([])
 const submitting = ref(false)
 const submitError = ref('')
 
 async function submit() {
+  try {
+    await formRef.value?.validate()
+  }
+  catch {
+    return
+  }
   submitting.value = true
   submitError.value = ''
   try {
     const { data: note } = await easlwebApiNotesCreateNote<true>({
-      // The header record anchors a permanent id; category and content are
-      // composed in the editor (same as the Django setup stage).
+      // The header record anchors a permanent id; content is composed in the
+      // editor (same as the Django setup stage).
       body: {
         project_id: form.projectId,
         client_ids: clientIds.value,
         task_record_id: form.taskRecordId,
-        category: '',
+        category: form.category,
         content: '',
       },
     })
@@ -58,9 +71,8 @@ async function submit() {
 <template>
   <el-page-header content="New Case Note" @back="router.push('/')" />
 
-
   <el-card shadow="never" style="margin-top: 2rem">
-    <el-form label-position="left" size="large" label-width="auto" :disabled="submitting" @submit.prevent="submit">
+    <el-form ref="formRef" :model="form" :rules="rules" label-position="left" size="large" label-width="auto" :disabled="submitting" @submit.prevent="submit">
       <el-form-item label="Project">
         <el-select
           v-model="form.projectId"
@@ -79,6 +91,17 @@ async function submit() {
 
       <el-form-item label="Clients">
         <ClientPicker v-model="clientIds" />
+      </el-form-item>
+
+      <el-form-item label="Category" prop="category">
+        <el-select v-model="form.category" placeholder="Choose a category">
+          <el-option
+            v-for="category in NOTE_CATEGORIES"
+            :key="category.value"
+            :label="category.label"
+            :value="category.value"
+          />
+        </el-select>
       </el-form-item>
 
       <el-form-item label="Linked Task">

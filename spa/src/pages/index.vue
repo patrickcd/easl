@@ -105,14 +105,13 @@ async function cancelFilters() {
 
     <el-space style="margin-bottom: 2rem">
       <el-button type="primary" :icon="Document" @click="router.push('/notes/new')">
-	New Case Note
+        New Case Note
       </el-button>
 
       <el-button type="primary" :icon="Timer" @click="router.push('/tasks/new')">
-	Log Task
+        Log Task
       </el-button>
     </el-space>
-
 
     <el-card v-show="showPanel" class="mb-4" shadow="never">
       <el-form label-position="top" @submit.prevent="applyFilters">

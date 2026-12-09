@@ -188,8 +188,9 @@ onMounted(() => {
     </el-dialog>
   </div>
 </template>
+
 <style scoped>
-.client-picker{
+.client-picker {
   width: 300px;
 }
 </style>
