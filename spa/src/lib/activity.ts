@@ -180,7 +180,7 @@ export function noteCategoryLabel(value: string): string {
  * orange notes / blue client tags) because the theme's primary colour is
  * also green.
  */
-export function activityTypeTag(type: string): { label: string, type: 'success' | 'warning', icon: string } {
+export function activityTypeTag(type: string): { label: string, type: 'success' | 'warning' | 'info', icon: string } {
   return type === 'task'
     ? { label: 'TASK', type: 'warning', icon: 'Timer' }
     : { label: 'NOTE', type: 'info', icon: 'Document' }

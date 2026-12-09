@@ -1,18 +1,18 @@
 $--colors: (
   'primary': (
-    'base': green,
+    'base': #0f766e, // teal-700 — matches the teal used by the nprogress bar and UnoCSS `btn` shortcut
   ),
   'success': (
-    'base': #21ba45,
+    'base': #15803d,
   ),
   'warning': (
     'base': #b87448,
   ),
   'danger': (
-    'base': #db2828,
+    'base': #dc2626,
   ),
   'error': (
-    'base': #db2828,
+    'base': #dc2626,
   ),
   'info': (
     'base': #353270,
