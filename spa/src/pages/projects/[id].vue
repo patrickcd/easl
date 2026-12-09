@@ -3,6 +3,7 @@ import { computed, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { easlwebApiProjectsGetProject } from '~/client'
 import ActivityList from '~/components/activity/ActivityList.vue'
+import TargetProgressCard from '~/components/targets/TargetProgressCard.vue'
 import { useActivityFeed } from '~/composables/useActivityFeed'
 import { useDetail } from '~/composables/useDetail'
 
@@ -70,6 +71,8 @@ watchEffect(() => {
         </el-descriptions-item>
       </el-descriptions>
     </el-card>
+
+    <TargetProgressCard :project-id="projectId" />
 
     <ActivityList
       :activities="activities"

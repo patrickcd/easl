@@ -130,6 +130,61 @@
         ]
       }
     },
+    "/api/projects/{project_id}/target-progress/": {
+      "get": {
+        "operationId": "easlweb_api_projects_project_target_progress",
+        "summary": "Project Target Progress",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "period_start",
+            "schema": {
+              "format": "date",
+              "title": "Period Start",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "period_end",
+            "schema": {
+              "format": "date",
+              "title": "Period End",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TargetProgressOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Per-target delivery progress for this project's targets.",
+        "security": [
+          {
+            "EasyAuth": []
+          }
+        ]
+      }
+    },
     "/api/contracts/": {
       "get": {
         "operationId": "easlweb_api_contracts_list_contracts",
@@ -185,6 +240,61 @@
             }
           }
         },
+        "security": [
+          {
+            "EasyAuth": []
+          }
+        ]
+      }
+    },
+    "/api/contracts/{contract_id}/target-progress/": {
+      "get": {
+        "operationId": "easlweb_api_contracts_contract_target_progress",
+        "summary": "Contract Target Progress",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contract_id",
+            "schema": {
+              "title": "Contract Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "period_start",
+            "schema": {
+              "format": "date",
+              "title": "Period Start",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "period_end",
+            "schema": {
+              "format": "date",
+              "title": "Period End",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TargetProgressOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Per-target delivery progress for the contract's projects.\n\nLike the rest of the contracts API, no per-user project filtering \u2014\nevery authenticated user may inspect any contract.",
         "security": [
           {
             "EasyAuth": []
@@ -2039,6 +2149,96 @@
           "full_name"
         ],
         "title": "UserRef",
+        "type": "object"
+      },
+      "TargetProgressOut": {
+        "properties": {
+          "period_start": {
+            "format": "date",
+            "title": "Period Start",
+            "type": "string"
+          },
+          "period_end": {
+            "format": "date",
+            "title": "Period End",
+            "type": "string"
+          },
+          "rows": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TargetProgressRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "period_start",
+          "period_end"
+        ],
+        "title": "TargetProgressOut",
+        "type": "object"
+      },
+      "TargetProgressRow": {
+        "description": "One Target vs actual delivery, for the SPA target-progress tables.\n\n`target_value` is prorated to the requested period; `delivered` is the\nplain count of the project's TaskRecords in the period (sessions_taken\nis deprecated). `pct` is None when the prorated target is zero.",
+        "properties": {
+          "project_id": {
+            "title": "Project Id",
+            "type": "integer"
+          },
+          "project_name": {
+            "title": "Project Name",
+            "type": "string"
+          },
+          "target_id": {
+            "title": "Target Id",
+            "type": "integer"
+          },
+          "target_name": {
+            "title": "Target Name",
+            "type": "string"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "target_value": {
+            "title": "Target Value",
+            "type": "number"
+          },
+          "delivered": {
+            "title": "Delivered",
+            "type": "integer"
+          },
+          "pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pct"
+          }
+        },
+        "required": [
+          "project_id",
+          "project_name",
+          "target_id",
+          "target_name",
+          "start_date",
+          "end_date",
+          "target_value",
+          "delivered"
+        ],
+        "title": "TargetProgressRow",
         "type": "object"
       },
       "ContractOut": {

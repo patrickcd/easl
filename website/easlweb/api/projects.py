@@ -1,11 +1,15 @@
 """Project and target lookup endpoints."""
 
+from datetime import date
+
 from django.shortcuts import get_object_or_404
 from ninja import Router
+from ninja.errors import HttpError
 
 from easlweb.models import Project, Target
 
-from .schemas import ProjectOut, TargetOut
+from .schemas import ProjectOut, TargetOut, TargetProgressOut
+from .target_progress import target_progress_rows
 
 router = Router()
 
@@ -64,3 +68,20 @@ def get_project(request, project_id: int):
 @router.get("/{project_id}/targets/", response=list[TargetOut])
 def list_targets(request, project_id: int):
     return [_target_to_dict(t) for t in Target.objects.filter(project_id=project_id)]
+
+
+@router.get("/{project_id}/target-progress/", response=TargetProgressOut)
+def project_target_progress(
+    request, project_id: int, period_start: date, period_end: date
+):
+    """Per-target delivery progress for this project's targets."""
+    if period_start > period_end:
+        raise HttpError(422, "period_start must be on or before period_end")
+    # Same visibility rule as get_project: external clinicians only reach
+    # projects they are assigned to (404 otherwise, no information leak).
+    project = get_object_or_404(_visible_projects(request.auth), pk=project_id)
+    return {
+        "period_start": period_start,
+        "period_end": period_end,
+        "rows": target_progress_rows([project], period_start, period_end),
+    }

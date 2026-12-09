@@ -1,11 +1,15 @@
 """Contract lookup endpoints (backing the SPA contract report pages)."""
 
+from datetime import date
+
 from django.shortcuts import get_object_or_404
 from ninja import Router
+from ninja.errors import HttpError
 
 from easlweb.models import Contract
 
-from .schemas import ContractOut
+from .schemas import ContractOut, TargetProgressOut
+from .target_progress import target_progress_rows
 
 router = Router()
 
@@ -38,3 +42,24 @@ def get_contract(request, contract_id: int):
         Contract.objects.prefetch_related("projects"), pk=contract_id
     )
     return _contract_to_dict(contract)
+
+
+@router.get("/{contract_id}/target-progress/", response=TargetProgressOut)
+def contract_target_progress(
+    request, contract_id: int, period_start: date, period_end: date
+):
+    """Per-target delivery progress for the contract's projects.
+
+    Like the rest of the contracts API, no per-user project filtering —
+    every authenticated user may inspect any contract.
+    """
+    if period_start > period_end:
+        raise HttpError(422, "period_start must be on or before period_end")
+    contract = get_object_or_404(Contract.objects.only("id"), pk=contract_id)
+    return {
+        "period_start": period_start,
+        "period_end": period_end,
+        "rows": target_progress_rows(
+            contract.projects.order_by("name"), period_start, period_end
+        ),
+    }

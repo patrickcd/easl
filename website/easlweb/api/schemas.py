@@ -57,6 +57,32 @@ class TargetOut(Schema):
     end_date: date
 
 
+class TargetProgressRow(Schema):
+    """One Target vs actual delivery, for the SPA target-progress tables.
+
+    `target_value` is prorated to the requested period; `delivered` is the
+    plain count of the project's TaskRecords in the period (sessions_taken
+    is deprecated). `pct` is None when the prorated target is zero.
+    """
+
+    project_id: int
+    project_name: str
+    target_id: int
+    target_name: str
+    # Raw target window, for the UI's tooltip/annotation.
+    start_date: date
+    end_date: date
+    target_value: float
+    delivered: int
+    pct: float | None = None
+
+
+class TargetProgressOut(Schema):
+    period_start: date
+    period_end: date
+    rows: list[TargetProgressRow] = []
+
+
 class ProjectOut(Schema):
     id: int
     name: str

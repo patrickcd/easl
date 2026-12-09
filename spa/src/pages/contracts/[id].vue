@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import { easlwebApiContractsGetContract } from '~/client'
 import ActivityList from '~/components/activity/ActivityList.vue'
+import TargetProgressCard from '~/components/targets/TargetProgressCard.vue'
 import { useActivityFeed } from '~/composables/useActivityFeed'
 import { useDetail } from '~/composables/useDetail'
 import { DEFAULT_ACTIVITY_FILTERS, projectUrl } from '~/lib/activity'
@@ -104,6 +105,14 @@ watchEffect(() => {
         </el-form-item>
       </el-form>
     </el-card>
+
+    <!-- Shares the report form's period: one set of pickers per page. -->
+    <TargetProgressCard
+      v-model:period-start="periodStart"
+      v-model:period-end="periodEnd"
+      :contract-id="contractId"
+      :pickers="false"
+    />
 
     <el-card shadow="never" header="Projects">
       <el-table
