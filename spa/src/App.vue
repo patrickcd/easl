@@ -133,6 +133,14 @@ function getCsrfToken(): string {
   padding: 1.5rem 1rem 2rem;
 }
 
+/* Small screens: reclaim horizontal space for the field forms. */
+@media (max-width: 767px) {
+  .app-main {
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+  }
+}
+
 /* The monitoring dashboard uses the full viewport width. */
 .app-main--full {
   max-width: none;

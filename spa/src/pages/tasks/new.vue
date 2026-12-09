@@ -110,120 +110,160 @@ async function submit() {
     </template>
   </el-page-header>
 
-  <el-card shadow="never">
-    <el-form
-      ref="formRef"
-      label-position="top"
-      :model="form"
-      :rules="rules"
-      :disabled="submitting"
-      @submit.prevent="submit"
-    >
-      <el-form-item label="Project" prop="projectId">
-        <el-select
-          v-model="form.projectId"
-          placeholder="Select project"
-          filterable
-          class="w-full"
-        >
-          <el-option
-            v-for="project in projectsStore.projects"
-            :key="project.id"
-            :label="project.name"
-            :value="project.id"
-          />
-        </el-select>
-      </el-form-item>
-
-      <el-form-item label="Clients" prop="clientIds">
-        <ClientPicker
-          v-if="clientPrefill"
-          v-model="form.clientIds"
-          :initial-clients="clientPrefill"
+  <el-form
+    ref="formRef"
+    class="task-form"
+    label-position="top"
+    :model="form"
+    :rules="rules"
+    :disabled="submitting"
+    @submit.prevent="submit"
+  >
+    <el-form-item label="Project" prop="projectId">
+      <el-select
+        v-model="form.projectId"
+        placeholder="Select project"
+        filterable
+        class="w-full"
+      >
+        <el-option
+          v-for="project in projectsStore.projects"
+          :key="project.id"
+          :label="project.name"
+          :value="project.id"
         />
-        <el-skeleton v-else :rows="1" animated class="w-full" />
-      </el-form-item>
+      </el-select>
+    </el-form-item>
 
-      <el-form-item label="Date" prop="date">
-        <el-date-picker
-          v-model="form.date"
-          type="datetime"
-          placeholder="Pick date and time"
-          class="w-full"
-        />
-      </el-form-item>
-
-      <el-form-item label="Task Type" prop="taskType">
-        <el-select
-          v-model="form.taskType"
-          placeholder="Select task type"
-          class="w-full"
-        >
-          <el-option
-            v-for="taskType in TASK_TYPES"
-            :key="taskType.value"
-            :label="taskType.label"
-            :value="taskType.value"
-          />
-        </el-select>
-      </el-form-item>
-
-      <el-form-item label="Interaction Type" prop="interactionType">
-        <el-select
-          v-model="form.interactionType"
-          placeholder="Select interaction type"
-          class="w-full"
-        >
-          <el-option
-            v-for="interactionType in INTERACTION_TYPES"
-            :key="interactionType.value"
-            :label="interactionType.label"
-            :value="interactionType.value"
-          />
-        </el-select>
-      </el-form-item>
-
-      <el-form-item label="Sessions Taken" prop="sessionsTaken">
-        <el-select
-          v-model="form.sessionsTaken"
-          placeholder="Optional (legacy session count)"
-          clearable
-          class="w-full"
-        >
-          <el-option
-            v-for="session in SESSION_COUNTS"
-            :key="session.value"
-            :label="session.label"
-            :value="session.value"
-          />
-        </el-select>
-      </el-form-item>
-
-      <el-form-item label="Details" prop="details">
-        <el-input
-          v-model="form.details"
-          type="textarea"
-          :rows="4"
-          placeholder="Optional details…"
-        />
-      </el-form-item>
-
-      <el-alert
-        v-if="submitError"
-        type="error"
-        :title="submitError"
-        :closable="false"
-        class="mb-4"
+    <el-form-item label="Clients" prop="clientIds">
+      <ClientPicker
+        v-if="clientPrefill"
+        v-model="form.clientIds"
+        :initial-clients="clientPrefill"
       />
+      <el-skeleton v-else :rows="1" animated class="w-full" />
+    </el-form-item>
 
-      <div class="flex justify-end gap-2">
-        <el-button :disabled="submitting" @click="router.push('/')">
-          Cancel
-        </el-button>
-        <el-button type="primary" native-type="submit" :loading="submitting">
-          Save Task Record
-        </el-button>
-      </div>
-    </el-form>
-  </el-card>
+    <el-form-item label="Date" prop="date">
+      <el-date-picker
+        v-model="form.date"
+        type="datetime"
+        placeholder="Pick date and time"
+        class="w-full"
+      />
+    </el-form-item>
+
+    <el-form-item label="Task Type" prop="taskType">
+      <el-select
+        v-model="form.taskType"
+        placeholder="Select task type"
+        class="w-full"
+      >
+        <el-option
+          v-for="taskType in TASK_TYPES"
+          :key="taskType.value"
+          :label="taskType.label"
+          :value="taskType.value"
+        />
+      </el-select>
+    </el-form-item>
+
+    <el-form-item label="Interaction Type" prop="interactionType">
+      <el-select
+        v-model="form.interactionType"
+        placeholder="Select interaction type"
+        class="w-full"
+      >
+        <el-option
+          v-for="interactionType in INTERACTION_TYPES"
+          :key="interactionType.value"
+          :label="interactionType.label"
+          :value="interactionType.value"
+        />
+      </el-select>
+    </el-form-item>
+
+    <el-form-item label="Sessions Taken" prop="sessionsTaken">
+      <el-select
+        v-model="form.sessionsTaken"
+        placeholder="Optional (legacy session count)"
+        clearable
+        class="w-full"
+      >
+        <el-option
+          v-for="session in SESSION_COUNTS"
+          :key="session.value"
+          :label="session.label"
+          :value="session.value"
+        />
+      </el-select>
+    </el-form-item>
+
+    <el-form-item label="Details" prop="details">
+      <el-input
+        v-model="form.details"
+        type="textarea"
+        :rows="4"
+        placeholder="Optional details…"
+      />
+    </el-form-item>
+
+    <el-alert
+      v-if="submitError"
+      type="error"
+      :title="submitError"
+      :closable="false"
+      class="mb-4"
+    />
+
+    <div class="form-actions">
+      <el-button class="form-actions__btn" :disabled="submitting" @click="router.push('/')">
+        Cancel
+      </el-button>
+      <el-button
+        class="form-actions__btn"
+        type="primary"
+        native-type="submit"
+        :loading="submitting"
+      >
+        Save Task Record
+      </el-button>
+    </div>
+  </el-form>
 </template>
+
+<style scoped>
+/*
+ * Mobile layout for the field form — this page replaces the standalone
+ * mobile app for task logging, so it bends the "Element Plus defaults
+ * only" styling rule by owner decision.
+ */
+
+/* iOS Safari auto-zooms the viewport when an input with font-size < 16px
+   is focused; EP controls are 14px by default. */
+.task-form :deep(.ep-input__inner),
+.task-form :deep(.ep-textarea__inner),
+.task-form :deep(.ep-select__wrapper),
+.task-form :deep(.ep-select__input) {
+  font-size: 16px;
+}
+
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+@media (max-width: 767px) {
+  /* The horizontal button pair overflows phone widths; stack instead,
+     with the primary action at the bottom (thumb reach). */
+  .form-actions {
+    flex-direction: column;
+  }
+
+  .form-actions .form-actions__btn {
+    width: 100%;
+    margin-left: 0; /* EP adds margin-left between sibling buttons */
+  }
+}
+</style>
