@@ -16,10 +16,15 @@
     "strict": true,
     "sourceMap": true,
     "esModuleInterop": true,
-    "skipLibCheck": true
+    "skipLibCheck": true,
+    "incremental": true
   },
   "vueCompilerOptions": {
     "target": 3
   },
+  // src/client is generated (pnpm api:sync) and never hand-edited — excluded
+  // as an entry point. Files it exports are still checked transitively,
+  // since app code imports them via ~/client.
+  "exclude": ["src/client"],
   "include": ["src/**/*.ts", "src/**/*.d.ts", "src/**/*.tsx", "src/**/*.vue"]
 }
