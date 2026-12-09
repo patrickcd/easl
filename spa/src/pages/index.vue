@@ -103,27 +103,28 @@ async function cancelFilters() {
       EASL
     </h1>
 
-    <el-row class="row-bg" style="margin-bottom: 1rem">
-      <el-col :span="7">
-        <el-button type="primary" :icon="Document" @click="router.push('/notes/new')">
+    <el-row style="margin-bottom: 1.5rem" justify="space-evenly">
+      <el-col :span="6">
+        <el-button type="info" :icon="Document" @click="router.push('/notes/new')">
           New Case Note
         </el-button>
       </el-col>
-      <el-col :span="7">
-        <el-button type="primary" :icon="Timer" @click="router.push('/tasks/new')">
+      <el-col :span="6">
+        <el-button type="info" :icon="Timer" @click="router.push('/tasks/new')">
           Log Task
         </el-button>
       </el-col>
-      <el-col :span="7">
+      <el-col :span="6">
         <!-- Django-served field app — plain link, not a router push. -->
-        <el-button type="primary" tag="a" :icon="Iphone" href="/field/">
+        <el-button type="info" tag="a" :icon="Iphone" href="/field/">
           Mobile App
         </el-button>
       </el-col>
-      <el-col :span="3">
+    </el-row>
+    <el-row>
+      <el-col :span="8">
         <el-switch
           :model-value="filters.mine"
-          inline-prompt
           active-text="My Activity"
           inactive-text="All Activity"
           style="margin-bottom: 0.5rem"

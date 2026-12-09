@@ -17,7 +17,9 @@ const emit = defineEmits<{ toggleSearch: [] }>()
   <el-card shadow="never">
     <template #header>
       <div class="flex items-center justify-between">
-        <span>Recent Activity</span>
+        <el-text tag="strong">
+          Recent Activity
+        </el-text>
         <el-button
           v-if="toggleSearch"
           circle

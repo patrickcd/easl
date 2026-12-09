@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Download } from '@element-plus/icons-vue'
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { easlwebApiNotesGetNote } from '~/client'
@@ -39,7 +40,7 @@ const renderedContent = computed(() =>
 </script>
 
 <template>
-  <el-page-header class="mb-4" @back="router.push('/')">
+  <el-page-header style="margin-bottom: 2rem" @back="router.push('/')">
     <template #content>
       <span class="inline-flex items-center gap-2">
         <AppIcon name="Document" />
@@ -49,10 +50,11 @@ const renderedContent = computed(() =>
     <template #extra>
       <el-button
         tag="a"
+        :icon="Download"
         :href="`/api/case-notes/${route.params.sqid}/export/`"
         type="primary"
       >
-        Generate Word Document
+        Word Document
       </el-button>
       <el-button @click="router.push(`/notes/${route.params.sqid}/edit`)">
         Edit
@@ -60,12 +62,12 @@ const renderedContent = computed(() =>
     </template>
   </el-page-header>
 
+  <el-divider />
+
   <el-alert v-if="error" type="error" :title="error" :closable="false" />
   <el-skeleton v-else-if="loading" :rows="6" animated />
 
   <template v-else-if="note">
-    <h3>Details</h3>
-
     <el-descriptions :column="1" border>
       <el-descriptions-item label="Created by">
         {{ note.author.full_name }}, {{ formatDateTime(note.timestamp) }}
@@ -80,7 +82,7 @@ const renderedContent = computed(() =>
       </el-descriptions-item>
     </el-descriptions>
 
-    <h3>Content</h3>
+    <h3>Notes</h3>
 
     <el-tabs>
       <el-tab-pane label="Rendered">
