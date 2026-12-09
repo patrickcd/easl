@@ -13,13 +13,12 @@ pnpm typecheck  # vue-tsc --noEmit
 pnpm api:sync   # regenerate src/client/ from openapi.json
 ```
 
-**Verification is manual e2e, not CI.** The owner works on a branch without
-CI, pulls to their local machine and exercises the app in the browser (CI
-will be wired in only when the dashboard app is folded in — don't add it
-ever earlier; the `clients` matrix builds mobile + dashboard only). So:
+**CI now covers the spa** (`clients-spa` job: lint, typecheck, build on every
+PR), but CI can't verify behaviour — e2e is still manual. So:
 
-- Always finish with `pnpm lint && pnpm typecheck && pnpm build` — they are
-  the only automated checks anything runs.
+- Always finish with `pnpm lint && pnpm typecheck && pnpm build` before
+  handing a change back — CI runs exactly these, but catching failures
+  locally is cheaper than a red PR.
 - Always end your summary with a short **manual test path**: which URLs to
   visit (e.g. `/notes/new` → create → editor → detail), what to click, and
   what should happen, so the owner can e2e-check quickly.
@@ -42,10 +41,12 @@ change, or CI typecheck fails on a clean checkout.
 ## Backend contract changes
 
 1. Edit Django schemas/views under `website/easlweb/api/`.
-2. Run `./sync-api.sh` from the repo root — regenerates `openapi.json` and the
-   TypeScript clients for **spa, mobile and dashboard**.
-3. Typecheck mobile and dashboard too (`npx vue-tsc` in each) — they share the
-   spec and CI builds all of them.
+2. Run `./sync-api.sh` from the repo root — refreshes `openapi.json` and the
+   TypeScript clients for **spa and mobile**; commit the regenerated spec
+   copies (`spa/openapi.json` etc.) with your backend change or CI's stale-spec
+   check fails.
+3. Typecheck mobile too (`npx vue-tsc` in `../mobile`) — it shares the spec
+   and CI builds it.
 4. Add/adjust tests in `website/tests/` (fixtures live in `conftest.py`).
 
 ## Routing (file-based, `vue-router/vite` plugin)
@@ -102,9 +103,14 @@ return result.data
 - Some pages/actions still live in Django (task create `/task/new/`, note
   lists, reports, admin, the field app). Link to them with plain
   `<a>`/`el-button tag="a"`; the dev proxy decides who serves what (see below).
-  The `/dashboard` route is the SPA's own (full-width page); the old
-  standalone `../dashboard/` app is only still served by Django in
-  production.
+- `/dashboard` is the SPA's own route (full-width page) — the old standalone
+  `../dashboard/` app has been deleted.
+- **In production Django serves this SPA at `/`** (`serve_web_app` in
+  `../website/`): every Django URL (trailing-slash) wins, everything else
+  falls through to the catch-all and is routed client-side. That's why the
+  no-trailing-slash convention for SPA paths matters — it's how Django tells
+  the two apart. Built assets must live in `dist/static/` (vite
+  `assetsDir: 'static'`) so `collectstatic` serves them under `/static/`.
 - Home-page filters are encoded in the query string with the **same param
   names as the Django home view** (`q`, `type`, `mode`, `project`,
   `task_type`, …) — see `lib/activity.ts` (`filtersToQuery`/`queryToFilters`).

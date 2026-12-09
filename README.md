@@ -12,7 +12,7 @@ A person-centric case management system for outreach workers, clinicians, and ma
 | :--- | :--- |
 | `./docs/` | Requirements & architecture docs |
 | `./website/` | **Django backend** — models, API, web views, admin |
-| `./dashboard/` | **Analytics Dashboard** — monitoring and KPI visualization |
+| `./spa/` | **Vue 3 web SPA** — the portal's index page & monitoring dashboard (Element Plus + Vite) |
 | `./mobile/` | **Vue 3 mobile SPA** — field app built with Vant + Rsbuild |
 
 ---
@@ -20,10 +20,10 @@ A person-centric case management system for outreach workers, clinicians, and ma
 ## Project Components
 
 ### [Backend (`./website/`)](./website/README.md)
-The core Django application providing the REST API via Django Ninja, managing the PostgreSQL/SQLite database, authentication, and administrative interfaces.
+The core Django application providing the REST API via Django Ninja, managing the PostgreSQL/SQLite database, authentication, and administrative interfaces. In production it also serves the built web SPA at `/` (a catch-all view hands every non-Django URL to the SPA's router).
 
-### [Dashboard (`./dashboard/`)](./dashboard/README.md)
-An analytics interface used by management to monitor KPIs, contract matrices, and session trends across different boroughs and projects.
+### [Web App (`./spa/`)](./spa/README.md)
+A Vue 3 + Element Plus single-page application serving the site's index page (activity stream) and the monitoring dashboard (KPIs, contract matrices, session trends) that used to live in the retired standalone `./dashboard/` app.
 
 ### [Mobile App (`./mobile/`)](./mobile/README.md)
 A mobile-first Vue 3 Single Page Application designed for street and hostel workers. Features include offline support, quick task/note creation, and client search.
@@ -32,14 +32,14 @@ A mobile-first Vue 3 Single Page Application designed for street and hostel work
 
 ## Keeping Client and Server in Sync
 
-In this project, the **Mobile App** and **Dashboard** are independent javascript programs running directly in the user's browser. Unlike traditional web applications where the server sends fully-formed HTML pages for a full page refresh, these apps communicate with the server through background network requests.
+In this project, the **Web App** and **Mobile App** are independent javascript programs running directly in the user's browser. Unlike traditional web applications where the server sends fully-formed HTML pages for a full page refresh, these apps communicate with the server through background network requests.
 
 Because the server and the client are decoupled, any change to the server's data structure—such as renaming a database field or changing a parameter name—will cause the client apps to break unless they are informed of the change.
 
 To prevent this, we use an automated synchronization workflow:
 
 1.  **The Interface Specification (OpenAPI)**: We first generate a standardized, machine-readable description of the entire server interface using a format called **OpenAPI**. Think of this as a formal specification of every possible interaction between a client and the server.
-2.  **Client Generation**: We then use this specification as a blueprint to automatically generate typed **TypeScript** code (a "client library"). The Mobile and Dashboard apps use this generated code to perform all communications.
+2.  **Client Generation**: We then use this specification as a blueprint to automatically generate typed **TypeScript** code (a "client library"). The Web and Mobile apps use this generated code to perform all communications.
 
 (TypeScript is essentially Javascript + type annotations. It is converted back to regular javascript before being sent to the browser)
 
@@ -57,7 +57,7 @@ Whenever you modify the backend API, run this command from the project root to r
 
 Deployment to the demo VPS is automated via GitHub Actions (`.github/workflows/ci.yml`):
 
-1.  **Pull requests** run CI: the Django test suite (`uv run pytest`) plus type-checked production builds of both client apps.
+1.  **Pull requests** run CI: the Django test suite (`uv run pytest`) plus type-checked production builds of both client apps (mobile and web).
 2.  **Merges to `main`** additionally trigger the deploy job: the VPS runs `deploy.sh <sha>` over SSH, which checks out exactly the commit CI validated, then migrates, syncs API clients, builds both apps, collects static files, and restarts gunicorn. Build output is appended to `~/easl-deploy.log` on the VPS.
 3.  **Branch protection**: `main` only accepts changes via pull requests with all status checks passing — direct and force pushes are rejected.
 
@@ -69,7 +69,7 @@ Setup on the VPS: a read/write **deploy key** lets the VPS fetch from GitHub, an
 
 - **Data Model**: A person-centric model centered around `Clients`, linked to `TaskRecords` and `CaseNotes`. These encounters are contextualized within `Projects` and `Contracts`. Primary keys (`id`) are never exposed in URLs or the API — instead, each entity has a `sqid` (encoded via the `django-sqids` library) used for public-facing URLs and API parameters, keeping numeric IDs hidden.
 - **API Layer**: The backend exposes an OpenAPI-compliant specification.
-- **Consuming Clients**: Both the **Mobile App** and the **Dashboard** consume this API. The Mobile App uses an auto-generated TypeScript SDK to interact with the backend endpoints.
+- **Consuming Clients**: Both the **Web App** and the **Mobile App** consume this API through auto-generated TypeScript SDKs.
 
 ---
 

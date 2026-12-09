@@ -12,9 +12,8 @@ from easlweb.views import (
     CaseNoteSetupView,
     CaseNoteUpdateView,
     ClientDetailView,
-    HomeView,
-    ProjectDetailView,
     ContractReportView,
+    ProjectDetailView,
     ProjectHoursReportView,
     TaskRecordCreateView,
     TaskRecordDetailView,
@@ -22,12 +21,11 @@ from easlweb.views import (
     attachment_download,
     client_quick_create,
     client_search,
-    serve_dashboard,
     serve_spa,
+    serve_web_app,
 )
 
 urlpatterns = [
-    path("", HomeView.as_view(), name="home"),
     path("easldb/", admin.site.urls),
     path("api/", api.urls),
     path("tasks/", TaskRecordListView.as_view(), name="task-list"),
@@ -65,13 +63,21 @@ urlpatterns = [
     path(
         "favicon.png", RedirectView.as_view(url="/static/favicon.png", permanent=False)
     ),
-    # Dashboard SPA catch-all
-    path("dashboard/", serve_dashboard, name="dashboard-app"),
-    path("dashboard/<path:path>", serve_dashboard),
-    # SPA catch-all — must come last
+    # Field app (mobile SPA) catch-all
     path("field/", serve_spa, name="field-app"),
     path("field/<path:path>", serve_spa),
 ]
 
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+
+# Web SPA (Vue) — the site's index page and a root catch-all, appended last
+# so every Django URL above (all trailing-slash paths) keeps precedence.
+# Because the catch-all matches everything, APPEND_SLASH never kicks in:
+# unslashed paths are served by the SPA, whose router resolves them
+# client-side. The URL name "home" is kept for the {% url 'home' %} links in
+# the remaining Django templates.
+urlpatterns += [
+    path("", serve_web_app, name="home"),
+    path("<path:path>", serve_web_app),
+]

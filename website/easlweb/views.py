@@ -1,7 +1,6 @@
 import json
 from collections import defaultdict
 from datetime import timedelta
-from html.parser import HTMLParser
 from pathlib import Path
 from typing import ClassVar
 
@@ -12,10 +11,9 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.db import models
 from django.http import FileResponse, HttpResponse
-from django.shortcuts import get_object_or_404, redirect, render
+from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
-from django.utils.dateparse import parse_date
 from django.utils.html import escape, escapejs
 from django.views.generic import (
     CreateView,
@@ -23,7 +21,6 @@ from django.views.generic import (
     ListView,
     TemplateView,
     UpdateView,
-    View,
 )
 
 from easlweb.models import (
@@ -37,101 +34,6 @@ from easlweb.models import (
 from easlweb.reports.casenote_report import generate_casenote_document
 from easlweb.reports.contract_report import generate_contract_report
 from easlweb.services import ActivityService
-
-
-class HomeView(LoginRequiredMixin, View):
-    def get(self, request):
-        context = self.get_context_data()
-        if request.headers.get("HX-Request"):
-            # htmx requests swap only a region, avoiding scroll jumps. The
-            # fragment must match the hx-target that triggered the request:
-            # the form+results area for Cancel and record-type changes (their
-            # type-conditional controls live in the form), results-only for
-            # plain searches and the My Activity checkbox.
-            area = (
-                request.headers.get("HX-Target") == "activity-search-area"
-                or "panel" in request.GET
-            )
-            template = (
-                "easlweb/includes/activity_search_area.html"
-                if area
-                else "easlweb/includes/activity_results.html"
-            )
-        else:
-            template = "easlweb/home.html"
-        return render(request, template, context)
-
-    def get_context_data(self):
-        context = {}
-        mode = self.request.GET.get("mode", "my")
-        project_id = self.request.GET.get("project", "")
-        project = (
-            Project.objects.filter(pk=int(project_id)).first()
-            # isdecimal (not isdigit): "²".isdigit() is True but int("²")
-            # raises ValueError.
-            if project_id.isdecimal()
-            else None
-        )
-        try:
-            date_from = parse_date(self.request.GET.get("date_from", ""))
-            date_to = parse_date(self.request.GET.get("date_to", ""))
-        except ValueError:
-            date_from = date_to = None
-
-        if mode == "my":
-            context["activities"] = ActivityService.get_recent_activities(
-                user=self.request.user,
-                limit=10,
-                search=self.request.GET.get("q", ""),
-                activity_type=self.request.GET.get("type", ""),
-                project=project,
-                task_type=self.request.GET.get("task_type", ""),
-                interaction_type=self.request.GET.get("interaction_type", ""),
-                note_category=self.request.GET.get("note_category", ""),
-                date_from=date_from,
-                date_to=date_to,
-            )
-        else:
-            context["activities"] = ActivityService.get_recent_activities(
-                limit=10,
-                search=self.request.GET.get("q", ""),
-                activity_type=self.request.GET.get("type", ""),
-                project=project,
-                task_type=self.request.GET.get("task_type", ""),
-                interaction_type=self.request.GET.get("interaction_type", ""),
-                note_category=self.request.GET.get("note_category", ""),
-                date_from=date_from,
-                date_to=date_to,
-            )
-
-        context["mode"] = mode
-        context["activity_filters"] = self.request.GET
-        context["projects"] = Project.objects.all().order_by("name")
-        context["task_types"] = TaskRecord.TaskType.choices
-        context["interaction_types"] = TaskRecord.InteractionType.choices
-        context["note_categories"] = CaseNote.NoteCategory.choices
-        # Note: presence of "type" counts even when empty ("All Records" tab
-        # was clicked), so the panel doesn't collapse on tab switches.
-        context["show_filters"] = "type" in self.request.GET or any(
-            self.request.GET.get(name)
-            for name in (
-                "project",
-                "task_type",
-                "interaction_type",
-                "note_category",
-                "date_from",
-                "date_to",
-            )
-        )
-        # Reveal the search panel when a search or filter is active, or when
-        # linked from another page (e.g. the Recent Activity search icon).
-        context["show_search"] = (
-            context["show_filters"]
-            or bool(self.request.GET.get("q"))
-            or "search" in self.request.GET
-        )
-        return context
-
 
 # --- Task Records ---
 
@@ -785,44 +687,16 @@ def serve_spa(request, path=""):
     return HttpResponse(SPA_INDEX.read_text(), content_type="text/html")
 
 
+WEB_APP_INDEX = (
+    Path(__file__).resolve().parent.parent.parent / "spa" / "dist" / "index.html"
+)
+
+
 @login_required
-def serve_dashboard(request, path=""):
-    """Serve the dashboard Vue SPA wrapped in the site layout."""
-    # Extract <script> and <link> tags from the dashboard's index.html
-    # so we don't hardcode hashed filenames that change on rebuild.
-    DASHBOARD_INDEX = (
-        Path(__file__).resolve().parent.parent.parent
-        / "dashboard"
-        / "dist"
-        / "index.html"
-    )
-    html = DASHBOARD_INDEX.read_text()
+def serve_web_app(request, path=""):
+    """Serve the web SPA index.html — the site's index page and catch-all.
 
-    class _AssetExtractor(HTMLParser):
-        def __init__(self):
-            super().__init__()
-            self.scripts = []
-            self.styles = []
-
-        def handle_starttag(self, tag, attrs):
-            attrs_dict = dict(attrs)
-            if tag == "script" and attrs_dict.get("src"):
-                self.scripts.append(attrs_dict["src"])
-            elif (
-                tag == "link"
-                and attrs_dict.get("rel") == "stylesheet"
-                and attrs_dict.get("href")
-            ):
-                self.styles.append(attrs_dict["href"])
-
-    extractor = _AssetExtractor()
-    extractor.feed(html)
-
-    return render(
-        request,
-        "easlweb/dashboard_app.html",
-        {
-            "scripts": extractor.scripts,
-            "styles": extractor.styles,
-        },
-    )
+    Mounted for "" and every path not matched by a Django URL (see urls.py).
+    Vue Router resolves the client-side route; we just return the same HTML.
+    """
+    return HttpResponse(WEB_APP_INDEX.read_text(), content_type="text/html")

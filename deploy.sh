@@ -45,8 +45,9 @@ echo "==> [3/6] Syncing API clients (OpenAPI -> TS SDK)"
 echo "==> [4/6] Building mobile app"
 (cd mobile && npm ci && npm run build)
 
-echo "==> [5/6] Building dashboard app"
-(cd dashboard && npm ci && npm run build)
+echo "==> [5/6] Building web app (spa)"
+# pnpm is pinned via packageManager; corepack ships with node and provides it.
+(cd spa && COREPACK_ENABLE_DOWNLOAD_PROMPT=0 corepack pnpm install --frozen-lockfile && corepack pnpm run build)
 
 echo "==> [6/6] Collecting static files"
 uv run python website/manage.py collectstatic --no-input

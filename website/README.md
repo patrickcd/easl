@@ -11,10 +11,11 @@ python manage.py migrate
 python manage.py runserver
 ```
 
-- Web portal: `http://localhost:8000/`
+- Web app (SPA, site index): `http://localhost:8000/` — the built Vue app
+  from `../spa/` (needs `pnpm build` in `../spa` first; see its README)
 - Admin: `http://localhost:8000/easldb/`
 - API docs: `http://localhost:8000/api/docs/`
-- Field app (SPA): `http://localhost:8000/field/`
+- Field app (mobile SPA): `http://localhost:8000/field/`
 
 ---
 
@@ -56,11 +57,12 @@ Contract → Project → Target        (funding / KPI context)
 | `POST /api/case-notes/` | Create note (`client_ids`, optional `project_id`) |
 | `PATCH /api/case-notes/{id}/` | Update note (`client_ids`, `project_id`) |
 
-**Web Views** (HTMX + UIKit, for desktop/laptop power users):
+**Web Views** (HTMX + UIKit — most pages have moved to the Vue SPA in `../spa/`,
+which Django serves at `/` behind a catch-all; these trailing-slash pages remain):
 
 | URL | View |
 | :--- | :--- |
-| `/` | Home dashboard |
+| `/` | Web SPA index (`../spa/` build) + catch-all for all SPA routes |
 | `/tasks/` | My Tasks list (paginated) |
 | `/task/new/` | Create task form (multi-client) |
 | `/notes/` | My Case Notes list (paginated) |
@@ -68,7 +70,7 @@ Contract → Project → Target        (funding / KPI context)
 | `/attachments/{pk}/download/` | Download attachment (auth-gated) |
 | `/easldb/` | Django Admin (inlines for client history) |
 
-**Templates** live in `./easlweb/templates/easlweb/` (`base.html`, `casenote_list.html`, `casenote_form.html`, `taskrecord_list.html`, `taskrecord_form.html`, `home.html`, `login.html`).
+**Templates** live in `./easlweb/templates/easlweb/` (`base.html`, `casenote_list.html`, `casenote_form.html`, `taskrecord_list.html`, `taskrecord_form.html`, `login.html`).
 
 ---
 
@@ -98,7 +100,7 @@ Key `settings.py` entries:
 | `STATIC_URL` | `static/` |
 | `MEDIA_URL` / `MEDIA_ROOT` | `media/` / `./media` (for attachments) |
 | `STORAGES` | FileSystem default, Whitenoise for staticfiles |
-| `STATICFILES_DIRS` | Includes `mobile/dist` and `mobile/dist/static` |
+| `STATICFILES_DIRS` | Includes `mobile/dist`/`mobile/dist/static` and `spa/dist/static` (built client apps) |
 | `ALLOWED_HOSTS` | `easl.hauteluce.net`, `localhost` |
 
 ---

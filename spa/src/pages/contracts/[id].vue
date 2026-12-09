@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { Download } from '@element-plus/icons-vue'
 import { computed, ref, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Download } from '@element-plus/icons-vue'
 
 import { easlwebApiContractsGetContract } from '~/client'
 import ActivityList from '~/components/activity/ActivityList.vue'
@@ -76,34 +76,34 @@ watchEffect(() => {
   <template v-else-if="contract">
     <el-card shadow="never" header="Quarterly Report">
       <el-form :inline="true" @submit.prevent>
-	<el-form-item label="From:" class="mb-0">
-	  <el-date-picker
-	    v-model="periodStart"
-	    type="date"
-	    value-format="YYYY-MM-DD"
-	    placeholder="Period start"
-	  />
-	</el-form-item>
-	<el-form-item label="To:" class="mb-0">
-	  <el-date-picker
-	    v-model="periodEnd"
-	    type="date"
-	    value-format="YYYY-MM-DD"
-	    placeholder="Period end"
-	  />
-	</el-form-item>
-	<!-- Own form item so its bottom edge lines up with the pickers
-	     (all three items share the same label/content/margin box). -->
-	<el-form-item class="mb-0">
-	  <el-button
-	    :href="reportUrl"
-	    type="primary"
-	    :disabled="!reportReady"
-	    :icon="Download"
-	  >
-	    MS Word
-	  </el-button>
-	</el-form-item>
+        <el-form-item label="From:" class="mb-0">
+          <el-date-picker
+            v-model="periodStart"
+            type="date"
+            value-format="YYYY-MM-DD"
+            placeholder="Period start"
+          />
+        </el-form-item>
+        <el-form-item label="To:" class="mb-0">
+          <el-date-picker
+            v-model="periodEnd"
+            type="date"
+            value-format="YYYY-MM-DD"
+            placeholder="Period end"
+          />
+        </el-form-item>
+        <!-- Own form item so its bottom edge lines up with the pickers
+             (all three items share the same label/content/margin box). -->
+        <el-form-item class="mb-0">
+          <el-button
+            :href="reportUrl"
+            type="primary"
+            :disabled="!reportReady"
+            :icon="Download"
+          >
+            MS Word
+          </el-button>
+        </el-form-item>
       </el-form>
     </el-card>
 

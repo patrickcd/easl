@@ -119,7 +119,7 @@ MEDIA_URL = "media/"
 STATICFILES_DIRS = [
     BASE_DIR.parent / "mobile" / "dist" / "static",
     BASE_DIR.parent / "mobile" / "dist",
-    BASE_DIR.parent / "dashboard" / "dist" / "static",
+    BASE_DIR.parent / "spa" / "dist" / "static",
 ]
 
 # Whitenoise: gzip + immutable file caching in production

@@ -19,34 +19,55 @@ jobs:
         run: |
           cd website
           uv run python manage.py export_openapi
-          git diff --exit-code -- openapi.json
+          git diff --exit-code -- openapi.json ../mobile/openapi.json ../spa/openapi.json
 
-  clients:
+  clients-mobile:
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        app: [mobile, dashboard]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: ${{ matrix.app }}/package-lock.json
+          cache-dependency-path: mobile/package-lock.json
       - name: Install dependencies
         run: npm ci
-        working-directory: ${{ matrix.app }}
+        working-directory: mobile
       - name: Regenerate API client from OpenAPI spec
         run: npm run api:sync
-        working-directory: ${{ matrix.app }}
+        working-directory: mobile
       - name: Type-check & build
         run: npm run build
-        working-directory: ${{ matrix.app }}
+        working-directory: mobile
+
+  clients-spa:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # Reads the pinned version from the packageManager field in spa/package.json
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: spa/pnpm-lock.yaml
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+        working-directory: spa
+      - name: Regenerate API client from OpenAPI spec
+        run: pnpm api:sync
+        working-directory: spa
+      - name: Lint
+        run: pnpm lint
+        working-directory: spa
+      - name: Type-check & build
+        run: pnpm typecheck && pnpm build
+        working-directory: spa
 
   # Only on pushes to main, after backend + client checks pass
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [backend, clients]
+    needs: [backend, clients-mobile, clients-spa]
     runs-on: ubuntu-latest
     steps:
       - name: Deploy to demo VPS over SSH
