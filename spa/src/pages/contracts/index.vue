@@ -15,7 +15,7 @@ function contractUrl(contract: ContractOut): string {
 
 <template>
   <section>
-    <h1 class="mb-4 mt-0 text-3xl font-semibold">
+    <h1>
       Contracts
     </h1>
 

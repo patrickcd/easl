@@ -303,7 +303,7 @@ async function save() {
     </h3>
 
     <el-form-item prop="content">
-      <el-tabs style="width: 100%" @tab-change="onTabChange">
+      <el-tabs style="width: 100%" default-value="edit" @tab-change="onTabChange">
         <el-tab-pane label="Edit" name="edit">
           <!-- Pale warm background makes the note text read as user-contributed -->
           <el-input
@@ -330,23 +330,6 @@ async function save() {
       </el-tabs>
     </el-form-item>
 
-    <div class="mb-4">
-      <el-text
-        size="small"
-        :type="saveStatus === 'error' ? 'danger' : saveStatus === 'saved' ? 'success' : 'info'"
-      >
-        {{ saveStatusLabel }}
-      </el-text>
-    </div>
-
-    <el-alert
-      v-if="submitError"
-      type="error"
-      :title="submitError"
-      :closable="false"
-      class="mb-4"
-    />
-
     <div class="flex justify-end gap-2">
       <el-button :disabled="submitting" @click="router.push(`/notes/${noteSqid}`)">
         Cancel
@@ -360,5 +343,15 @@ async function save() {
         {{ hasUnsavedChanges ? 'Save Changes' : 'Saved' }}
       </el-button>
     </div>
+
+    <el-alert
+      v-if="submitError"
+      type="error"
+      :title="submitError"
+      :closable="false"
+      class="mb-4"
+    />
+
+
   </el-form>
 </template>

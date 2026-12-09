@@ -69,9 +69,17 @@ async function submit() {
 </script>
 
 <template>
-  <el-page-header content="New Case Note" @back="router.push('/')" />
+  <el-page-header @back="router.push('/')">
+      <template #content>
+      <span class="inline-flex items-center gap-2">
+        <AppIcon name="Document" />
+        New Case Note
+      </span>
+    </template>
+  </el-page-header>
 
-  <el-card shadow="never" style="margin-top: 2rem">
+
+  <div style="margin-top: 2rem">
     <el-form ref="formRef" :model="form" :rules="rules" label-position="left" size="large" label-width="auto" :disabled="submitting" @submit.prevent="submit">
       <el-form-item label="Project">
         <el-select
@@ -137,5 +145,5 @@ async function submit() {
         </el-button>
       </div>
     </el-form>
-  </el-card>
+  </div>
 </template>

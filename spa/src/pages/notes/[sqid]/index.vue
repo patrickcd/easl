@@ -89,7 +89,7 @@ const renderedContent = computed(() =>
     <!-- eslint-disable vue/no-v-html -->
     <div
       v-if="renderedContent"
-      style="margin-left: 2rem; padding: 1rem; border-radius: 4px; background-color: var(--ep-color-warning-light-9)"
+      style="margin-left: 1rem; padding-left: 1rem; border-left: 1px solid #444; color: #777"
       v-html="renderedContent"
     />
     <!-- eslint-enable vue/no-v-html -->
@@ -100,11 +100,13 @@ const renderedContent = computed(() =>
     <template v-if="note.clients?.length">
       <h3>Client(s)</h3>
 
-      <div v-for="client in note.clients ?? []" :key="client.id">
-        <RouterLink :to="clientUrl(client.sqid)">
-          {{ client.display_name }}
-        </RouterLink>
-      </div>
+      <ul v-for="client in note.clients ?? []" :key="client.id">
+        <li>
+          <RouterLink :to="clientUrl(client.sqid)">
+            {{ client.display_name }}
+          </RouterLink>
+        </li>
+      </ul>
     </template>
 
     <template v-if="note.project">
@@ -183,3 +185,9 @@ const renderedContent = computed(() =>
     </template>
   </template>
 </template>
+
+<style scoped>
+h3 {
+  margin-top: 3rem;
+}
+</style>

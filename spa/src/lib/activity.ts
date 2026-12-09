@@ -182,8 +182,8 @@ export function noteCategoryLabel(value: string): string {
  */
 export function activityTypeTag(type: string): { label: string, type: 'success' | 'warning', icon: string } {
   return type === 'task'
-    ? { label: 'TASK', type: 'success', icon: 'Timer' }
-    : { label: 'NOTE', type: 'warning', icon: 'Document' }
+    ? { label: 'TASK', type: 'warning', icon: 'Timer' }
+    : { label: 'NOTE', type: 'info', icon: 'Document' }
 }
 
 export function sessionLabel(value: string | null | undefined): string | null {

@@ -100,7 +100,7 @@ async function cancelFilters() {
 <template>
   <section>
     <h1>
-      EASL
+      Home
     </h1>
 
     <el-row class="quick-actions" style="margin-bottom: 1.5rem" justify="space-evenly">
@@ -110,7 +110,7 @@ async function cancelFilters() {
         </el-button>
       </el-col>
       <el-col :span="6" :xs="24">
-        <el-button type="info" :icon="Timer" @click="router.push('/tasks/new')">
+        <el-button type="warning" :icon="Timer" @click="router.push('/tasks/new')">
           Log Task
         </el-button>
       </el-col>

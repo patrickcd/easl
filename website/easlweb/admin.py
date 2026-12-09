@@ -19,7 +19,7 @@ from .models import (
 
 admin.site.site_header = "EASL Case Management"
 admin.site.site_title = "EASL Admin"
-admin.site.index_title = "Organization Dashboard"
+admin.site.index_title = "Database Home"
 
 # --- Inlines ---
 

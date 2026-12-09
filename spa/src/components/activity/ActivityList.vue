@@ -40,7 +40,7 @@ const emit = defineEmits<{ toggleSearch: [] }>()
       <el-table-column label="Activity" min-width="220">
         <template #default="{ row }">
           <RouterLink :to="activityDetailUrl(row as ActivityOut)" class="mr-2 align-middle">
-            <el-tag :type="activityTypeTag(row.type).type" size="small">
+            <el-tag :type="activityTypeTag(row.type).type" size="medium" effect="dark">
               <span class="inline-flex items-center gap-1">
                 <AppIcon :name="activityTypeTag(row.type).icon" />
                 {{ activityTypeTag(row.type).label }}
