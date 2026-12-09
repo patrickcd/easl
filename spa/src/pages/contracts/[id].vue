@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { Download } from '@element-plus/icons-vue'
+
 import { easlwebApiContractsGetContract } from '~/client'
 import ActivityList from '~/components/activity/ActivityList.vue'
 import { useActivityFeed } from '~/composables/useActivityFeed'
@@ -72,41 +74,36 @@ watchEffect(() => {
   <el-skeleton v-else-if="loading" :rows="6" animated />
 
   <template v-else-if="contract">
-    <el-card shadow="never" header="Generate Word Report" class="mb-4">
-      <p class="text-ep-text-color-secondary mt-0">
-        Generate a quarterly monitoring report as a Word document.
-      </p>
-      <el-form label-position="top" @submit.prevent>
-        <div class="flex flex-wrap items-end gap-2">
-          <el-form-item label="Period Start" class="mb-0">
-            <el-date-picker
-              v-model="periodStart"
-              type="date"
-              value-format="YYYY-MM-DD"
-              placeholder="Period start"
-            />
-          </el-form-item>
-          <el-form-item label="Period End" class="mb-0">
-            <el-date-picker
-              v-model="periodEnd"
-              type="date"
-              value-format="YYYY-MM-DD"
-              placeholder="Period end"
-            />
-          </el-form-item>
-          <!-- Own form item so its bottom edge lines up with the pickers
-               (all three items share the same label/content/margin box). -->
-          <el-form-item class="mb-0">
-            <el-button
-              tag="a"
-              :href="reportUrl"
-              type="primary"
-              :disabled="!reportReady"
-            >
-              Generate Word Report
-            </el-button>
-          </el-form-item>
-        </div>
+    <el-card shadow="never" header="Quarterly Report">
+      <el-form :inline="true" @submit.prevent>
+	<el-form-item label="From:" class="mb-0">
+	  <el-date-picker
+	    v-model="periodStart"
+	    type="date"
+	    value-format="YYYY-MM-DD"
+	    placeholder="Period start"
+	  />
+	</el-form-item>
+	<el-form-item label="To:" class="mb-0">
+	  <el-date-picker
+	    v-model="periodEnd"
+	    type="date"
+	    value-format="YYYY-MM-DD"
+	    placeholder="Period end"
+	  />
+	</el-form-item>
+	<!-- Own form item so its bottom edge lines up with the pickers
+	     (all three items share the same label/content/margin box). -->
+	<el-form-item class="mb-0">
+	  <el-button
+	    :href="reportUrl"
+	    type="primary"
+	    :disabled="!reportReady"
+	    :icon="Download"
+	  >
+	    MS Word
+	  </el-button>
+	</el-form-item>
       </el-form>
     </el-card>
 
