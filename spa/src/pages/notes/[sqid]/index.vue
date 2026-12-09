@@ -64,47 +64,51 @@ const renderedContent = computed(() =>
   <el-skeleton v-else-if="loading" :rows="6" animated />
 
   <template v-else-if="note">
-    <el-card shadow="never" header="Case Note" class="mb-4">
-      <el-descriptions :column="1" border>
-        <el-descriptions-item label="Created by">
-          {{ note.author.full_name }}, {{ formatDateTime(note.timestamp) }}
-        </el-descriptions-item>
-        <el-descriptions-item label="Ref">
-          {{ note.sqid }}
-        </el-descriptions-item>
-        <el-descriptions-item label="Category">
-          <el-tag type="warning" size="small">
-            {{ noteCategoryLabel(note.category) }}
-          </el-tag>
-        </el-descriptions-item>
-      </el-descriptions>
-    </el-card>
+    <h3>Details</h3>
 
-    <el-card shadow="never" header="Notes" class="mb-4">
-      <el-tabs>
-        <el-tab-pane label="Rendered">
-          <!-- Content is sanitized markdown (see lib/markdown.ts). -->
-          <!-- eslint-disable-next-line vue/no-v-html -->
-          <div v-if="renderedContent" class="whitespace-pre-wrap" v-html="renderedContent" />
-          <el-text v-else type="info">
-            (no content)
-          </el-text>
-        </el-tab-pane>
-        <el-tab-pane label="Plain text">
-          <span class="whitespace-pre-wrap">{{ note.content }}</span>
-        </el-tab-pane>
-      </el-tabs>
-    </el-card>
+    <el-descriptions :column="1" border>
+      <el-descriptions-item label="Created by">
+        {{ note.author.full_name }}, {{ formatDateTime(note.timestamp) }}
+      </el-descriptions-item>
+      <el-descriptions-item label="Ref">
+        {{ note.sqid }}
+      </el-descriptions-item>
+      <el-descriptions-item label="Category">
+        <el-tag type="warning" size="small">
+          {{ noteCategoryLabel(note.category) }}
+        </el-tag>
+      </el-descriptions-item>
+    </el-descriptions>
 
-    <el-card v-if="note.clients?.length" shadow="never" header="Client(s)" class="mb-4">
+    <h3>Content</h3>
+
+    <el-tabs>
+      <el-tab-pane label="Rendered">
+        <!-- Content is sanitized markdown (see lib/markdown.ts). -->
+        <!-- eslint-disable-next-line vue/no-v-html -->
+        <div v-if="renderedContent" class="whitespace-pre-wrap" v-html="renderedContent" />
+        <el-text v-else type="info">
+          (no content)
+        </el-text>
+      </el-tab-pane>
+      <el-tab-pane label="Plain text">
+        <span class="whitespace-pre-wrap">{{ note.content }}</span>
+      </el-tab-pane>
+    </el-tabs>
+
+    <template v-if="note.clients?.length">
+      <h3>Client(s)</h3>
+
       <div v-for="client in note.clients ?? []" :key="client.id">
         <RouterLink :to="clientUrl(client.sqid)">
           {{ client.display_name }}
         </RouterLink>
       </div>
-    </el-card>
+    </template>
 
-    <el-card v-if="note.project" shadow="never" header="Project" class="mb-4">
+    <template v-if="note.project">
+      <h3>Project</h3>
+
       <el-descriptions :column="1" border>
         <el-descriptions-item label="Project">
           <RouterLink :to="projectUrl(note.project.id)">
@@ -118,9 +122,11 @@ const renderedContent = computed(() =>
           {{ projectInfo?.lead_practitioner?.full_name ?? '—' }}
         </el-descriptions-item>
       </el-descriptions>
-    </el-card>
+    </template>
 
-    <el-card v-if="note.task_record" shadow="never" header="Linked Task" class="mb-4">
+    <template v-if="note.task_record">
+      <h3>Linked Task</h3>
+
       <el-descriptions :column="1" border>
         <el-descriptions-item label="Ref">
           <RouterLink :to="`/tasks/${note.task_record.sqid}`">
@@ -143,13 +149,11 @@ const renderedContent = computed(() =>
           {{ sessionLabel(note.task_record.sessions_taken) }}
         </el-descriptions-item>
       </el-descriptions>
-    </el-card>
+    </template>
 
-    <el-card
-      v-if="note.attachments?.length"
-      shadow="never"
-      header="Attachments"
-    >
+    <template v-if="note.attachments?.length">
+      <h3>Attachments</h3>
+
       <el-table :data="note.attachments ?? []">
         <el-table-column prop="original_filename" label="Filename" min-width="200" />
         <el-table-column label="Description" min-width="160">
@@ -175,6 +179,6 @@ const renderedContent = computed(() =>
           </template>
         </el-table-column>
       </el-table>
-    </el-card>
+    </template>
   </template>
 </template>
