@@ -141,7 +141,7 @@ onMounted(() => {
       :remote-method="runSearch"
       :loading="searching"
       placeholder="Search by name or chain ID…"
-      class="w-full"
+      class="client-picker"
     >
       <el-option
         v-for="option in options"
@@ -188,3 +188,8 @@ onMounted(() => {
     </el-dialog>
   </div>
 </template>
+<style scoped>
+.client-picker{
+  width: 300px;
+}
+</style>

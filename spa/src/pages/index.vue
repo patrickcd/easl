@@ -99,22 +99,20 @@ async function cancelFilters() {
 
 <template>
   <section>
-    <h1 class="mb-4 mt-0 text-3xl font-semibold">
+    <h1>
       EASL
     </h1>
 
-    <el-row :gutter="16">
-      <el-col :xs="24" :md="12">
-        <el-button type="primary" :icon="Document" @click="router.push('/notes/new')">
-          New Case Note
-        </el-button>
-      </el-col>
-      <el-col :xs="24" :md="12">
-        <el-button type="primary" :icon="Timer" @click="router.push('/tasks/new')">
-          Log Task
-        </el-button>
-      </el-col>
-    </el-row>
+    <el-space style="margin-bottom: 2rem">
+      <el-button type="primary" :icon="Document" @click="router.push('/notes/new')">
+	New Case Note
+      </el-button>
+
+      <el-button type="primary" :icon="Timer" @click="router.push('/tasks/new')">
+	Log Task
+      </el-button>
+    </el-space>
+
 
     <el-card v-show="showPanel" class="mb-4" shadow="never">
       <el-form label-position="top" @submit.prevent="applyFilters">
