@@ -103,18 +103,18 @@ async function cancelFilters() {
       EASL
     </h1>
 
-    <el-row style="margin-bottom: 1.5rem" justify="space-evenly">
-      <el-col :span="6">
+    <el-row class="quick-actions" style="margin-bottom: 1.5rem" justify="space-evenly">
+      <el-col :span="6" :xs="24">
         <el-button type="info" :icon="Document" @click="router.push('/notes/new')">
           New Case Note
         </el-button>
       </el-col>
-      <el-col :span="6">
+      <el-col :span="6" :xs="24">
         <el-button type="info" :icon="Timer" @click="router.push('/tasks/new')">
           Log Task
         </el-button>
       </el-col>
-      <el-col :span="6">
+      <el-col :span="6" :xs="24">
         <!-- Django-served field app — plain link, not a router push. -->
         <el-button type="info" tag="a" :icon="Iphone" href="/field/">
           Mobile App
@@ -262,3 +262,16 @@ async function cancelFilters() {
     />
   </section>
 </template>
+
+<style scoped>
+/* Small screens: the three quick-action buttons stack full-width. */
+@media (max-width: 767px) {
+  .quick-actions .ep-col + .ep-col {
+    margin-top: 8px;
+  }
+
+  .quick-actions .ep-button {
+    width: 100%;
+  }
+}
+</style>
