@@ -113,6 +113,7 @@ const statusTag = computed(() =>
       :activities="activities"
       :loading="feedLoading"
       :error="feedError"
+      :current-client-sqid="route.params.sqid"
     />
   </template>
 </template>

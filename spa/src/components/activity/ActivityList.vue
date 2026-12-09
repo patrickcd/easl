@@ -8,6 +8,9 @@ defineProps<{
   error?: string
   /** Show the search-toggle button in the card header (Django: `toggle_search`). */
   toggleSearch?: boolean
+  /** Sqid of the client whose page the feed is shown on; that client is rendered as
+   *  plain text in the Clients column rather than a link back to the current page. */
+  currentClientSqid?: string
 }>()
 
 const emit = defineEmits<{ toggleSearch: [] }>()
@@ -62,9 +65,12 @@ const emit = defineEmits<{ toggleSearch: [] }>()
               type="info"
               class="mx-1"
             >
-              <RouterLink :to="clientUrl(item.sqid)">
+              <RouterLink v-if="item.sqid !== currentClientSqid" :to="clientUrl(item.sqid)">
                 {{ item.display_name }}
               </RouterLink>
+              <template v-else>
+                {{ item.display_name }}
+              </template>
             </el-tag>
           </template>
           <span v-else>No clients</span>
