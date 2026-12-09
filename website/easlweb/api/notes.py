@@ -1,13 +1,22 @@
 """Case Note CRUD endpoints."""
 
+from auditlog.models import LogEntry
+from django.core.exceptions import ObjectDoesNotExist, ValidationError
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
+from django.utils.text import capfirst
 from ninja import Query, Router, Schema
 
 from easlweb.models import CaseNote
 from easlweb.reports.casenote_report import generate_casenote_document
 
-from .schemas import CaseNoteIn, CaseNoteOut, ContentUpdate
+from .schemas import (
+    CaseNoteHistoryChange,
+    CaseNoteHistoryEntry,
+    CaseNoteIn,
+    CaseNoteOut,
+    ContentUpdate,
+)
 from .tasks import _task_to_dict
 
 router = Router()
@@ -110,6 +119,133 @@ def export_note(request, note_id: str):
         filename=filename,
         content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     )
+
+
+# --- Change history (django-auditlog) ----------------------------------------
+
+_ACTION_LABELS = {
+    LogEntry.Action.CREATE: "created",
+    LogEntry.Action.UPDATE: "updated",
+    LogEntry.Action.DELETE: "deleted",
+    LogEntry.Action.ACCESS: "accessed",
+}
+
+_M2M_VERBS = {"add": "Added", "delete": "Removed", "clear": "Cleared"}
+
+# Bookkeeping fields no longer tracked (see models.py) — also hidden from
+# entries logged before the registration was tightened.
+_HIDDEN_FIELDS = {
+    "id",
+    "sqid",
+    "timestamp",
+    "last_updated_at",
+    "last_updated_by",
+    "polymorphic_ctype",
+}
+
+
+def _field_label(model, field_name: str) -> str:
+    try:
+        return str(capfirst(model._meta.get_field(field_name).verbose_name))
+    except Exception:
+        return field_name
+
+
+def _display_value(field, value: str) -> str | None:
+    """Human-readable rendering of one auditlog diff value.
+
+    auditlog stores missing values as "None" — surfaced to clients as null.
+    Choice fields are shown as their label, foreign keys as the string
+    representation of the related object.
+    """
+    if value in ("None", ""):
+        return None
+    if getattr(field, "choices", None):
+        return dict(field.choices).get(value, value)
+    if field.get_internal_type() in ("ForeignKey", "OneToOneField"):
+        try:
+            return str(field.related_model._default_manager.get(pk=value))
+        except (ObjectDoesNotExist, ValidationError, TypeError, ValueError):
+            return value
+    return value
+
+
+def _history_changes(entry: LogEntry) -> list[dict]:
+    """Flatten one auditlog entry into displayable per-field changes."""
+    raw = entry.changes_dict
+    if not raw:
+        return []
+    model = entry.content_type.model_class()
+    changes = []
+    for field_name, values in raw.items():
+        if field_name in _HIDDEN_FIELDS:
+            continue
+        if isinstance(values, dict) and values.get("type") == "m2m":
+            objects = ", ".join(values.get("objects", []))
+            verb = _M2M_VERBS.get(values.get("operation", ""), "Changed")
+            changes.append(
+                {
+                    "field": _field_label(model, field_name),
+                    "old": None,
+                    "new": f"{verb} {objects}".strip(),
+                }
+            )
+            continue
+        if not (isinstance(values, (list, tuple)) and len(values) == 2):
+            continue
+        try:
+            field = model._meta.get_field(field_name)
+        except Exception:
+            field = None
+        old, new = values
+        changes.append(
+            {
+                "field": (
+                    _field_label(model, field_name)
+                    if field is not None
+                    else field_name
+                ),
+                "old": _display_value(field, old) if field else old,
+                "new": _display_value(field, new) if field else new,
+            }
+        )
+    return changes
+
+
+def _history_entry_to_dict(entry: LogEntry) -> dict:
+    actor = entry.actor
+    return {
+        "id": entry.id,
+        "timestamp": entry.timestamp,
+        "action": _ACTION_LABELS.get(entry.action, "updated"),
+        "actor": (
+            {
+                "id": actor.id,
+                "username": actor.username,
+                "full_name": actor.get_full_name() or actor.username,
+            }
+            if actor
+            else None
+        ),
+        "remote_addr": entry.remote_addr,
+        "changes": _history_changes(entry),
+    }
+
+
+@router.get("/{note_id}/history/", response=list[CaseNoteHistoryEntry])
+def note_history(request, note_id: str):
+    """Change history for a case note, newest first.
+
+    Read access matches the note detail endpoint: any authenticated user
+    may view the history of any note.
+    """
+    note = get_object_or_404(CaseNote, sqid=note_id)
+    entries = (
+        LogEntry.objects.get_for_object(note)
+        .select_related("actor")
+        .order_by("-timestamp", "-id")
+    )
+    return [_history_entry_to_dict(e) for e in entries]
 
 
 @router.post("", response=CaseNoteOut)

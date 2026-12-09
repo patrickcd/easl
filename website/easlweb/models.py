@@ -1,4 +1,6 @@
+from auditlog.models import LogEntry
 from auditlog.registry import auditlog
+from auditlog.signals import pre_log
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 from django.utils import timezone
@@ -279,6 +281,52 @@ class CaseNoteAttachment(models.Model):
         return self.original_filename
 
 
-auditlog.register(CaseNote)
+# Track only the user-meaningful CaseNote fields: internal bookkeeping
+# (id, sqid, timestamp, last_updated_*) would otherwise show up in every
+# change record, duplicating what LogEntry.actor/timestamp already say.
+# m2m links are tracked so that editing only the linked clients still
+# produces a history entry.
+auditlog.register(
+    CaseNote,
+    include_fields=["author", "category", "content", "project", "task_record"],
+    m2m_fields=["clients", "contributors"],
+)
 auditlog.register(CaseNoteAttachment)
 auditlog.register(TaskRecord)
+
+
+def _note_update_is_substantive(instance) -> bool:
+    """True when a CaseNote UPDATE is worth a log entry.
+
+    A change is substantive when any user-defined field changed, or when
+    the content changed beyond leading/trailing whitespace.  Bookkeeping
+    changes (last_updated_*) are unsubstantive by definition — and are
+    not tracked anyway (see the registration above).
+    """
+    # Connected to pre_save, so the database still holds the old row.
+    old = CaseNote.objects.filter(pk=instance.pk).first()
+    if old is None:
+        return True
+    return (
+        old.category != instance.category
+        or old.author_id != instance.author_id
+        or old.project_id != instance.project_id
+        or old.task_record_id != instance.task_record_id
+        or old.content.strip() != instance.content.strip()
+    )
+
+
+def _suppress_unsubstantive_note_updates(sender, instance, action, **kwargs):
+    """pre_log receiver: returning False cancels the LogEntry (auditlog
+    skips entries whose pre_log receivers return False)."""
+    if action == LogEntry.Action.UPDATE and not _note_update_is_substantive(
+        instance
+    ):
+        return False
+
+
+pre_log.connect(
+    _suppress_unsubstantive_note_updates,
+    sender=CaseNote,
+    dispatch_uid="easlweb.suppress_unsubstantive_note_updates",
+)

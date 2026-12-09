@@ -43,6 +43,15 @@ const clientIds = ref<number[]>([])
 const initialClients = ref<Array<{ id: number, display_name: string }>>([])
 const hydrated = ref(false)
 
+// Snapshot of the note as loaded, to detect user-defined field changes
+// (only Save persists those — auto-save covers the content only).
+const initialForm = reactive({
+  projectId: null as number | null,
+  taskRecordId: null as number | null,
+  category: '',
+  clientIds: [] as number[],
+})
+
 // Auto-save state, declared before the hydration watch below.
 const AUTO_SAVE_MS = 2000
 const saveStatus = ref<'' | 'saving' | 'saved' | 'error'>('')
@@ -61,6 +70,10 @@ watch(note, (loaded) => {
     id: client.id,
     display_name: client.display_name,
   }))
+  initialForm.projectId = form.projectId
+  initialForm.taskRecordId = form.taskRecordId
+  initialForm.category = form.category
+  initialForm.clientIds = [...clientIds.value]
   hydrated.value = true
 }, { once: true })
 
@@ -97,6 +110,20 @@ watch(() => form.content, (content) => {
   void saveContent()
 })
 
+function sameIds(a: number[], b: number[]) {
+  return a.length === b.length && b.every(id => a.includes(id))
+}
+
+// True while there are changes auto-save has not persisted yet: pending
+// content edits, or user-defined field changes (which only Save persists).
+const hasUnsavedChanges = computed(() =>
+  form.content !== lastSavedContent.value
+  || form.category !== initialForm.category
+  || form.projectId !== initialForm.projectId
+  || form.taskRecordId !== initialForm.taskRecordId
+  || !sameIds(clientIds.value, initialForm.clientIds),
+)
+
 const saveStatusLabel = computed(() => {
   switch (saveStatus.value) {
     case 'saving':
@@ -116,6 +143,11 @@ const submitting = ref(false)
 const submitError = ref('')
 
 async function save() {
+  if (!hasUnsavedChanges.value) {
+    // Auto-save already persisted the current state — nothing to submit.
+    void router.push(`/notes/${noteSqid}`)
+    return
+  }
   try {
     await formRef.value?.validate()
   }
@@ -278,7 +310,12 @@ async function save() {
       <el-button :disabled="submitting" @click="router.push(`/notes/${noteSqid}`)">
         Cancel
       </el-button>
-      <el-button type="primary" native-type="submit" :loading="submitting">
+      <el-button
+        type="primary"
+        native-type="submit"
+        :loading="submitting"
+        :disabled="!hasUnsavedChanges"
+      >
         Save Changes
       </el-button>
     </div>

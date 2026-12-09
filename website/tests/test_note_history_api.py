@@ -1,0 +1,163 @@
+"""Tests for the case note change-history endpoint.
+
+GET /api/case-notes/{sqid}/history/ serves django-auditlog LogEntries in a
+display-friendly shape for the SPA's change-history panel.
+"""
+
+import json
+
+import pytest
+from django.test import Client as DjangoClient
+from easlweb.models import CaseNote, Client, User
+
+pytestmark = pytest.mark.django_db
+
+API = "/api/case-notes/"
+
+
+def _get_history(user, note_sqid):
+    http = DjangoClient()
+    http.force_login(user)
+    return http.get(f"{API}{note_sqid}/history/")
+
+
+def _patch_note(user, note_sqid, payload, path=""):
+    http = DjangoClient()
+    http.force_login(user)
+    return http.patch(
+        f"{API}{note_sqid}/{path}",
+        data=json.dumps(payload),
+        content_type="application/json",
+    )
+
+
+# ---------------------------------------------------------------------------
+# Access
+# ---------------------------------------------------------------------------
+
+
+def test_history_requires_authentication(case_note):
+    response = DjangoClient().get(f"{API}{case_note.sqid}/history/")
+    assert response.status_code == 401
+
+
+def test_history_unknown_sqid(user):
+    response = _get_history(user, "nosuchsqid")
+    assert response.status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# Create entry
+# ---------------------------------------------------------------------------
+
+
+def test_creation_entry_lists_initial_values(user, project, case_note):
+    """The CREATE entry carries initial values with human-readable labels;
+    internal bookkeeping fields (id, sqid, timestamps) are not tracked."""
+    entries = _get_history(user, case_note.sqid).json()
+    created = [e for e in entries if e["action"] == "created"]
+    assert len(created) == 1
+
+    changes = {c["field"]: c for c in created[0]["changes"]}
+    assert changes["Category"]["new"] == "Clinical / Psychiatric"
+    assert changes["Content"]["new"].startswith("# Assessment")
+    assert changes["Project"]["new"] == "Street Outreach Service"
+    assert changes["Author"]["new"] == str(user)
+    assert "Timestamp" not in changes
+    assert "Sqid" not in changes
+    assert "Id" not in changes
+    # Created via ORM without request context → no actor recorded
+    assert created[0]["actor"] is None
+
+
+def test_clients_link_edit_is_logged(user, case_note):
+    """m2m-only edits produce a history entry (previously invisible)."""
+    entries = _get_history(user, case_note.sqid).json()
+    # The case_note fixture links one client → newest entry is the m2m change
+    assert entries[0]["action"] == "updated"
+    assert entries[0]["changes"][0]["field"] == "Clients"
+    assert entries[0]["changes"][0]["new"].startswith("Added John Doe")
+
+
+# ---------------------------------------------------------------------------
+# Update entries
+# ---------------------------------------------------------------------------
+
+
+def test_update_attributed_to_editor(user, case_note):
+    response = _patch_note(
+        user, case_note.sqid, {"content": "Revised assessment"}, path="content/"
+    )
+    assert response.status_code == 200
+
+    entries = _get_history(user, case_note.sqid).json()
+    latest = entries[0]
+    assert latest["action"] == "updated"
+    assert latest["actor"]["username"] == user.username
+
+    change = latest["changes"][0]
+    assert change["field"] == "Content"
+    assert change["new"] == "Revised assessment"
+    assert change["old"].startswith("# Assessment")
+
+
+def test_m2m_add_and_remove_logged(user, case_note):
+    jane = Client.objects.create(first_name="Jane", last_name="Roe")
+    response = _patch_note(
+        user,
+        case_note.sqid,
+        {
+            "category": "GENERAL",
+            "content": case_note.content,
+            "client_ids": [jane.id],
+        },
+    )
+    assert response.status_code == 200
+
+    entries = _get_history(user, case_note.sqid).json()
+    phrases = [
+        c[key] for e in entries for c in e["changes"] if c["field"] == "Clients"
+        for key in ("old", "new")
+        if c[key]
+    ]
+    assert any(p.startswith("Added Jane Roe") for p in phrases)
+    assert any(p.startswith("Removed John Doe") for p in phrases)
+
+
+def test_bookkeeping_fields_hidden_from_legacy_entries(user, case_note):
+    """Entries logged before the registration was tightened stored diffs for
+    id/sqid/timestamp etc. — the endpoint must still hide them."""
+    from auditlog.models import LogEntry
+    from django.contrib.contenttypes.models import ContentType
+
+    LogEntry.objects.create(
+        content_type=ContentType.objects.get_for_model(CaseNote),
+        object_pk=str(case_note.pk),
+        object_id=case_note.pk,
+        object_repr=str(case_note),
+        action=LogEntry.Action.UPDATE,
+        changes={
+            "id": ["1", "2"],
+            "sqid": ["aaaa", "bbbb"],
+            "timestamp": ["2024-01-01T00:00:00+00:00", "2024-01-02T00:00:00+00:00"],
+            "content": ["old", "new"],
+        },
+    )
+
+    entries = _get_history(user, case_note.sqid).json()
+    fields = {c["field"] for e in entries for c in e["changes"]}
+    assert "Content" in fields
+    assert "Id" not in fields
+    assert "Sqid" not in fields
+    assert "Timestamp" not in fields
+
+
+# ---------------------------------------------------------------------------
+# Ordering
+# ---------------------------------------------------------------------------
+
+
+def test_newest_first_ordering(user, case_note):
+    entries = _get_history(user, case_note.sqid).json()
+    timestamps = [e["timestamp"] for e in entries]
+    assert timestamps == sorted(timestamps, reverse=True)

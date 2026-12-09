@@ -193,3 +193,27 @@ class CaseNoteIn(Schema):
     task_record_id: int | None = None
     category: str
     content: str
+
+
+# --- CaseNote change history (django-auditlog) ---
+
+
+class CaseNoteHistoryChange(Schema):
+    """A single field change within a history entry.
+
+    For m2m link changes old/new carry a phrase instead
+    (e.g. new="Added Jane Doe").
+    """
+
+    field: str
+    old: str | None = None
+    new: str | None = None
+
+
+class CaseNoteHistoryEntry(Schema):
+    id: int
+    timestamp: datetime
+    action: str  # created | updated | deleted | accessed
+    actor: UserRef | None = None
+    remote_addr: str | None = None
+    changes: list[CaseNoteHistoryChange] = []

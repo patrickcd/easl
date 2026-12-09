@@ -830,6 +830,45 @@
         ]
       }
     },
+    "/api/case-notes/{note_id}/history/": {
+      "get": {
+        "operationId": "easlweb_api_notes_note_history",
+        "summary": "Note History",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "note_id",
+            "schema": {
+              "title": "Note Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CaseNoteHistoryEntry"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "Change history for a case note, newest first.\n\nRead access matches the note detail endpoint: any authenticated user\nmay view the history of any note.",
+        "security": [
+          {
+            "EasyAuth": []
+          }
+        ]
+      }
+    },
     "/api/case-notes/{note_id}/content/": {
       "patch": {
         "operationId": "easlweb_api_notes_update_note_content",
@@ -2872,6 +2911,95 @@
           "content"
         ],
         "title": "CaseNoteIn",
+        "type": "object"
+      },
+      "CaseNoteHistoryChange": {
+        "description": "A single field change within a history entry.\n\nFor m2m link changes old/new carry a phrase instead\n(e.g. new=\"Added Jane Doe\").",
+        "properties": {
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "old": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Old"
+          },
+          "new": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New"
+          }
+        },
+        "required": [
+          "field"
+        ],
+        "title": "CaseNoteHistoryChange",
+        "type": "object"
+      },
+      "CaseNoteHistoryEntry": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "actor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "remote_addr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remote Addr"
+          },
+          "changes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CaseNoteHistoryChange"
+            },
+            "title": "Changes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "timestamp",
+          "action"
+        ],
+        "title": "CaseNoteHistoryEntry",
         "type": "object"
       },
       "ContentUpdate": {
