@@ -11,12 +11,16 @@ router = Router()
 
 
 def _contract_to_dict(contract: Contract) -> dict:
+    # .all()/sorted() reuse the prefetch_related cache; .count()/.order_by()
+    # on the manager would issue a query per contract.
+    projects = sorted(contract.projects.all(), key=lambda p: p.name)
     return {
         "id": contract.id,
         "name": contract.name,
         "expectations": contract.expectations,
         "is_gla_contract": contract.is_gla_contract,
-        "project_count": contract.projects.count(),
+        "project_count": len(projects),
+        "projects": [{"id": p.id, "name": p.name} for p in projects],
     }
 
 

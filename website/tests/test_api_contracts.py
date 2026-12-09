@@ -2,7 +2,7 @@
 
 import pytest
 from django.test import Client as DjangoClient
-from easlweb.models import Contract
+from easlweb.models import Contract, Project
 
 pytestmark = pytest.mark.django_db
 
@@ -33,13 +33,18 @@ def test_contract_list_ordered_by_name(user, contract):
 
 
 def test_contract_list_includes_project_count(user, contract, project):
+    Project.objects.create(name="Aftercare", contract=contract)  # sorts first
     response = _client_for(user).get("/api/contracts/")
     assert response.status_code == 200
     body = response.json()
     entry = next(c for c in body if c["id"] == contract.id)
-    assert entry["project_count"] == 1
+    assert entry["project_count"] == 2
     assert entry["is_gla_contract"] is False
     assert entry["expectations"] == "Annual targets"
+    assert entry["projects"] == [
+        {"id": entry["projects"][0]["id"], "name": "Aftercare"},
+        {"id": project.id, "name": "Street Outreach Service"},
+    ]
 
 
 def test_contract_detail(user, contract, project):
@@ -49,6 +54,9 @@ def test_contract_detail(user, contract, project):
     assert body["id"] == contract.id
     assert body["name"] == contract.name
     assert body["project_count"] == 1
+    assert body["projects"] == [
+        {"id": project.id, "name": "Street Outreach Service"}
+    ]
 
 
 def test_contract_detail_unknown_id(user):

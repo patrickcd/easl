@@ -2069,6 +2069,14 @@
           "project_count": {
             "title": "Project Count",
             "type": "integer"
+          },
+          "projects": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProjectRef"
+            },
+            "title": "Projects",
+            "type": "array"
           }
         },
         "required": [

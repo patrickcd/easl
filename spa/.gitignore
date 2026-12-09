@@ -11,3 +11,6 @@ yarn.lock
 package-lock.json
 
 *.log
+
+# vue-tsc incremental build info
+tsconfig.tsbuildinfo

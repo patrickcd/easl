@@ -76,6 +76,8 @@ class ContractOut(Schema):
     expectations: str | None = None
     is_gla_contract: bool
     project_count: int
+    # Referenced by the SPA contract page's project list.
+    projects: list[ProjectRef] = []
 
 
 # --- Client schemas ---

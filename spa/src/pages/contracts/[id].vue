@@ -7,7 +7,7 @@ import { easlwebApiContractsGetContract } from '~/client'
 import ActivityList from '~/components/activity/ActivityList.vue'
 import { useActivityFeed } from '~/composables/useActivityFeed'
 import { useDetail } from '~/composables/useDetail'
-import { DEFAULT_ACTIVITY_FILTERS } from '~/lib/activity'
+import { DEFAULT_ACTIVITY_FILTERS, projectUrl } from '~/lib/activity'
 
 const route = useRoute('/contracts/[id]')
 const router = useRouter()
@@ -103,6 +103,21 @@ watchEffect(() => {
           </el-button>
         </el-form-item>
       </el-form>
+    </el-card>
+
+    <el-card shadow="never" header="Projects">
+      <el-table
+        :data="contract.projects ?? []"
+        empty-text="No projects are linked to this contract."
+      >
+        <el-table-column label="Project" min-width="220">
+          <template #default="{ row }">
+            <RouterLink :to="projectUrl(row.id)">
+              {{ row.name }}
+            </RouterLink>
+          </template>
+        </el-table-column>
+      </el-table>
     </el-card>
 
     <ActivityList
