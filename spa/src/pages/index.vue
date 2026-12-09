@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ActivityType } from '~/lib/activity'
-import { Document, Timer } from '@element-plus/icons-vue'
+import { Document, Timer, IPhone } from '@element-plus/icons-vue'
 import { storeToRefs } from 'pinia'
 import { onMounted, reactive, ref } from 'vue'
 import { onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
@@ -103,25 +103,32 @@ async function cancelFilters() {
       EASL
     </h1>
 
-    <el-space style="margin-bottom: 2rem">
-      <el-button type="primary" :icon="Document" @click="router.push('/notes/new')">
-        New Case Note
-      </el-button>
-
-      <el-button type="primary" :icon="Timer" @click="router.push('/tasks/new')">
-        Log Task
-      </el-button>
-    </el-space>
-
-    <!-- Always visible: tells users straight away that the feed defaults
-         to their own records (mode=all in the URL when unchecked). -->
-    <el-checkbox
-      :model-value="filters.mine"
-      style="margin-bottom: 0.5rem"
-      @update:model-value="setMine"
-    >
-      My Activity
-    </el-checkbox>
+    <el-row class="row-bg" style="margin-bottom: 1rem">
+      <el-col :span="7">
+        <el-button type="primary" :icon="Document" @click="router.push('/notes/new')">
+          New Case Note
+        </el-button>
+      </el-col>
+      <el-col :span="7">
+        <el-button type="primary" :icon="Timer" @click="router.push('/tasks/new')">
+          Log Task
+        </el-button>
+      </el-col>
+      <el-col :span="7">
+        <el-button type="primary" :icon="IPhone" @click="router.push('/tasks/new')">
+          Mobile App
+        </el-button>
+      </el-col>
+      <el-col :span="3">
+        <el-checkbox
+          :model-value="filters.mine"
+          style="margin-bottom: 0.5rem"
+          @update:model-value="setMine"
+        >
+          My Activity
+        </el-checkbox>
+      </el-col>
+    </el-row>
 
     <el-card v-show="showPanel" class="mb-4" shadow="never">
       <el-form label-position="top" @submit.prevent="applyFilters">
