@@ -1,0 +1,90 @@
+{% extends "admin/base_site.html" %}
+
+{% block extrastyle %}
+  {{ block.super }}
+  <style>
+    .merge-choice { margin: 4px 0; }
+    .merge-field { margin-bottom: 1.4em; }
+    .merge-field h3 { margin: 0 0 4px; font-size: 0.8125rem; }
+  </style>
+{% endblock %}
+
+{% block breadcrumbs %}
+  <div class="breadcrumbs">
+    <a href="{% url 'admin:index' %}">Home</a>
+    &rsaquo; <a href="{% url 'admin:easlweb_client_changelist' %}">Clients</a>
+    &rsaquo; Merge duplicates
+  </div>
+{% endblock %}
+
+{% block content %}
+  <p>
+    Review the selected records below, choose which one survives, and settle
+    any fields whose values differ. All task records and case notes currently
+    linked to the other records will be re-linked to the surviving record,
+    which is then <strong>permanently deleted</strong>. This cannot be undone.
+  </p>
+
+  <form method="post" action="">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+
+    <fieldset class="module aligned">
+      <h2>Surviving record</h2>
+      {% for radio in form.primary %}
+        <div class="merge-choice">
+          {{ radio.tag }}
+          <label for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label>
+        </div>
+      {% endfor %}
+      {{ form.primary.errors }}
+    </fieldset>
+
+    {% if form.fields|length > 1 %}
+      <fieldset class="module aligned">
+        <h2>Conflicting field values</h2>
+        {% for field in form %}
+          {% if field.name != "primary" %}
+            <div class="merge-field">
+              <h3>{{ field.label }}</h3>
+              {% for radio in field %}
+                <div class="merge-choice">
+                  {{ radio.tag }}
+                  <label for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label>
+                </div>
+              {% endfor %}
+              {{ field.errors }}
+            </div>
+          {% endif %}
+        {% endfor %}
+      </fieldset>
+    {% endif %}
+
+    <fieldset class="module">
+      <h2>Full comparison</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Field</th>
+            {% for c in clients %}
+              <th>{{ c }} <small>[{{ c.sqid }}]</small></th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in comparison %}
+            <tr>
+              <th>{{ row.label }}</th>
+              {% for value in row.values %}<td>{{ value }}</td>{% endfor %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </fieldset>
+
+    <div class="submit-row">
+      <input type="submit" value="Merge records" class="default" />
+      <a href="{% url 'admin:easlweb_client_changelist' %}" class="button cancel-link">Cancel</a>
+    </div>
+  </form>
+{% endblock %}

@@ -36,7 +36,7 @@ Contract → Project → Target        (funding / KPI context)
        User (staff)  User (author)   (project FK on CaseNote)
 ```
 
-- `Client` supports aliases, progressive identity confirmation, and duplicate merging (TODO).
+- `Client` supports aliases, progressive identity confirmation, and duplicate merging (via the Django admin, see "Merging duplicate clients" below).
 - `TaskRecord` → `clients` is **ManyToMany** (supports project-level tasks with zero, one, or many clients).
 - `CaseNote` → `clients` is **ManyToMany** and links to an optional `Project` (supports project-wide notes with zero, one, or many clients).
 - `CaseNote` has `CaseNoteAttachment` (separate model, future-proofed for SharePoint/Azure Blob).
@@ -118,6 +118,17 @@ catch-all, wired in `urls.py`.
 ### Adding API endpoints
 
 Add a new router module in `website/easlweb/api/` (see `tasks.py` / `notes.py` for patterns), register it in `website/easlweb/api/__init__.py`, and update `openapi.json` for the SPA.
+
+### Merging duplicate clients
+
+The admin (`/easldb/`) has a **"Merge selected clients"** action: select two or
+more duplicate records in the client changelist, then on the intermediate page
+pick which record survives and which value wins for every conflicting field
+(non-blank values are pre-selected so data is never lost to a blank). On
+confirm, all task records and case notes are re-linked to the surviving
+record, the duplicates are deleted, and the merge is written to the admin
+history (`LogEntry`) of every record involved. The logic lives in
+`easlweb/merging.py` (`merge_clients` service + `ClientMergeForm`).
 
 ### File attachments
 
