@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { Download } from '@element-plus/icons-vue'
-import { computed } from 'vue'
+import { Clock, Download } from '@element-plus/icons-vue'
+import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { easlwebApiNotesGetNote } from '~/client'
 import { useDetail } from '~/composables/useDetail'
@@ -37,6 +37,8 @@ const projectInfo = computed(() =>
 const renderedContent = computed(() =>
   note.value?.content ? renderMarkdown(note.value.content) : '',
 )
+
+const showHistory = ref(false)
 </script>
 
 <template>
@@ -59,6 +61,13 @@ const renderedContent = computed(() =>
       <el-button @click="router.push(`/notes/${route.params.sqid}/edit`)">
         Edit
       </el-button>
+      <!-- Icon-only keeps the header row within phone widths. -->
+      <el-button
+        :icon="Clock"
+        title="Change history"
+        aria-label="Change history"
+        @click="showHistory = true"
+      />
     </template>
   </el-page-header>
 
@@ -184,6 +193,8 @@ const renderedContent = computed(() =>
       </el-table>
     </template>
   </template>
+
+  <NoteHistoryDrawer v-model="showHistory" :note-sqid="route.params.sqid" />
 </template>
 
 <style scoped>
