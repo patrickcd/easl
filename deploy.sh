@@ -9,6 +9,10 @@
 #   ./deploy.sh <git-sha>  # deploy a specific commit
 #
 # Deployed commit = whatever ~/projects/easl 'main' is reset to.
+#
+# NOTE: the CI deploy job executes this file as it already exists on the
+# VPS — the *previously* deployed copy. Changes made here only take effect
+# from the deploy after the one that merges them.
 
 set -euo pipefail
 
@@ -29,6 +33,7 @@ git reset --hard "$SHA"
 # on every deploy.
 export VITE_BUILD_ID="$(git rev-parse --short=12 HEAD)"
 echo "$VITE_BUILD_ID" > .build-id
+echo "==> Build id: $VITE_BUILD_ID"
 
 # non-interactive SSH sessions have a minimal PATH: pin uv, pnpm and node
 # explicitly. No nvm/system node on this box; node comes from pi's managed
