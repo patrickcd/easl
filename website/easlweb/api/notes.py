@@ -1,7 +1,11 @@
 """Case Note CRUD endpoints."""
 
 from auditlog.models import LogEntry
-from django.core.exceptions import ObjectDoesNotExist, ValidationError
+from django.core.exceptions import (
+    FieldDoesNotExist,
+    ObjectDoesNotExist,
+    ValidationError,
+)
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from django.utils.text import capfirst
@@ -144,7 +148,8 @@ _HIDDEN_FIELDS = {
 def _field_label(model, field_name: str) -> str:
     try:
         return str(capfirst(model._meta.get_field(field_name).verbose_name))
-    except Exception:
+    except (AttributeError, FieldDoesNotExist):
+        # AttributeError: stale content_type (model class is None)
         return field_name
 
 
@@ -162,7 +167,7 @@ def _display_value(field, value: str) -> str | None:
     if field.get_internal_type() in ("ForeignKey", "OneToOneField"):
         try:
             return str(field.related_model._default_manager.get(pk=value))
-        except ObjectDoesNotExist, ValidationError, TypeError, ValueError:
+        except (ObjectDoesNotExist, ValidationError, TypeError, ValueError):
             return value
     return value
 
@@ -192,7 +197,8 @@ def _history_changes(entry: LogEntry) -> list[dict]:
             continue
         try:
             field = model._meta.get_field(field_name)
-        except Exception:
+        except (AttributeError, FieldDoesNotExist):
+            # AttributeError: stale content_type (model class is None)
             field = None
         old, new = values
         changes.append(

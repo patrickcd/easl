@@ -42,7 +42,7 @@ class ActivityOut(Schema):
     timestamp: datetime
     summary: str
     actor: str
-    related_items: list[RelatedItemOut] = []
+    related_items: list[RelatedItemOut] = Field(default_factory=list)
 
 
 def _activity_to_dict(activity: NormalizedActivity) -> dict:
