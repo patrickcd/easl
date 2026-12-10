@@ -121,6 +121,22 @@ function progressStatus(pct: number): 'success' | 'warning' | undefined {
       </el-form-item>
     </el-form>
 
+    <el-alert type="info" :closable="false" show-icon class="mb-4">
+      <template #title>
+        How Target Progress is calculated
+      </template>
+      <div>
+        The From and To dates define an inclusive reporting period.
+        <strong>Target (period)</strong> is the original target value prorated
+        for the dates in the target window that overlap From–To, using both
+        the start and end dates. <strong>Delivered</strong> is the number of
+        Task Records dated within From–To for the project (each Task Record
+        counts once; session counts are not used). Progress is
+        Delivered ÷ Target (period) × 100. Only targets whose own start and
+        end dates overlap From–To are shown.
+      </div>
+    </el-alert>
+
     <el-alert v-if="error" type="error" :title="error" :closable="false" />
     <el-skeleton v-else-if="loading" :rows="4" animated />
 
