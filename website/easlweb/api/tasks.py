@@ -27,7 +27,8 @@ def _task_to_dict(task: TaskRecord) -> dict:
             "name": task.project.name,
         },
         "clients": [
-            {"id": c.id, "display_name": c.display_name} for c in task.clients.all()
+            {"id": c.id, "sqid": c.sqid, "display_name": c.display_name}
+            for c in task.clients.all()
         ],
         "staff": {
             "id": task.staff_id,

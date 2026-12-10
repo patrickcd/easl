@@ -1,6 +1,7 @@
 import random
 from datetime import timedelta
 
+from auditlog.context import disable_auditlog
 from django.core.management.base import BaseCommand
 from django.db import transaction
 from django.utils import timezone
@@ -33,25 +34,28 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
-        fake = Faker()
+        # Seeding is fixture data, not user activity: don't flood the audit
+        # log with actor-less entries for every created/deleted row.
+        with disable_auditlog():
+            fake = Faker()
 
-        if options["clear"]:
-            self._clear_database(keep_users=options["keep_users"])
+            if options["clear"]:
+                self._clear_database(keep_users=options["keep_users"])
 
-        self.stdout.write("Generating dummy data... This may take a moment.")
+            self.stdout.write("Generating dummy data... This may take a moment.")
 
-        boroughs = self._create_boroughs(fake)
-        contracts = self._create_contracts(fake)
-        users = self._create_users(fake)
-        projects = self._create_projects(fake, contracts, users)
-        self._create_targets(fake, projects)
-        clients = self._create_clients(fake, boroughs)
-        task_records = self._create_task_records(fake, clients, projects, users)
-        self._create_case_notes(fake, task_records, clients, users, projects)
+            boroughs = self._create_boroughs(fake)
+            contracts = self._create_contracts(fake)
+            users = self._create_users(fake)
+            projects = self._create_projects(fake, contracts, users)
+            self._create_targets(fake, projects)
+            clients = self._create_clients(fake, boroughs)
+            task_records = self._create_task_records(fake, clients, projects, users)
+            self._create_case_notes(fake, task_records, clients, users, projects)
 
-        self.stdout.write(
-            self.style.SUCCESS("Successfully populated database with dummy data.")
-        )
+            self.stdout.write(
+                self.style.SUCCESS("Successfully populated database with dummy data.")
+            )
 
     def _clear_database(self, keep_users=False):
         with transaction.atomic():

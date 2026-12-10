@@ -1,0 +1,16 @@
+// only scss variables
+
+$--colors: (
+  'primary': (
+    'base': #14b8a6,
+    // teal-500
+  ),
+  'info': (
+    'base': #818cf8,
+    // indigo-400 — #353270 is unreadable on dark backgrounds
+  ),
+);
+
+@forward 'element-plus/theme-chalk/src/dark/var.scss' with (
+  $colors: $--colors
+);

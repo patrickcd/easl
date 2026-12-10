@@ -18,11 +18,7 @@ staticfiles
 node_modules
 .python-version
 .vscode
-dashboard/openapi.json
-mobile/openapi.json
 openapi.json
 
 # Generated hey-api client libraries (regenerate with ./sync-api.sh)
-mobile/src/client/
-dashboard/src/client/
 spa/src/client/

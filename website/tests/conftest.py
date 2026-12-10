@@ -22,6 +22,7 @@ from easlweb.models import (
 # Django settings overrides
 # ---------------------------------------------------------------------------
 
+
 @pytest.fixture(autouse=True)
 def media_root(tmp_path):
     """Provide a temporary media root for all tests."""
@@ -31,9 +32,31 @@ def media_root(tmp_path):
         yield media_dir
 
 
+@pytest.fixture(autouse=True)
+def plain_static_storage():
+    """Use plain static storage in tests.
+
+    The production CompressedManifestStaticFilesStorage requires a collected
+    STATIC_ROOT (manifest), which CI's fresh checkout doesn't have. Pages are
+    still rendered with {% static %} URLs, just without manifest hashing.
+    """
+    with override_settings(
+        STORAGES={
+            "default": {
+                "BACKEND": "django.core.files.storage.FileSystemStorage",
+            },
+            "staticfiles": {
+                "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+            },
+        }
+    ):
+        yield
+
+
 # ---------------------------------------------------------------------------
 # Lookup table fixtures
 # ---------------------------------------------------------------------------
+
 
 @pytest.fixture
 def borough():
@@ -42,7 +65,9 @@ def borough():
 
 @pytest.fixture
 def contract():
-    return Contract.objects.create(name="GLA Outreach 2024", expectations="Annual targets")
+    return Contract.objects.create(
+        name="GLA Outreach 2024", expectations="Annual targets"
+    )
 
 
 @pytest.fixture
@@ -61,6 +86,7 @@ def user(contract):
 # Organisation fixtures
 # ---------------------------------------------------------------------------
 
+
 @pytest.fixture
 def project(contract, user):
     return Project.objects.create(
@@ -73,6 +99,7 @@ def project(contract, user):
 # ---------------------------------------------------------------------------
 # Person fixtures
 # ---------------------------------------------------------------------------
+
 
 @pytest.fixture
 def client(borough):
@@ -87,6 +114,7 @@ def client(borough):
 # ---------------------------------------------------------------------------
 # Activity fixtures
 # ---------------------------------------------------------------------------
+
 
 @pytest.fixture
 def task_record(project, user, client):
@@ -106,13 +134,14 @@ def task_record(project, user, client):
 # Core case note fixture
 # ---------------------------------------------------------------------------
 
+
 @pytest.fixture
 def case_note(user, project, client):
     cn = CaseNote.objects.create(
         project=project,
         author=user,
         category=CaseNote.NoteCategory.CLINICAL,
-        content="# Assessment\n\nThe patient presented with **anxiety** and *depressive symptoms*.\n\n- Session 1: Initial intake\n- Session 2: CBT\n\n> \"I feel much better now.\"\n\n1. First step\n2. Second step",
+        content='# Assessment\n\nThe patient presented with **anxiety** and *depressive symptoms*.\n\n- Session 1: Initial intake\n- Session 2: CBT\n\n> "I feel much better now."\n\n1. First step\n2. Second step',
     )
     cn.clients.add(client)
     return cn
@@ -122,13 +151,15 @@ def case_note(user, project, client):
 # Attachment fixture
 # ---------------------------------------------------------------------------
 
+
 @pytest.fixture
 def case_note_attachment(case_note, tmp_path):
     # Create a dummy file
     file_path = tmp_path / "test_attachment.txt"
     file_path.write_text("Attachment content")
-    
+
     from django.core.files import File
+
     with open(file_path, "rb") as f:
         attachment = CaseNoteAttachment.objects.create(
             case_note=case_note,

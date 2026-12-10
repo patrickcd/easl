@@ -25,13 +25,13 @@ SECRET_KEY = env(
 )
 DEBUG = env.bool("DEBUG", default=False)
 
-ALLOWED_HOSTS = env.list(
-    "ALLOWED_HOSTS", default=["easl.hauteluce.net", "localhost"]
-)
+ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["easl.hauteluce.net", "localhost"])
 
 # Django 4+ requires explicit origins for HTTPS POSTs.
+# http://localhost:5173 is the vite dev server for the `spa` app.
 CSRF_TRUSTED_ORIGINS = env.list(
-    "CSRF_TRUSTED_ORIGINS", default=["https://easl.hauteluce.net"]
+    "CSRF_TRUSTED_ORIGINS",
+    default=["https://easl.hauteluce.net", "http://localhost:5173"],
 )
 
 INSTALLED_APPS = [
@@ -53,6 +53,10 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    # Resolve Azure Easy Auth headers to request.user *before* auditlog
+    # captures the actor (see easlweb/middleware.py).
+    "easlweb.middleware.EasyAuthMiddleware",
+    "auditlog.middleware.AuditlogMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -115,9 +119,7 @@ MEDIA_URL = "media/"
 
 # Include the built SPA dist folders so collectstatic picks up JS/CSS
 STATICFILES_DIRS = [
-    BASE_DIR.parent / "mobile" / "dist" / "static",
-    BASE_DIR.parent / "mobile" / "dist",
-    BASE_DIR.parent / "dashboard" / "dist" / "static",
+    BASE_DIR.parent / "spa" / "dist" / "static",
 ]
 
 # Whitenoise: gzip + immutable file caching in production

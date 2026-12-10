@@ -2,7 +2,7 @@
 
 **EASL** = Enabling Assessment Service London
 
-A person-centric case management system for outreach workers, clinicians, and management. Replaces fragmented Word documents with a structured relational database while maintaining mobile-friendly offline-capable field data entry.
+A person-centric case management system for outreach workers, clinicians, and management. Replaces fragmented Word documents with a structured relational database while providing a mobile-friendly web interface for field data entry.
 
 ---
 
@@ -11,39 +11,35 @@ A person-centric case management system for outreach workers, clinicians, and ma
 | Directory | Purpose |
 | :--- | :--- |
 | `./docs/` | Requirements & architecture docs |
-| `./website/` | **Django backend** — models, API, web views, admin |
-| `./dashboard/` | **Analytics Dashboard** — monitoring and KPI visualization |
-| `./mobile/` | **Vue 3 mobile SPA** — field app built with Vant + Rsbuild |
+| `./website/` | **Django backend** — models, API, auth, admin, file downloads |
+| `./spa/` | **Vue 3 web SPA** — the portal's index page & monitoring dashboard (Element Plus + Vite) |
 
 ---
 
 ## Project Components
 
 ### [Backend (`./website/`)](./website/README.md)
-The core Django application providing the REST API via Django Ninja, managing the PostgreSQL/SQLite database, authentication, and administrative interfaces.
+The core Django application providing the REST API via Django Ninja, managing the PostgreSQL/SQLite database, authentication, and administrative interfaces. In production it also serves the built web SPA at `/` (a catch-all view hands every non-Django URL to the SPA's router).
 
-### [Dashboard (`./dashboard/`)](./dashboard/README.md)
-An analytics interface used by management to monitor KPIs, contract matrices, and session trends across different boroughs and projects.
-
-### [Mobile App (`./mobile/`)](./mobile/README.md)
-A mobile-first Vue 3 Single Page Application designed for street and hostel workers. Features include offline support, quick task/note creation, and client search.
+### [Web App (`./spa/`)](./spa/README.md)
+A Vue 3 + Element Plus single-page application serving the site's index page (activity stream) and the monitoring dashboard (KPIs, contract matrices, session trends) that used to live in the retired standalone `./dashboard/` app.
 
 ---
 
 ## Keeping Client and Server in Sync
 
-In this project, the **Mobile App** and **Dashboard** are independent javascript programs running directly in the user's browser. Unlike traditional web applications where the server sends fully-formed HTML pages for a full page refresh, these apps communicate with the server through background network requests.
+In this project, the **Web App** is an independent javascript program running directly in the user's browser. Unlike traditional web applications where the server sends fully-formed HTML pages for a full page refresh, these apps communicate with the server through background network requests.
 
 Because the server and the client are decoupled, any change to the server's data structure—such as renaming a database field or changing a parameter name—will cause the client apps to break unless they are informed of the change.
 
 To prevent this, we use an automated synchronization workflow:
 
 1.  **The Interface Specification (OpenAPI)**: We first generate a standardized, machine-readable description of the entire server interface using a format called **OpenAPI**. Think of this as a formal specification of every possible interaction between a client and the server.
-2.  **Client Generation**: We then use this specification as a blueprint to automatically generate typed **TypeScript** code (a "client library"). The Mobile and Dashboard apps use this generated code to perform all communications.
+2.  **Client Generation**: We then use this specification as a blueprint to automatically generate typed **TypeScript** code (a "client library"). The Web App uses this generated code to perform all communications.
 
 (TypeScript is essentially Javascript + type annotations. It is converted back to regular javascript before being sent to the browser)
 
-This ensures that the client applications always have a perfectly synchronized view of the server's interface. If the server changes, the client code is updated automatically, catching potential errors immediately during development. This is the crucial benefit - if the server code diverges from the javascript clients, the project will not build, and cannot be deployed in a broken state.
+This ensures that the client application always has a perfectly synchronized view of the server's interface. If the server changes, the client code is updated automatically, catching potential errors immediately during development. This is the crucial benefit - if the server code diverges from the javascript client, the project will not build, and cannot be deployed in a broken state.
 
 ### Developer Command
 
@@ -57,8 +53,8 @@ Whenever you modify the backend API, run this command from the project root to r
 
 Deployment to the demo VPS is automated via GitHub Actions (`.github/workflows/ci.yml`):
 
-1.  **Pull requests** run CI: the Django test suite (`uv run pytest`) plus type-checked production builds of both client apps.
-2.  **Merges to `main`** additionally trigger the deploy job: the VPS runs `deploy.sh <sha>` over SSH, which checks out exactly the commit CI validated, then migrates, syncs API clients, builds both apps, collects static files, and restarts gunicorn. Build output is appended to `~/easl-deploy.log` on the VPS.
+1.  **Pull requests** run CI: the Django test suite (`uv run pytest`) plus a type-checked production build of the web client.
+2.  **Merges to `main`** additionally trigger the deploy job: the VPS runs `deploy.sh <sha>` over SSH, which checks out exactly the commit CI validated, then migrates, syncs the API client, builds the web app, collects static files, and restarts gunicorn. Build output is appended to `~/easl-deploy.log` on the VPS.
 3.  **Branch protection**: `main` only accepts changes via pull requests with all status checks passing — direct and force pushes are rejected.
 
 Setup on the VPS: a read/write **deploy key** lets the VPS fetch from GitHub, and the repo secrets `SSH_PRIVATE_KEY`, `SSH_KNOWN_HOSTS`, `SSH_HOST`, `SSH_USER` let Actions SSH in. Manual deploys remain possible (`ssh <vps> ~/projects/easl/deploy.sh`); migrating to Azure App Service later only swaps the deploy job.
@@ -69,7 +65,7 @@ Setup on the VPS: a read/write **deploy key** lets the VPS fetch from GitHub, an
 
 - **Data Model**: A person-centric model centered around `Clients`, linked to `TaskRecords` and `CaseNotes`. These encounters are contextualized within `Projects` and `Contracts`. Primary keys (`id`) are never exposed in URLs or the API — instead, each entity has a `sqid` (encoded via the `django-sqids` library) used for public-facing URLs and API parameters, keeping numeric IDs hidden.
 - **API Layer**: The backend exposes an OpenAPI-compliant specification.
-- **Consuming Clients**: Both the **Mobile App** and the **Dashboard** consume this API. The Mobile App uses an auto-generated TypeScript SDK to interact with the backend endpoints.
+- **Consuming Client**: The **Web App** consumes this API through an auto-generated TypeScript SDK.
 
 ---
 

@@ -58,6 +58,40 @@
         ]
       }
     },
+    "/api/projects/{project_id}/": {
+      "get": {
+        "operationId": "easlweb_api_projects_get_project",
+        "summary": "Get Project",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "EasyAuth": []
+          }
+        ]
+      }
+    },
     "/api/projects/{project_id}/targets/": {
       "get": {
         "operationId": "easlweb_api_projects_list_targets",
@@ -89,6 +123,226 @@
             }
           }
         },
+        "security": [
+          {
+            "EasyAuth": []
+          }
+        ]
+      }
+    },
+    "/api/projects/{project_id}/target-progress/": {
+      "get": {
+        "operationId": "easlweb_api_projects_project_target_progress",
+        "summary": "Project Target Progress",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "period_start",
+            "schema": {
+              "format": "date",
+              "title": "Period Start",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "period_end",
+            "schema": {
+              "format": "date",
+              "title": "Period End",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TargetProgressOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Per-target delivery progress for this project's targets.",
+        "security": [
+          {
+            "EasyAuth": []
+          }
+        ]
+      }
+    },
+    "/api/contracts/": {
+      "get": {
+        "operationId": "easlweb_api_contracts_list_contracts",
+        "summary": "List Contracts",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ContractOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "EasyAuth": []
+          }
+        ]
+      }
+    },
+    "/api/contracts/{contract_id}/": {
+      "get": {
+        "operationId": "easlweb_api_contracts_get_contract",
+        "summary": "Get Contract",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contract_id",
+            "schema": {
+              "title": "Contract Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "EasyAuth": []
+          }
+        ]
+      }
+    },
+    "/api/contracts/{contract_id}/report/": {
+      "get": {
+        "operationId": "easlweb_api_contracts_contract_report",
+        "summary": "Contract Report",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contract_id",
+            "schema": {
+              "title": "Contract Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "period_start",
+            "schema": {
+              "format": "date",
+              "title": "Period Start",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "period_end",
+            "schema": {
+              "format": "date",
+              "title": "Period End",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "description": "Download the contract's monitoring report as a Word document.",
+        "security": [
+          {
+            "EasyAuth": []
+          }
+        ]
+      }
+    },
+    "/api/contracts/{contract_id}/target-progress/": {
+      "get": {
+        "operationId": "easlweb_api_contracts_contract_target_progress",
+        "summary": "Contract Target Progress",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "contract_id",
+            "schema": {
+              "title": "Contract Id",
+              "type": "integer"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "period_start",
+            "schema": {
+              "format": "date",
+              "title": "Period Start",
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "period_end",
+            "schema": {
+              "format": "date",
+              "title": "Period End",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TargetProgressOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Per-target delivery progress for the contract's projects.\n\nLike the rest of the contracts API, no per-user project filtering \u2014\nevery authenticated user may inspect any contract.",
         "security": [
           {
             "EasyAuth": []
@@ -160,6 +414,41 @@
           },
           "required": true
         },
+        "security": [
+          {
+            "EasyAuth": []
+          }
+        ]
+      }
+    },
+    "/api/clients/{client_id}/": {
+      "get": {
+        "operationId": "easlweb_api_clients_get_client",
+        "summary": "Get Client",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "schema": {
+              "title": "Client Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Fetch a single client by sqid (the client detail page).",
         "security": [
           {
             "EasyAuth": []
@@ -513,6 +802,73 @@
         ]
       }
     },
+    "/api/case-notes/{note_id}/export/": {
+      "get": {
+        "operationId": "easlweb_api_notes_export_note",
+        "summary": "Export Note",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "note_id",
+            "schema": {
+              "title": "Note Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "description": "Download the case note as a Word document (docx attachment).",
+        "security": [
+          {
+            "EasyAuth": []
+          }
+        ]
+      }
+    },
+    "/api/case-notes/{note_id}/history/": {
+      "get": {
+        "operationId": "easlweb_api_notes_note_history",
+        "summary": "Note History",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "note_id",
+            "schema": {
+              "title": "Note Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CaseNoteHistoryEntry"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "Change history for a case note, newest first.\n\nRead access matches the note detail endpoint: any authenticated user\nmay view the history of any note.",
+        "security": [
+          {
+            "EasyAuth": []
+          }
+        ]
+      }
+    },
     "/api/case-notes/{note_id}/content/": {
       "patch": {
         "operationId": "easlweb_api_notes_update_note_content",
@@ -551,6 +907,218 @@
           },
           "required": true
         },
+        "security": [
+          {
+            "EasyAuth": []
+          }
+        ]
+      }
+    },
+    "/api/activities/": {
+      "get": {
+        "operationId": "easlweb_api_activities_list_activities",
+        "summary": "List Activities",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "mine",
+            "schema": {
+              "default": true,
+              "title": "Mine",
+              "type": "boolean"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "default": "",
+              "title": "Q",
+              "type": "string"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "task",
+                    "note"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Type"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "project_id",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project Id"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "client_id",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Client Id"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "contract_id",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Contract Id"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "task_type",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Task Type"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "interaction_type",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Interaction Type"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "note_category",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Note Category"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "date_from",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date From"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To"
+            },
+            "required": false
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ActivityOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "Merged feed of tasks and case notes, newest first.\n\nPer org policy all authenticated staff can see everything; `mine=true`\n(the default) narrows the feed to the caller's own tasks/notes plus\ncollaborative notes they contributed to. Fetch detail for an item via\n`/task-records/{sqid}/` or `/case-notes/{sqid}/`.",
         "security": [
           {
             "EasyAuth": []
@@ -1434,6 +2002,31 @@
           }
         ]
       }
+    },
+    "/api/dashboard/filter-options/": {
+      "get": {
+        "operationId": "easlweb_api_dashboard_filter_options",
+        "summary": "Filter Options",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardFilterOptionsOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Dropdown options for the dashboard filters.\n\nClinicians are limited to users who actually have task records \u2014 those\nare the only values the clinician filter can meaningfully select on.",
+        "security": [
+          {
+            "EasyAuth": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -1544,6 +2137,17 @@
             ],
             "title": "Contract Name"
           },
+          "contract_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract Id"
+          },
           "lead_practitioner": {
             "anyOf": [
               {
@@ -1634,6 +2238,143 @@
         "title": "UserRef",
         "type": "object"
       },
+      "TargetProgressOut": {
+        "properties": {
+          "period_start": {
+            "format": "date",
+            "title": "Period Start",
+            "type": "string"
+          },
+          "period_end": {
+            "format": "date",
+            "title": "Period End",
+            "type": "string"
+          },
+          "rows": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TargetProgressRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "period_start",
+          "period_end"
+        ],
+        "title": "TargetProgressOut",
+        "type": "object"
+      },
+      "TargetProgressRow": {
+        "description": "One Target vs actual delivery, for the SPA target-progress tables.\n\n`target_value` is prorated to the requested period; `delivered` is the\nplain count of the project's TaskRecords in the period (sessions_taken\nis deprecated). `pct` is None when the prorated target is zero.",
+        "properties": {
+          "project_id": {
+            "title": "Project Id",
+            "type": "integer"
+          },
+          "project_name": {
+            "title": "Project Name",
+            "type": "string"
+          },
+          "target_id": {
+            "title": "Target Id",
+            "type": "integer"
+          },
+          "target_name": {
+            "title": "Target Name",
+            "type": "string"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "target_value": {
+            "title": "Target Value",
+            "type": "number"
+          },
+          "delivered": {
+            "title": "Delivered",
+            "type": "integer"
+          },
+          "pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pct"
+          }
+        },
+        "required": [
+          "project_id",
+          "project_name",
+          "target_id",
+          "target_name",
+          "start_date",
+          "end_date",
+          "target_value",
+          "delivered"
+        ],
+        "title": "TargetProgressRow",
+        "type": "object"
+      },
+      "ContractOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "expectations": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expectations"
+          },
+          "is_gla_contract": {
+            "title": "Is Gla Contract",
+            "type": "boolean"
+          },
+          "project_count": {
+            "title": "Project Count",
+            "type": "integer"
+          },
+          "projects": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ProjectRef"
+            },
+            "title": "Projects",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "is_gla_contract",
+          "project_count"
+        ],
+        "title": "ContractOut",
+        "type": "object"
+      },
       "ClientOut": {
         "properties": {
           "id": {
@@ -1718,6 +2459,17 @@
               }
             ],
             "title": "Chain Id"
+          },
+          "identifying_features": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Identifying Features"
           }
         },
         "required": [
@@ -1836,6 +2588,10 @@
             "title": "Id",
             "type": "integer"
           },
+          "sqid": {
+            "title": "Sqid",
+            "type": "string"
+          },
           "display_name": {
             "title": "Display Name",
             "type": "string"
@@ -1843,6 +2599,7 @@
         },
         "required": [
           "id",
+          "sqid",
           "display_name"
         ],
         "title": "ClientRef",
@@ -1994,6 +2751,46 @@
         "title": "NoteFilter",
         "type": "object"
       },
+      "AttachmentOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "original_filename": {
+            "title": "Original Filename",
+            "type": "string"
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "size_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Bytes"
+          },
+          "uploaded_at": {
+            "format": "date-time",
+            "title": "Uploaded At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "original_filename",
+          "uploaded_at"
+        ],
+        "title": "AttachmentOut",
+        "type": "object"
+      },
       "CaseNoteOut": {
         "properties": {
           "id": {
@@ -2047,6 +2844,14 @@
           "content": {
             "title": "Content",
             "type": "string"
+          },
+          "attachments": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AttachmentOut"
+            },
+            "title": "Attachments",
+            "type": "array"
           }
         },
         "required": [
@@ -2108,6 +2913,95 @@
         "title": "CaseNoteIn",
         "type": "object"
       },
+      "CaseNoteHistoryChange": {
+        "description": "A single field change within a history entry.\n\nFor m2m link changes old/new carry a phrase instead\n(e.g. new=\"Added Jane Doe\").",
+        "properties": {
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "old": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Old"
+          },
+          "new": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New"
+          }
+        },
+        "required": [
+          "field"
+        ],
+        "title": "CaseNoteHistoryChange",
+        "type": "object"
+      },
+      "CaseNoteHistoryEntry": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "actor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "remote_addr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remote Addr"
+          },
+          "changes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CaseNoteHistoryChange"
+            },
+            "title": "Changes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "timestamp",
+          "action"
+        ],
+        "title": "CaseNoteHistoryEntry",
+        "type": "object"
+      },
       "ContentUpdate": {
         "properties": {
           "content": {
@@ -2119,6 +3013,198 @@
           "content"
         ],
         "title": "ContentUpdate",
+        "type": "object"
+      },
+      "ActivityFilter": {
+        "description": "Query parameters for the merged activity feed.",
+        "properties": {
+          "mine": {
+            "default": true,
+            "title": "Mine",
+            "type": "boolean"
+          },
+          "q": {
+            "default": "",
+            "title": "Q",
+            "type": "string"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "task",
+                  "note"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "client_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Id"
+          },
+          "contract_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract Id"
+          },
+          "task_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Type"
+          },
+          "interaction_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Interaction Type"
+          },
+          "note_category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note Category"
+          },
+          "date_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date From"
+          },
+          "date_to": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date To"
+          },
+          "limit": {
+            "default": 50,
+            "maximum": 100,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "title": "ActivityFilter",
+        "type": "object"
+      },
+      "ActivityOut": {
+        "properties": {
+          "type": {
+            "enum": [
+              "task",
+              "note"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "sqid": {
+            "title": "Sqid",
+            "type": "string"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "actor": {
+            "title": "Actor",
+            "type": "string"
+          },
+          "related_items": {
+            "items": {
+              "$ref": "#/components/schemas/RelatedItemOut"
+            },
+            "title": "Related Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "type",
+          "sqid",
+          "timestamp",
+          "summary",
+          "actor"
+        ],
+        "title": "ActivityOut",
+        "type": "object"
+      },
+      "RelatedItemOut": {
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "sqid": {
+            "title": "Sqid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "display_name",
+          "sqid"
+        ],
+        "title": "RelatedItemOut",
         "type": "object"
       },
       "DashboardFilters": {
@@ -2404,6 +3490,48 @@
           "rows"
         ],
         "title": "ContractsMatrixOut",
+        "type": "object"
+      },
+      "DashboardFilterOptionsOut": {
+        "properties": {
+          "boroughs": {
+            "items": {
+              "$ref": "#/components/schemas/IdName"
+            },
+            "title": "Boroughs",
+            "type": "array"
+          },
+          "clinicians": {
+            "items": {
+              "$ref": "#/components/schemas/IdName"
+            },
+            "title": "Clinicians",
+            "type": "array"
+          }
+        },
+        "required": [
+          "boroughs",
+          "clinicians"
+        ],
+        "title": "DashboardFilterOptionsOut",
+        "type": "object"
+      },
+      "IdName": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "IdName",
         "type": "object"
       }
     },

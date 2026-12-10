@@ -15,6 +15,7 @@ class ProjectRef(Schema):
 
 class ClientRef(Schema):
     id: int
+    sqid: str
     display_name: str
 
 
@@ -56,13 +57,53 @@ class TargetOut(Schema):
     end_date: date
 
 
+class TargetProgressRow(Schema):
+    """One Target vs actual delivery, for the SPA target-progress tables.
+
+    `target_value` is prorated to the requested period; `delivered` is the
+    plain count of the project's TaskRecords in the period (sessions_taken
+    is deprecated). `pct` is None when the prorated target is zero.
+    """
+
+    project_id: int
+    project_name: str
+    target_id: int
+    target_name: str
+    # Raw target window, for the UI's tooltip/annotation.
+    start_date: date
+    end_date: date
+    target_value: float
+    delivered: int
+    pct: float | None = None
+
+
+class TargetProgressOut(Schema):
+    period_start: date
+    period_end: date
+    rows: list[TargetProgressRow] = []
+
+
 class ProjectOut(Schema):
     id: int
     name: str
     contract_name: str | None = None
+    contract_id: int | None = None
     lead_practitioner: UserRef | None = None
     chain_borough_required: bool
     targets: list[TargetOut] = []
+
+
+# --- Contract schemas ---
+
+
+class ContractOut(Schema):
+    id: int
+    name: str
+    expectations: str | None = None
+    is_gla_contract: bool
+    project_count: int
+    # Referenced by the SPA contract page's project list.
+    projects: list[ProjectRef] = []
 
 
 # --- Client schemas ---
@@ -89,6 +130,7 @@ class ClientOut(Schema):
     dob: date | None = None
     borough_name: str | None = None
     chain_id: str | None = None
+    identifying_features: str | None = None
 
 
 # --- Task Record schemas ---
@@ -124,6 +166,14 @@ class ContentUpdate(Schema):
     content: str
 
 
+class AttachmentOut(Schema):
+    id: int
+    original_filename: str
+    description: str = ""
+    size_bytes: int | None = None
+    uploaded_at: datetime
+
+
 class CaseNoteOut(Schema):
     id: int
     sqid: str
@@ -134,6 +184,7 @@ class CaseNoteOut(Schema):
     timestamp: datetime
     category: str
     content: str
+    attachments: list[AttachmentOut] = []
 
 
 class CaseNoteIn(Schema):
@@ -142,3 +193,27 @@ class CaseNoteIn(Schema):
     task_record_id: int | None = None
     category: str
     content: str
+
+
+# --- CaseNote change history (django-auditlog) ---
+
+
+class CaseNoteHistoryChange(Schema):
+    """A single field change within a history entry.
+
+    For m2m link changes old/new carry a phrase instead
+    (e.g. new="Added Jane Doe").
+    """
+
+    field: str
+    old: str | None = None
+    new: str | None = None
+
+
+class CaseNoteHistoryEntry(Schema):
+    id: int
+    timestamp: datetime
+    action: str  # created | updated | deleted | accessed
+    actor: UserRef | None = None
+    remote_addr: str | None = None
+    changes: list[CaseNoteHistoryChange] = []

@@ -11,10 +11,10 @@ python manage.py migrate
 python manage.py runserver
 ```
 
-- Web portal: `http://localhost:8000/`
+- Web app (SPA, site index): `http://localhost:8000/` — the built Vue app
+  from `../spa/` (needs `pnpm build` in `../spa` first; see its README)
 - Admin: `http://localhost:8000/easldb/`
 - API docs: `http://localhost:8000/api/docs/`
-- Field app (SPA): `http://localhost:8000/field/`
 
 ---
 
@@ -36,13 +36,14 @@ Contract → Project → Target        (funding / KPI context)
        User (staff)  User (author)   (project FK on CaseNote)
 ```
 
-- `Client` supports aliases, progressive identity confirmation, and duplicate merging (TODO).
+- `Client` supports aliases, progressive identity confirmation, and duplicate merging (via the Django admin, see "Merging duplicate clients" below).
 - `TaskRecord` → `clients` is **ManyToMany** (supports project-level tasks with zero, one, or many clients).
 - `CaseNote` → `clients` is **ManyToMany** and links to an optional `Project` (supports project-wide notes with zero, one, or many clients).
 - `CaseNote` has `CaseNoteAttachment` (separate model, future-proofed for SharePoint/Azure Blob).
 - **Hidden IDs**: Primary keys are never exposed in URLs or the API. Each entity has a `sqid` (via `django-sqids`) — a short, URL-safe encoded string — used for public-facing routes and API parameters. This prevents enumeration attacks and hides database row counts.
 
-**API** (Django Ninja, auto-generated OpenAPI):
+**API** (Django Ninja, auto-generated OpenAPI — browse the full surface at
+`/api/docs/`; regenerate the SPA client with `./sync-api.sh` after changes):
 
 | Endpoint | Description |
 | :--- | :--- |
@@ -55,20 +56,22 @@ Contract → Project → Target        (funding / KPI context)
 | `GET /api/case-notes/` | List notes (query: `mine`, `limit`, `client_id`) |
 | `POST /api/case-notes/` | Create note (`client_ids`, optional `project_id`) |
 | `PATCH /api/case-notes/{id}/` | Update note (`client_ids`, `project_id`) |
+| `GET /api/case-notes/{sqid}/export/` | Download case note as a Word (.docx) document |
+| `GET /api/contracts/{id}/report/?period_start=&period_end=` | Download contract monitoring report as a Word (.docx) document |
 
-**Web Views** (HTMX + UIKit, for desktop/laptop power users):
+**Web views** — all pages live in the Vue SPA (`../spa/`), which Django serves
+at `/` behind a login-required catch-all. Only these server-rendered concerns
+remain:
 
-| URL | View |
+| URL | Purpose |
 | :--- | :--- |
-| `/` | Home dashboard |
-| `/tasks/` | My Tasks list (paginated) |
-| `/task/new/` | Create task form (multi-client) |
-| `/notes/` | My Case Notes list (paginated) |
-| `/notes/new/` | Create case note form (multi-client, optional project, multi-file attachments) |
-| `/attachments/{pk}/download/` | Download attachment (auth-gated) |
-| `/easldb/` | Django Admin (inlines for client history) |
+| `/` | Web SPA index (`../spa/` build) + catch-all for all SPA routes |
+| `/login/` / `/logout/` | Django session auth (login form) |
+| `/attachments/{pk}/download/` | Download case note attachment (auth-gated) |
+| `/easldb/` | Django Admin (inlines for client history; also where attachments are uploaded) |
 
-**Templates** live in `./easlweb/templates/easlweb/` (`base.html`, `casenote_list.html`, `casenote_form.html`, `taskrecord_list.html`, `taskrecord_form.html`, `home.html`, `login.html`).
+**Templates** live in `./easlweb/templates/` — just `base.html` + `login.html`
+(UKit styling) and the `404.html` / `500.html` error pages.
 
 ---
 
@@ -98,23 +101,45 @@ Key `settings.py` entries:
 | `STATIC_URL` | `static/` |
 | `MEDIA_URL` / `MEDIA_ROOT` | `media/` / `./media` (for attachments) |
 | `STORAGES` | FileSystem default, Whitenoise for staticfiles |
-| `STATICFILES_DIRS` | Includes `mobile/dist` and `mobile/dist/static` |
+| `STATICFILES_DIRS` | Includes `spa/dist/static` (built web app) |
 | `ALLOWED_HOSTS` | `easl.hauteluce.net`, `localhost` |
 
 ---
 
 ## Development Notes
 
-### Adding new web views
+### Adding pages
 
-Pattern: add `MyXxxView` in `website/easlweb/views.py` → wire URL in `website/easlweb/urls.py` → create template in `templates/easlweb/`. The existing views use `LoginRequiredMixin`, UIKit styling, and HTMX for dynamic partials.
+New pages belong in the Vue SPA (`../spa/`, see its README) consuming the
+Ninja API. Only server-side concerns (auth, admin, file downloads) stay in
+Django: `views.py` holds just `attachment_download` and the `serve_web_app`
+catch-all, wired in `urls.py`.
 
 ### Adding API endpoints
 
 Add a new router module in `website/easlweb/api/` (see `tasks.py` / `notes.py` for patterns), register it in `website/easlweb/api/__init__.py`, and update `openapi.json` for the SPA.
 
+### Merging duplicate clients
+
+The admin (`/easldb/`) has a **"Merge selected clients"** action: select two or
+more duplicate records in the client changelist, then on the intermediate page
+pick which record survives and which value wins for every conflicting field
+(non-blank values are pre-selected so data is never lost to a blank). On
+confirm, all task records and case notes are re-linked to the surviving
+record, the duplicates are deleted, and the merge is audited: the admin
+history (`LogEntry`) of every record gets a human-readable merge narrative,
+and django-auditlog entries are attributed to the acting user and tagged
+with merge context in `additional_data` — one field-diff entry on the
+surviving record and one delete entry per duplicate. The m2m link moves are
+not logged per relationship (that would be one entry per transferred
+task/note); their counts are part of the merge context instead. Merge
+entries are flagged in the admin — a **Merge** column and event filter in
+the audit log list (`/easldb/auditlog/logentry/`) and a badge + summary on
+each client's audit history page. The logic lives in `easlweb/merging.py`
+(`merge_clients` service + `ClientMergeForm`).
+
 ### File attachments
 
-- Web form: `enctype="multipart/form-data"`, multi-file input, handled in `CaseNoteCreateView.form_valid()`
+- Uploads currently happen via the Django admin (`/easldb/`); an API upload endpoint is TODO
 - `CaseNoteAttachment` has `external_id` / `external_url` / `storage_backend` fields ready for SharePoint migration
-- Download protected by `attachment_download` view (author / staff only)
+- Download protected by the `attachment_download` view (author / staff only)

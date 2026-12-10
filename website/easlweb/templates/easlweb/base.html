@@ -11,30 +11,9 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/uikit@3.21.16/dist/css/uikit.min.css" />
     <script src="https://cdn.jsdelivr.net/npm/uikit@3.21.16/dist/js/uikit.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/uikit@3.21.16/dist/js/uikit-icons.min.js"></script>
-    <script src="https://unpkg.com/htmx.org@2.0.4"></script>
     <style>
-      :root {
-        /* Label accent for "primary" badges (uk-label-primary). UIkit ships
-           no such modifier, so it is defined here; the colour is deliberately
-           distinct from the primary button blue (#1e87f0). */
-        --easl-label-primary-background: #7e57c2;
-      }
-      .uk-label-primary {
-        background-color: var(--easl-label-primary-background);
-      }
       html {
         background-color: #f8f9fa;
-      }
-      .client-results {
-        list-style: none;
-        padding-left: 0;
-        margin-bottom: 0;
-      }
-      .client-results li {
-        margin-bottom: 0.25rem;
-      }
-      .client-results button {
-        text-align: left;
       }
       /* Page titles — smaller than UIKit defaults (3.25rem on desktop). */
       .uk-heading-small {
@@ -69,21 +48,6 @@
           {% if user.is_authenticated %}
             <li>
               <a href="{% url 'home' %}">Home</a>
-            </li>
-            <li>
-              <a href="{% url 'task-list' %}">Tasks</a>
-            </li>
-            <li>
-              <a href="{% url 'note-list' %}">Notes</a>
-            </li>
-            <li>
-              <a href="{% url 'dashboard-app' %}">Dashboard</a>
-            </li>
-            <li>
-              <a href="{% url 'report-project-hours' %}">Reports</a>
-            </li>
-            <li>
-              <a href="{% url 'field-app' %}">Mobile</a>
             </li>
             <li>
               <a href="{% url 'admin:index' %}">Admin</a>
