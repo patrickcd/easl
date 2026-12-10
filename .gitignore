@@ -22,3 +22,6 @@ openapi.json
 
 # Generated hey-api client libraries (regenerate with ./sync-api.sh)
 spa/src/client/
+
+# Deployed build id written by deploy.sh (untracked)
+.build-id

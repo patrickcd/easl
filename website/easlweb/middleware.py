@@ -8,11 +8,55 @@ Without it, the user is only resolved inside Django Ninja's view-layer
 authenticator (easlweb.api.auth.EasyAuth), which runs *after* all
 middleware — too late for auditlog.middleware.AuditlogMiddleware, which
 would then log the actor as empty/system.
+
+AppVersionMiddleware stamps the deployed build id on API responses so a
+stale SPA tab can detect that a newer build is available (issue #15).
 """
+
+from functools import lru_cache
+from pathlib import Path
 
 from django.contrib.auth import get_user_model
 
 User = get_user_model()
+
+# Written by deploy.sh right after checking out the deployed commit; both the
+# backend (this module) and the SPA build (via VITE_BUILD_ID) identify
+# themselves with the same id.
+BUILD_ID_FILE = Path(__file__).resolve().parents[2] / ".build-id"
+
+
+@lru_cache(maxsize=1)
+def get_build_id() -> str:
+    """Return the deployed build id, or "dev" outside production deploys.
+
+    Cached per process: a deploy restarts gunicorn, which refreshes the
+    value.  Tests monkeypatch BUILD_ID_FILE and call get_build_id.cache_clear().
+    """
+    try:
+        build_id = BUILD_ID_FILE.read_text().strip()
+    except OSError:
+        return "dev"
+    return build_id or "dev"
+
+
+class AppVersionMiddleware:
+    """Add the deployed build id as ``X-App-Version`` on API responses.
+
+    The SPA compares this header (and the polled /api/version/ endpoint)
+    against the id baked into its bundle and prompts the user to refresh
+    when they differ.  Only /api/ paths are stamped; Django-served pages
+    already reflect the latest build on every full page load.
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        if request.path.startswith("/api/"):
+            response["X-App-Version"] = get_build_id()
+        return response
 
 
 def get_easy_auth_user(request):

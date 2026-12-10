@@ -14,6 +14,7 @@ declare module 'vue' {
     ActionButton: typeof import('./components/ui/ActionButton.vue')['default']
     ActivityList: typeof import('./components/activity/ActivityList.vue')['default']
     AppIcon: typeof import('./components/ui/AppIcon.vue')['default']
+    AppUpdateBanner: typeof import('./components/ui/AppUpdateBanner.vue')['default']
     ClientPicker: typeof import('./components/clients/ClientPicker.vue')['default']
     DashboardBarChart: typeof import('./components/dashboard/DashboardBarChart.vue')['default']
     DashboardContractMatrix: typeof import('./components/dashboard/DashboardContractMatrix.vue')['default']

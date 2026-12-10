@@ -2,9 +2,21 @@
 import { storeToRefs } from 'pinia'
 import { useRoute, useRouter } from 'vue-router'
 import { useUserStore } from '~/stores/user'
+import { appOutdated, startVersionPolling } from '~/version'
 
 const route = useRoute()
 const router = useRouter()
+
+// SPA upgrade trigger (issue #15): poll for a newer deployed build and, once
+// detected, hard-load the target route on the next in-app navigation so the
+// new build takes over (losing nothing — the user was leaving anyway).
+startVersionPolling()
+router.beforeEach((to) => {
+  if (appOutdated.value) {
+    window.location.assign(to.fullPath)
+    return false
+  }
+})
 
 // Cached profile of the signed-in user; pages can reuse the same fetch for
 // author-only actions (see stores/user.ts).
@@ -81,6 +93,8 @@ function getCsrfToken(): string {
         </el-menu-item>
       </el-menu>
     </header>
+
+    <AppUpdateBanner />
 
     <main class="app-main" :class="{ 'app-main--full': route.path === '/dashboard' }">
       <RouterView />

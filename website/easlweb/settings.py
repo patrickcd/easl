@@ -59,6 +59,9 @@ MIDDLEWARE = [
     "auditlog.middleware.AuditlogMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    # Stamp X-App-Version on API responses so stale SPA tabs can detect a
+    # new deploy (issue #15; see easlweb/middleware.py).
+    "easlweb.middleware.AppVersionMiddleware",
 ]
 
 ROOT_URLCONF = "easlweb.urls"
