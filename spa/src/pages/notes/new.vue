@@ -70,14 +70,13 @@ async function submit() {
 
 <template>
   <el-page-header @back="router.push('/')">
-      <template #content>
+    <template #content>
       <span class="inline-flex items-center gap-2">
         <AppIcon name="Document" />
         New Case Note
       </span>
     </template>
   </el-page-header>
-
 
   <div style="margin-top: 2rem">
     <el-form ref="formRef" :model="form" :rules="rules" label-position="left" size="large" label-width="auto" :disabled="submitting" @submit.prevent="submit">

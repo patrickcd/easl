@@ -147,19 +147,6 @@ const hasUnsavedChanges = computed(() =>
   || !sameIds(clientIds.value, initialForm.clientIds),
 )
 
-const saveStatusLabel = computed(() => {
-  switch (saveStatus.value) {
-    case 'saving':
-      return 'Saving…'
-    case 'saved':
-      return 'Saved'
-    case 'error':
-      return '⚠️ Not Saved'
-    default:
-      return ''
-  }
-})
-
 // --- Full save -------------------------------------------------------------
 
 const submitting = ref(false)
@@ -351,7 +338,5 @@ async function save() {
       :closable="false"
       class="mb-4"
     />
-
-
   </el-form>
 </template>
