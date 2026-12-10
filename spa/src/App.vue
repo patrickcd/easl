@@ -1,25 +1,16 @@
 <script setup lang="ts">
-import type { UserOut } from '~/client'
-import { onMounted, ref } from 'vue'
+import { storeToRefs } from 'pinia'
 import { useRoute, useRouter } from 'vue-router'
-import { easlwebApiMeMe } from '~/client'
+import { useUserStore } from '~/stores/user'
 
 const route = useRoute()
 const router = useRouter()
 
-const user = ref<UserOut | null>(null)
-
-onMounted(async () => {
-  try {
-    const { data, error } = await easlwebApiMeMe()
-    if (!error && data)
-      user.value = data
-  }
-  catch {
-    // Backend unreachable (e.g. `pnpm dev` without Django running)
-    user.value = null
-  }
-})
+// Cached profile of the signed-in user; pages can reuse the same fetch for
+// author-only actions (see stores/user.ts).
+const userStore = useUserStore()
+const { user } = storeToRefs(userStore)
+void userStore.fetchUser()
 
 /** Routes handled inside this SPA — everything else is Django-served. */
 const internalRoutes = new Set(['/', '/contracts', '/dashboard'])
