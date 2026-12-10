@@ -40,6 +40,7 @@ periodEnd.value ??= isoDate(now)
 const rows = ref<TargetProgressRow[]>([])
 const loading = ref(false)
 const error = ref('')
+const showHelp = ref(false)
 // Stale-response guard: only the latest request may write state.
 let seq = 0
 
@@ -101,7 +102,22 @@ function progressStatus(pct: number): 'success' | 'warning' | undefined {
 </script>
 
 <template>
-  <el-card shadow="never" header="Target Progress">
+  <el-card shadow="never">
+    <template #header>
+      <span class="inline-flex items-center gap-1">
+        <span class="text-sm font-bold">Target Progress</span>
+        <el-button
+          link
+          :aria-expanded="showHelp"
+          aria-label="Toggle target progress calculation help"
+          title="Target Progress help"
+          @click="showHelp = !showHelp"
+        >
+          <AppIcon name="QuestionFilled" />
+        </el-button>
+      </span>
+    </template>
+
     <el-form v-if="pickers" :inline="true" @submit.prevent>
       <el-form-item label="From:" class="mb-0">
         <el-date-picker
@@ -120,6 +136,36 @@ function progressStatus(pct: number): 'success' | 'warning' | undefined {
         />
       </el-form-item>
     </el-form>
+
+    <el-alert v-if="showHelp" type="info" :closable="false" show-icon class="mb-4">
+      <template #title>
+        How Target Progress is calculated
+      </template>
+      <ul class="m-0 pl-5">
+        <li>
+          <strong>Reporting period:</strong> From and To define an inclusive
+          period; both boundary dates count.
+        </li>
+        <li>
+          <strong>Target:</strong> shows the target's original start and end
+          dates. Only targets whose dates overlap the reporting period are
+          shown.
+        </li>
+        <li>
+          <strong>Target (period):</strong> the original target value prorated
+          by overlap with the reporting period. Inclusive overlap days are
+          divided by the inclusive days in the target's own date range.
+        </li>
+        <li>
+          <strong>Delivered:</strong> the number of Task Records for the
+          project dated within the reporting period. Each Task Record counts
+          once; deprecated session counts are not used.
+        </li>
+        <li>
+          <strong>Progress:</strong> Delivered ÷ Target (period) × 100.
+        </li>
+      </ul>
+    </el-alert>
 
     <el-alert v-if="error" type="error" :title="error" :closable="false" />
     <el-skeleton v-else-if="loading" :rows="4" animated />
