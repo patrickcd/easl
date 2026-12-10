@@ -132,6 +132,18 @@ STORAGES = {
     },
 }
 
+# The SPA's Vite build embeds its own 8-char content hash in asset names
+# (e.g. "style-AI1qv1xo.css"), and Django's manifest storage adds a second
+# 12-char hex hash ("style-AI1qv1xo.8f04384f48fc.css"). The SPA references
+# the Vite names, which whitenoise's manifest-based check doesn't recognise
+# as hashed, so give it an explicit test covering both styles. The lookahead
+# requires an uppercase letter or digit in the Vite-style hash so that
+# unhashed originals with 8-char names (e.g. admin/js/calendar.js) don't match.
+WHITENOISE_IMMUTABLE_FILE_TEST = (
+    r"(?:^|-)(?=[0-9A-Za-z_-]*[0-9A-Z])[0-9A-Za-z_-]{8}\.[a-z0-9]+$"
+    r"|\.[0-9a-f]{12}\.[a-z0-9]+$"
+)
+
 # Sqids — short, non-sequential IDs for URLs/APIs
 DJANGO_SQIDS_MIN_LENGTH = 4
 DJANGO_SQIDS_ALPHABET = "abcdefghjkmnpqrstwxyz"
