@@ -4,8 +4,7 @@ from datetime import date, datetime
 from typing import Literal
 
 from django.shortcuts import get_object_or_404
-from ninja import Field, Query, Router
-from ninja import Schema
+from ninja import Field, Query, Router, Schema
 
 from easlweb.models import Client, Contract, Project
 from easlweb.services import ActivityService, NormalizedActivity

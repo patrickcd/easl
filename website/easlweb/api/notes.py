@@ -11,7 +11,6 @@ from easlweb.models import CaseNote
 from easlweb.reports.casenote_report import generate_casenote_document
 
 from .schemas import (
-    CaseNoteHistoryChange,
     CaseNoteHistoryEntry,
     CaseNoteIn,
     CaseNoteOut,
@@ -44,9 +43,7 @@ def _note_to_dict(note: CaseNote) -> dict:
         "id": note.id,
         "sqid": note.sqid,
         "project": (
-            {"id": note.project.id, "name": note.project.name}
-            if note.project
-            else None
+            {"id": note.project.id, "name": note.project.name} if note.project else None
         ),
         "clients": [
             {"id": c.id, "sqid": c.sqid, "display_name": c.display_name}
@@ -165,7 +162,7 @@ def _display_value(field, value: str) -> str | None:
     if field.get_internal_type() in ("ForeignKey", "OneToOneField"):
         try:
             return str(field.related_model._default_manager.get(pk=value))
-        except (ObjectDoesNotExist, ValidationError, TypeError, ValueError):
+        except ObjectDoesNotExist, ValidationError, TypeError, ValueError:
             return value
     return value
 
@@ -201,9 +198,7 @@ def _history_changes(entry: LogEntry) -> list[dict]:
         changes.append(
             {
                 "field": (
-                    _field_label(model, field_name)
-                    if field is not None
-                    else field_name
+                    _field_label(model, field_name) if field is not None else field_name
                 ),
                 "old": _display_value(field, old) if field else old,
                 "new": _display_value(field, new) if field else new,

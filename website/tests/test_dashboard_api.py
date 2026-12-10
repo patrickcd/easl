@@ -1,16 +1,15 @@
 """Tests for the dashboard data API (/api/dashboard/)."""
 
-from datetime import datetime, timezone as dt_timezone
+from datetime import UTC, datetime
 
 import pytest
 from django.test import Client as DjangoClient
-
 from easlweb.models import Borough, Client, TaskRecord, User
 
 pytestmark = pytest.mark.django_db
 
 # Fixed period so year/quarter/month filters behave deterministically.
-WHEN = datetime(2025, 3, 10, 10, 0, tzinfo=dt_timezone.utc)
+WHEN = datetime(2025, 3, 10, 10, 0, tzinfo=UTC)
 
 
 def _client_for(user=None) -> DjangoClient:
@@ -67,7 +66,7 @@ def test_kpis_sum_sessions(user, contract, project, client):
 
 
 def test_kpis_year_filter_excludes_other_years(user, project):
-    _make_task(project, user, when=datetime(2024, 6, 1, tzinfo=dt_timezone.utc))
+    _make_task(project, user, when=datetime(2024, 6, 1, tzinfo=UTC))
     response = _client_for(user).get("/api/dashboard/kpis/?year=2025")
     assert response.status_code == 200
     assert response.json()["total_sessions_delivered"] == 0.0
@@ -104,9 +103,7 @@ def test_sessions_by_clinician_and_filter(user, project):
     _make_task(project, user, sessions="2")
     _make_task(project, other, sessions="5")
 
-    response = _client_for(user).get(
-        "/api/dashboard/sessions-by-clinician/?year=2025"
-    )
+    response = _client_for(user).get("/api/dashboard/sessions-by-clinician/?year=2025")
     items = response.json()["items"]
     assert {i["value"] for i in items} == {2.0, 5.0}
 
@@ -171,7 +168,9 @@ def test_contracts_matrix_with_project_rows(user, contract, project):
 
 
 def test_contracts_matrix_excludes_contracts_without_tasks(
-    user, contract, project,
+    user,
+    contract,
+    project,
 ):
     _make_task(project, user, sessions="4")
     TaskRecord.objects.all().delete()

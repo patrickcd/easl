@@ -10,7 +10,7 @@ import pytest
 from auditlog.models import LogEntry
 from django.contrib.contenttypes.models import ContentType
 from django.test import Client as DjangoClient
-from easlweb.models import CaseNote, User
+from easlweb.models import CaseNote
 
 pytestmark = pytest.mark.django_db
 

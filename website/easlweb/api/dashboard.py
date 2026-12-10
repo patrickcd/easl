@@ -56,7 +56,7 @@ def _session_value(sessions_taken: str | None) -> float:
     """Convert a session string to a numeric value."""
     try:
         return float(sessions_taken or "0")
-    except (ValueError, TypeError):
+    except ValueError, TypeError:
         return 0.0
 
 
@@ -421,7 +421,6 @@ def filter_options(request):
             for b in Borough.objects.order_by("ordering_value", "name")
         ],
         clinicians=[
-            IdName(id=u.id, name=u.get_full_name() or u.username)
-            for u in clinicians
+            IdName(id=u.id, name=u.get_full_name() or u.username) for u in clinicians
         ],
     )

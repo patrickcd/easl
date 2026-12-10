@@ -15,6 +15,7 @@ from django.http import FileResponse, HttpResponse
 
 from easlweb.models import CaseNoteAttachment
 
+
 @login_required
 def attachment_download(request, pk):
     """Serve an attached file, enforcing basic access control."""

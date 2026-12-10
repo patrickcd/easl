@@ -378,9 +378,7 @@ class ActivityService:
             task_qs = task_qs.filter(interaction_type=interaction_type)
         if note_category:
             note_qs = note_qs.filter(category=note_category)
-            collaborative_note_qs = collaborative_note_qs.filter(
-                category=note_category
-            )
+            collaborative_note_qs = collaborative_note_qs.filter(category=note_category)
         if date_from or date_to:
             # Date filters match the effective update time so that they agree
             # with the feed ordering (edited notes count as recent activity).

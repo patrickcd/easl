@@ -82,7 +82,9 @@ def test_edited_note_bubbles_up_by_last_updated(user, task_record, case_note):
 def test_limit_truncates_feed(user, project, client, case_note):
     for i in range(3):
         CaseNote.objects.create(
-            project=project, author=user, category=CaseNote.NoteCategory.GENERAL,
+            project=project,
+            author=user,
+            category=CaseNote.NoteCategory.GENERAL,
             content=f"note {i}",
         )
     notes = list(CaseNote.objects.exclude(pk=case_note.pk).order_by("pk"))
@@ -183,9 +185,7 @@ def test_type_filter(user, task_record, case_note):
 
 
 def test_task_and_note_category_filters(user, task_record, case_note):
-    assert (
-        _get(user, "?type=task&task_type=OTHER").json() == []
-    )
+    assert _get(user, "?type=task&task_type=OTHER").json() == []
     assert [
         i["sqid"] for i in _get(user, "?type=task&task_type=REFLECTIVE").json()
     ] == [task_record.sqid]

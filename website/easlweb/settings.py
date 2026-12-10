@@ -25,9 +25,7 @@ SECRET_KEY = env(
 )
 DEBUG = env.bool("DEBUG", default=False)
 
-ALLOWED_HOSTS = env.list(
-    "ALLOWED_HOSTS", default=["easl.hauteluce.net", "localhost"]
-)
+ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["easl.hauteluce.net", "localhost"])
 
 # Django 4+ requires explicit origins for HTTPS POSTs.
 # http://localhost:5173 is the vite dev server for the `spa` app.

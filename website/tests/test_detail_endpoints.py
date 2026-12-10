@@ -114,7 +114,7 @@ def test_note_export_returns_docx_attachment(user, case_note):
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     )
     assert "attachment" in response["Content-Disposition"]
-    assert response["Content-Disposition"].endswith(".docx\"")
+    assert response["Content-Disposition"].endswith('.docx"')
 
 
 def test_note_export_unknown_sqid(user, case_note):

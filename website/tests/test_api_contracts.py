@@ -54,9 +54,7 @@ def test_contract_detail(user, contract, project):
     assert body["id"] == contract.id
     assert body["name"] == contract.name
     assert body["project_count"] == 1
-    assert body["projects"] == [
-        {"id": project.id, "name": "Street Outreach Service"}
-    ]
+    assert body["projects"] == [{"id": project.id, "name": "Street Outreach Service"}]
 
 
 # ---------------------------------------------------------------------------

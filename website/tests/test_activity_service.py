@@ -154,4 +154,3 @@ def test_my_activity_excludes_unrelated_notes(user, project, client):
     activities = ActivityService.get_recent_activities(user=user)
 
     assert activities == []
-

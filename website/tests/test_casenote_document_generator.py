@@ -7,6 +7,7 @@ from cmarkgfm import markdown_to_html
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 from docx import Document
+from easlweb.models import CaseNote
 from easlweb.reports.casenote_report import (
     _add_metadata_table,
     _build_context_line,
@@ -14,7 +15,6 @@ from easlweb.reports.casenote_report import (
     _html_to_docx_paragraphs,
     generate_casenote_document,
 )
-from easlweb.models import CaseNote
 
 pytestmark = pytest.mark.django_db
 
@@ -22,6 +22,7 @@ pytestmark = pytest.mark.django_db
 # ---------------------------------------------------------------------------
 # Unit tests: _add_metadata_table
 # ---------------------------------------------------------------------------
+
 
 def test_add_metadata_table_empty_pairs():
     """Should not add any table when pairs is empty."""
@@ -44,10 +45,13 @@ def test_add_metadata_table_single_pair():
 def test_add_metadata_table_multiple_pairs():
     """Should add a table with label/value pairs in two columns."""
     doc = Document()
-    _add_metadata_table(doc, [
-        ("Label1", "Value1"),
-        ("Label2", "Value2"),
-    ])
+    _add_metadata_table(
+        doc,
+        [
+            ("Label1", "Value1"),
+            ("Label2", "Value2"),
+        ],
+    )
     table = doc.tables[0]
     assert len(table.rows) == 1
     assert len(table.columns) == 4
@@ -60,11 +64,14 @@ def test_add_metadata_table_multiple_pairs():
 def test_add_metadata_table_odd_number_of_pairs():
     """Should handle odd number of pairs (last value is empty)."""
     doc = Document()
-    _add_metadata_table(doc, [
-        ("Label1", "Value1"),
-        ("Label2", "Value2"),
-        ("Label3", "Value3"),
-    ])
+    _add_metadata_table(
+        doc,
+        [
+            ("Label1", "Value1"),
+            ("Label2", "Value2"),
+            ("Label3", "Value3"),
+        ],
+    )
     table = doc.tables[0]
     assert len(table.rows) == 2  # (L1,V1) + (L2,V2) + (L3,empty)
 
@@ -72,6 +79,7 @@ def test_add_metadata_table_odd_number_of_pairs():
 # ---------------------------------------------------------------------------
 # Unit tests: _build_context_line
 # ---------------------------------------------------------------------------
+
 
 def test_build_context_line_no_clients_no_project(case_note):
     case_note.project = None
@@ -102,6 +110,7 @@ def test_build_context_line_clients_and_project(case_note):
 # Unit tests: _format_bold
 # ---------------------------------------------------------------------------
 
+
 def test_format_bold_existing_runs():
     doc = Document()
     table = doc.add_table(rows=1, cols=1)
@@ -126,6 +135,7 @@ def test_format_bold_no_runs():
 # ---------------------------------------------------------------------------
 # Unit tests: HTML → docx rendering (cmarkgfm integration)
 # ---------------------------------------------------------------------------
+
 
 def test_html_to_docx_heading_h1():
     """H1 headings should be rendered as Heading 1 style."""
@@ -188,7 +198,11 @@ def test_html_to_docx_ordered_list():
 
     assert len(doc.paragraphs) >= 2
     # Check for numbering in the text
-    list_paras = [p for p in doc.paragraphs if p.text and ("1." in p.text or "First" in p.text or "Second" in p.text)]
+    list_paras = [
+        p
+        for p in doc.paragraphs
+        if p.text and ("1." in p.text or "First" in p.text or "Second" in p.text)
+    ]
     assert len(list_paras) >= 2
 
 
@@ -302,6 +316,7 @@ The patient presented with **anxiety** and *depressive symptoms*.
 # ---------------------------------------------------------------------------
 # Integration tests: generate_casenote_document
 # ---------------------------------------------------------------------------
+
 
 def test_generate_document_basic(case_note):
     """Should generate a valid docx document."""
@@ -434,6 +449,7 @@ def test_generate_document_empty_content():
 # Edge case tests
 # ---------------------------------------------------------------------------
 
+
 def test_generate_document_special_characters_in_content(case_note):
     """Content with special characters should not break the generator."""
     case_note.content = "Test with <html> & \"quotes\" and 'apostrophes'"
@@ -456,7 +472,9 @@ def test_generate_document_unicode_in_content(case_note):
 
 def test_generate_document_long_content(case_note):
     """Long content should not cause memory issues."""
-    case_note.content = "\n".join([f"Line {i} with **bold** and *italic* text." for i in range(100)])
+    case_note.content = "\n".join(
+        [f"Line {i} with **bold** and *italic* text." for i in range(100)]
+    )
     buf = generate_casenote_document(case_note)
     doc = Document(buf)
 

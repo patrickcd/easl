@@ -8,7 +8,7 @@ import json
 
 import pytest
 from django.test import Client as DjangoClient
-from easlweb.models import CaseNote, Client, User
+from easlweb.models import CaseNote, Client
 
 pytestmark = pytest.mark.django_db
 
@@ -116,7 +116,10 @@ def test_m2m_add_and_remove_logged(user, case_note):
 
     entries = _get_history(user, case_note.sqid).json()
     phrases = [
-        c[key] for e in entries for c in e["changes"] if c["field"] == "Clients"
+        c[key]
+        for e in entries
+        for c in e["changes"]
+        if c["field"] == "Clients"
         for key in ("old", "new")
         if c[key]
     ]

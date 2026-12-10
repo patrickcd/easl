@@ -339,9 +339,7 @@ def _note_update_is_substantive(instance) -> bool:
 def _suppress_unsubstantive_note_updates(sender, instance, action, **kwargs):
     """pre_log receiver: returning False cancels the LogEntry (auditlog
     skips entries whose pre_log receivers return False)."""
-    if action == LogEntry.Action.UPDATE and not _note_update_is_substantive(
-        instance
-    ):
+    if action == LogEntry.Action.UPDATE and not _note_update_is_substantive(instance):
         return False
 
 

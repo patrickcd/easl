@@ -54,8 +54,7 @@ def contract_report(request, contract_id: int, period_start: date, period_end: d
     contract = get_object_or_404(Contract, pk=contract_id)
     buf = generate_contract_report(contract, period_start, period_end)
     filename = (
-        f"EASL_Monitoring_Report_{contract.name.replace(' ', '_')}_"
-        f"{period_start}.docx"
+        f"EASL_Monitoring_Report_{contract.name.replace(' ', '_')}_{period_start}.docx"
     )
     return FileResponse(
         buf,

@@ -1,8 +1,7 @@
 """Client search and detail endpoints."""
 
-from django.shortcuts import get_object_or_404
-
 from django.db.models import Q
+from django.shortcuts import get_object_or_404
 from ninja import Router
 
 from easlweb.models import Client

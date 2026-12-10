@@ -1,6 +1,6 @@
 """Tests for the target-progress endpoints (SPA contract/project pages)."""
 
-from datetime import date, datetime, timezone as dt_timezone
+from datetime import UTC, date, datetime
 
 import pytest
 from django.test import Client as DjangoClient
@@ -24,7 +24,7 @@ def _make_task(project, user, day: date) -> TaskRecord:
     return TaskRecord.objects.create(
         project=project,
         staff=user,
-        date=datetime(day.year, day.month, day.day, 12, 0, tzinfo=dt_timezone.utc),
+        date=datetime(day.year, day.month, day.day, 12, 0, tzinfo=UTC),
         task_type=TaskRecord.TaskType.OTHER,
         interaction_type=TaskRecord.InteractionType.F2F,
     )
