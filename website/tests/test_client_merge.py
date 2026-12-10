@@ -361,10 +361,70 @@ def test_merge_view_post_merges_records(django_admin_client, client, second_boro
     )
 
     assert response.status_code == 302
-    assert response.url == reverse("admin:easlweb_client_change", args=(client.pk,))
+    # Back to the changelist, not the surviving record's form.
+    assert response.url == CHANGE_LIST_URL
     assert not Client.objects.filter(pk=duplicate_pk).exists()
     client.refresh_from_db()
     assert client.first_name == "Joseph"
     assert client.borough == second_borough
     assert client.dob == datetime.date(1980, 5, 5)
     assert client.chain_id == "CH-42"
+
+
+# ---------------------------------------------------------------------------
+# Merge visibility in the admin audit views
+# ---------------------------------------------------------------------------
+
+
+def _merged_pair(admin_user):
+    """Merge two records (one linked case note) and return the survivor."""
+    survivor = Client.objects.create(alias="Alpha")
+    duplicate = Client.objects.create(alias="Beta")
+    note = CaseNote.objects.create(
+        author=admin_user,
+        category=CaseNote.NoteCategory.GENERAL,
+        content="Note linked to the duplicate",
+    )
+    note.clients.add(duplicate)
+    merge_clients(
+        primary=survivor,
+        duplicates=[duplicate],
+        field_sources={"alias": duplicate},
+        user=admin_user,
+    )
+    return survivor, duplicate
+
+
+def test_logentry_admin_shows_merge_info(django_admin_client, admin_user):
+    survivor, duplicate = _merged_pair(admin_user)
+    changelist = reverse("admin:auditlog_logentry_changelist")
+
+    body = django_admin_client.get(changelist).content.decode()
+    assert f"{survivor.sqid} ← {duplicate.sqid}" in body
+    assert "relinked 1 case note" in body
+
+    # The event filter narrows to merge entries (and back).
+    merge_qs = (
+        django_admin_client.get(changelist, {"event": "merge"}).context["cl"].queryset
+    )
+    assert merge_qs.count() == 2  # survivor update + duplicate deletion
+    assert all((e.additional_data or {}).get("merge") for e in merge_qs)
+
+    other_qs = (
+        django_admin_client.get(changelist, {"event": "other"}).context["cl"].queryset
+    )
+    assert not any((e.additional_data or {}).get("merge") for e in other_qs)
+
+
+def test_client_auditlog_page_shows_merge_badge(django_admin_client, admin_user):
+    survivor, duplicate = _merged_pair(admin_user)
+
+    url = reverse("admin:easlweb_client_auditlog", args=(survivor.pk,))
+    body = django_admin_client.get(url).content.decode()
+
+    assert "merge-badge" in body
+    assert f"{survivor.sqid} ← {duplicate.sqid}" in body
+    assert "relinked 1 case note" in body
+    # The non-merge create entry carries no badge (the other occurrence
+    # of the string is the CSS rule).
+    assert body.count('class="entry-action merge-badge"') == 1

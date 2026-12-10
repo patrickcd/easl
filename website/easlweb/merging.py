@@ -307,3 +307,27 @@ def _relinked_note(relinked: Mapping[str, int]) -> str:
         label = name if count != 1 else name.removesuffix("s")
         labels.append(f"{count} {label}")
     return ", ".join(labels)
+
+
+def merge_summary(merge: Mapping[str, Any]) -> str:
+    """One-line summary of the merge context stored on auditlog entries.
+
+    ``merge`` is ``LogEntry.additional_data["merge"]``, e.g.::
+
+        {"surviving_record": "bcrf", "merged_records": ["jwhh"],
+         "relinked_case_notes": 2}
+
+    rendered as ``bcrf ← jwhh; relinked 2 case notes``. Used by the admin
+    to flag merge entries in the audit log list and on client audit
+    history pages.
+    """
+    merged = ", ".join(merge.get("merged_records", []))
+    summary = f"{merge.get('surviving_record', '?')} ← {merged}"
+    relinked = {
+        key.removeprefix("relinked_").replace("_", " "): value
+        for key, value in merge.items()
+        if key.startswith("relinked_")
+    }
+    if relinked:
+        summary += f"; relinked {_relinked_note(relinked)}"
+    return summary

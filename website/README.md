@@ -132,8 +132,11 @@ and django-auditlog entries are attributed to the acting user and tagged
 with merge context in `additional_data` — one field-diff entry on the
 surviving record and one delete entry per duplicate. The m2m link moves are
 not logged per relationship (that would be one entry per transferred
-task/note); their counts are part of the merge context instead. The logic
-lives in `easlweb/merging.py` (`merge_clients` service + `ClientMergeForm`).
+task/note); their counts are part of the merge context instead. Merge
+entries are flagged in the admin — a **Merge** column and event filter in
+the audit log list (`/easldb/auditlog/logentry/`) and a badge + summary on
+each client's audit history page. The logic lives in `easlweb/merging.py`
+(`merge_clients` service + `ClientMergeForm`).
 
 ### File attachments
 

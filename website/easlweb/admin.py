@@ -1,4 +1,6 @@
+from auditlog.admin import LogEntryAdmin as AuditlogLogEntryAdmin
 from auditlog.mixins import AuditlogHistoryAdminMixin
+from auditlog.models import LogEntry as AuditLogEntry
 from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.forms import UserChangeForm, UserCreationForm
@@ -6,6 +8,7 @@ from django.core.exceptions import PermissionDenied
 from django.http import HttpResponseRedirect
 from django.shortcuts import render
 from django.urls import path, reverse
+from django.utils.html import format_html
 
 from .merging import (
     MERGEABLE_FIELDS,
@@ -13,6 +16,7 @@ from .merging import (
     display_value,
     field_label,
     merge_clients,
+    merge_summary,
 )
 from .models import (
     Borough,
@@ -184,6 +188,9 @@ class TargetAdmin(admin.ModelAdmin):
 @admin.register(Client)
 class ClientAdmin(AuditlogHistoryAdminMixin, admin.ModelAdmin):
     show_auditlog_history_link = True
+    # Custom audit history template that badges entries carrying merge
+    # context (see auditlog_history_view below).
+    auditlog_history_template = "easlweb/admin/client_auditlog.html"
     list_display = ("display_name", "alias", "borough", "identity_status")
     list_filter = ("borough", "identity_status")
     search_fields = ("sqid__exact", "first_name", "last_name", "alias", "chain_id")
@@ -266,15 +273,29 @@ class ClientAdmin(AuditlogHistoryAdminMixin, admin.ModelAdmin):
             field_sources=field_sources,
             user=request.user,
         )
+        # Back to the changelist (not the surviving record's form) — the
+        # merge came from there; the message links to the survivor.
         self.message_user(
             request,
-            f"Merged {len(duplicates)} duplicate record(s) into "
-            f"'{primary.display_name}'.",
+            format_html(
+                "Merged {} duplicate record(s) into {}. <a href='{}'>View the"
+                " surviving record</a>.",
+                len(duplicates),
+                primary.display_name,
+                reverse("admin:easlweb_client_change", args=(primary.pk,)),
+            ),
             level=messages.SUCCESS,
         )
-        return HttpResponseRedirect(
-            reverse("admin:easlweb_client_change", args=(primary.pk,))
-        )
+        return HttpResponseRedirect(reverse("admin:easlweb_client_changelist"))
+
+    def auditlog_history_view(self, request, object_id, extra_context=None):
+        """Audit history page, with merge entries summarised."""
+        response = super().auditlog_history_view(request, object_id, extra_context)
+        for entry in response.context_data["log_entries"]:
+            merge = (entry.additional_data or {}).get("merge")
+            if merge:
+                entry.merge_summary = merge_summary(merge)
+        return response
 
     @staticmethod
     def _clients_from_ids(raw: str) -> list[Client] | None:
@@ -355,6 +376,47 @@ class CaseNoteAttachmentAdmin(AuditlogHistoryAdminMixin, admin.ModelAdmin):
         return "—"
 
     size_kb.short_description = "Size"
+
+
+# --- Audit log admin -----------------------------------------------------
+# Re-register auditlog's LogEntry admin with a Merge column and an event
+# filter, so entries created by client merges are identifiable at a glance
+# (the merge context itself lives in LogEntry.additional_data, written by
+# easlweb.merging.merge_clients).
+
+
+class MergeEventFilter(admin.SimpleListFilter):
+    title = "event"
+    parameter_name = "event"
+
+    def lookups(self, request, model_admin):
+        return (("merge", "Merge"), ("other", "Other"))
+
+    def queryset(self, request, queryset):
+        if self.value() == "merge":
+            return queryset.filter(additional_data__merge__isnull=False)
+        if self.value() == "other":
+            return queryset.exclude(additional_data__merge__isnull=False)
+        return queryset
+
+
+try:
+    admin.site.unregister(AuditLogEntry)
+except admin.sites.NotRegistered:
+    pass
+
+
+@admin.register(AuditLogEntry)
+class LogEntryAdmin(AuditlogLogEntryAdmin):
+    list_display = (*AuditlogLogEntryAdmin.list_display, "merge_info")
+    list_filter = (*AuditlogLogEntryAdmin.list_filter, MergeEventFilter)
+
+    @admin.display(description="Merge")
+    def merge_info(self, obj):
+        merge = (obj.additional_data or {}).get("merge")
+        if not merge:
+            return "—"
+        return merge_summary(merge)
 
 
 # Register User with our custom admin
