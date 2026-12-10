@@ -389,6 +389,16 @@ class ActivityService:
             collaborative_note_qs = collaborative_note_qs.annotate(
                 effective_ts=effective_ts
             )
+        if date_from or date_to:
+            # Date filters match the effective update time so that they agree
+            # with the feed ordering (edited notes count as recent activity).
+            effective_ts = Coalesce(
+                "last_updated_at", "timestamp", output_field=DateTimeField()
+            )
+            note_qs = note_qs.annotate(effective_ts=effective_ts)
+            collaborative_note_qs = collaborative_note_qs.annotate(
+                effective_ts=effective_ts
+            )
         if date_from:
             task_qs = task_qs.filter(date__date__gte=date_from)
             note_qs = note_qs.filter(effective_ts__date__gte=date_from)
