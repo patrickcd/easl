@@ -1,0 +1,70 @@
+{% extends "admin/base_site.html" %}
+{% load admin_urls auditlog_tags %}
+
+{% block extrastyle %}
+  {{ block.super }}
+  <style>
+    .auditlog-entries { display: flex; flex-direction: column; gap: 15px; max-width: 900px; }
+    .auditlog-entry { border: 1px solid var(--hairline-color, #e1e1e1); border-radius: 4px; }
+    .entry-header { padding: 8px 12px; border-bottom: 1px solid var(--hairline-color, #e1e1e1); }
+    .entry-meta { display: flex; flex-direction: row; gap: 16px; align-items: center; }
+    .entry-timestamp { font-weight: 600; font-size: 0.9em; }
+    .entry-user { font-size: 0.9em; }
+    .entry-action { padding: 1px 6px; border-radius: 3px; font-size: 0.8em; font-weight: 500;
+                    border: 1px solid var(--hairline-color, #e1e1e1); }
+    .merge-badge { background: var(--darkened-bg, #e6f2f7); font-weight: 600; }
+    .merge-summary { margin-top: 6px; font-size: 0.9em; }
+    .entry-content { padding: 12px; }
+    .no-changes { font-style: italic; opacity: 0.7; font-size: 0.9em; }
+  </style>
+{% endblock %}
+
+{% block breadcrumbs %}
+  <div class="breadcrumbs">
+    <a href="{% url 'admin:index' %}">Home</a>
+    &rsaquo; <a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a>
+    &rsaquo; <a href="{% url opts|admin_urlname:'changelist' %}">{{ module_name }}</a>
+    &rsaquo; <a href="{% url opts|admin_urlname:'change' object.pk|admin_urlquote %}">{{ object|truncatewords:'18' }}</a>
+    &rsaquo; Audit log
+  </div>
+{% endblock %}
+
+{% block content %}
+  <div id="content-main">
+    <div class="module">
+      {% if log_entries %}
+        <div class="auditlog-entries">
+          {% for entry in log_entries %}
+            <div class="auditlog-entry">
+              <div class="entry-header">
+                <div class="entry-meta">
+                  <span class="entry-timestamp">{{ entry.timestamp|date:"DATETIME_FORMAT" }}</span>
+                  <span class="entry-user">{% if entry.actor %}{{ entry.actor }}{% else %}system{% endif %}</span>
+                  <span class="entry-action">{{ entry.get_action_display }}</span>
+                  {% if entry.merge_summary %}
+                    <span class="entry-action merge-badge">merge</span>
+                  {% endif %}
+                </div>
+                {% if entry.merge_summary %}
+                  <div class="merge-summary">{{ entry.merge_summary }}</div>
+                {% endif %}
+              </div>
+              <div class="entry-content">
+                {% if entry.action == entry.Action.DELETE or entry.action == entry.Action.ACCESS %}
+                  <span class="no-changes">No field changes</span>
+                {% else %}
+                  {{ entry|render_logentry_changes_html|safe }}
+                {% endif %}
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+        {% if pagination_required %}
+          {% include "auditlog/pagination.html" with page_obj=log_entries page_var=page_var %}
+        {% endif %}
+      {% else %}
+        <p>No log entries found.</p>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}
