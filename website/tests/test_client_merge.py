@@ -186,6 +186,10 @@ def test_merge_logs_client_changes_in_auditlog(admin_user, user, project):
     note.clients.add(duplicate)
     task = make_task(project, user)
     task.clients.add(duplicate)
+    # Auditlog entries created after this point must come from the merge.
+    pre_merge_last_id = (
+        AuditLogEntry.objects.order_by("-id").values_list("id", flat=True).first()
+    )
 
     merge_clients(
         primary=survivor,
@@ -198,6 +202,8 @@ def test_merge_logs_client_changes_in_auditlog(admin_user, user, project):
         "merge": {
             "surviving_record": survivor.sqid,
             "merged_records": [duplicate_sqid],
+            "relinked_case_notes": 1,
+            "relinked_task_records": 1,
         }
     }
 
@@ -219,22 +225,30 @@ def test_merge_logs_client_changes_in_auditlog(admin_user, user, project):
     assert deletion.actor == admin_user
     assert deletion.additional_data == merge_context
 
-    # The M2M link moves are logged on the owning model (case note and task
-    # record), tagged with the same context — never against the Client.
+    # The link moves themselves are deliberately NOT logged per
+    # relationship (one entry per transferred task/note would be noise);
+    # their counts are part of the merge context above. The merge creates
+    # no entries at all for the moved notes/tasks, and no m2m entries for
+    # the surviving Client.
     for linked in (note, task):
-        tagged = AuditLogEntry.objects.get_for_object(linked).filter(
-            action=AuditLogEntry.Action.UPDATE,
-            additional_data__merge__isnull=False,
+        assert (
+            not AuditLogEntry.objects.get_for_object(linked)
+            .filter(id__gt=pre_merge_last_id)
+            .exists()
         )
-        assert tagged.count() == 1
-        assert tagged.get().actor == admin_user
-        assert tagged.get().additional_data == merge_context
-    # No phantom reverse-side m2m entries against the surviving Client.
     assert (
         not AuditLogEntry.objects.get_for_object(survivor)
-        .filter(changes__icontains="m2m")
+        .filter(id__gt=pre_merge_last_id, changes__icontains="m2m")
         .exists()
     )
+
+    # The admin history narrative on the survivor includes the counts.
+    admin_change = AdminLogEntry.objects.get(
+        content_type=ct,
+        object_id=str(survivor.pk),
+        action_flag=CHANGE,
+    )
+    assert "relinked 1 case note, 1 task record" in admin_change.change_message
 
 
 # ---------------------------------------------------------------------------

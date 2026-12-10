@@ -8,9 +8,12 @@ two or more duplicate client records into a single surviving record:
   duplicate is re-pointed at the surviving record;
 * for each client field whose value differs between the records, the
   operator chooses which record's value survives;
-* the duplicates are deleted, and the merge is recorded in the admin
-  history (``django.contrib.admin.models.LogEntry``) of every record
-  involved.
+* the duplicates are deleted, and the merge is audited: admin history
+  entries (``django.contrib.admin.models.LogEntry``) plus django-auditlog
+  entries attributed to the acting user and tagged with merge context.
+  The m2m link moves are counted in that context rather than logged
+  individually — one auditlog entry per transferred task/note would be
+  pure noise.
 """
 
 from __future__ import annotations
@@ -18,7 +21,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
-from auditlog.context import set_extra_data
+from auditlog.context import disable_auditlog, set_extra_data
 from django import forms
 from django.contrib.admin.models import CHANGE, DELETION, LogEntry
 from django.db import transaction
@@ -133,6 +136,7 @@ class ClientMergeForm(forms.Form):
             )
 
 
+@transaction.atomic
 def merge_clients(
     *,
     primary: Client,
@@ -147,45 +151,56 @@ def merge_clients(
     objects are re-pointed at ``primary``, the duplicates are deleted, and
     audit records are written for every affected record:
 
-    * django-auditlog entries (the surviving record's field diff, the
-      duplicates' deletions, and the M2M link changes on task records and
-      case notes) are attributed to ``user`` and tagged with merge context
-      in ``additional_data``;
+    * django-auditlog entries are attributed to ``user`` and tagged with
+      merge context in ``additional_data`` — a single field-diff entry on
+      the surviving record and a delete entry per duplicate. The m2m link
+      moves are deliberately NOT logged per relationship (one entry per
+      transferred task/note would be noise); their counts are part of the
+      merge context instead.
     * admin ``LogEntry`` records keep a human-readable merge narrative in
       the admin history of each record.
     """
-    # Tag every auditlog entry produced by this merge — including the M2M
-    # change entries on CaseNote/TaskRecord — with the acting user and the
-    # merge context, so the audit trail is self-explanatory even when the
-    # service is called outside a request (scripts, tests).
-    with set_extra_data(
-        {
-            "actor": user,
-            "additional_data": {
-                "merge": {
-                    "surviving_record": primary.sqid,
-                    "merged_records": [dup.sqid for dup in duplicates],
-                }
-            },
-        }
-    ):
+    # 1. Re-point every related object at the surviving record, with
+    #    auditlog disabled (see the docstring above): the moves are
+    #    mechanical bookkeeping of the merge.
+    with disable_auditlog():
+        relinked = _relink_to_primary(primary, duplicates)
+
+    merge_context = {
+        "actor": user,
+        "additional_data": {
+            "merge": {
+                "surviving_record": primary.sqid,
+                "merged_records": [dup.sqid for dup in duplicates],
+                **{
+                    f"relinked_{name.replace(' ', '_')}": count
+                    for name, count in sorted(relinked.items())
+                },
+            }
+        },
+    }
+    # 2. Field consolidation and deletions are the audited core of the
+    #    merge: attributed to `user` and tagged with the merge context,
+    #    even when called outside a request (scripts, tests).
+    with set_extra_data(merge_context):
         return _merge_clients(
             primary=primary,
             duplicates=duplicates,
             field_sources=field_sources,
             user=user,
+            relinked=relinked,
         )
 
 
-@transaction.atomic
 def _merge_clients(
     primary: Client,
     duplicates: Sequence[Client],
     field_sources: Mapping[str, Client],
     user: User,
+    relinked: Mapping[str, int],
 ) -> Client:
-    """Body of :func:`merge_clients`; runs inside the auditlog context."""
-    # 1. Consolidate the chosen field values onto the surviving record.
+    """Audited core of :func:`merge_clients` (field values and deletions)."""
+    # 3. Consolidate the chosen field values onto the surviving record.
     changed_fields: list[str] = []
     for field_name in MERGEABLE_FIELDS:
         source = field_sources.get(field_name)
@@ -196,10 +211,49 @@ def _merge_clients(
     if changed_fields:
         primary.save()
 
-    # 2. Re-point every related object at the surviving record.
+    # 4. Leave an audit trail in the admin history of every record. The
+    #    DELETION entries must be written while the duplicates still exist
+    #    (log_actions derives the object repr from the live instances).
+    fields_note = f" (fields: {', '.join(changed_fields)})" if changed_fields else ""
+    links_note = f"; relinked {_relinked_note(relinked)}" if relinked else ""
+    duplicate_reprs = [str(dup) for dup in duplicates]
+    LogEntry.objects.log_actions(
+        user_id=user.pk,
+        queryset=duplicates,
+        action_flag=DELETION,
+        change_message=f"Deleted while merging into '{primary}'.",
+    )
+
+    # 5. Remove the duplicates; their remaining reverse links cascade away.
+    for dup in duplicates:
+        dup.delete()
+
+    # 6. Record the merge on the surviving record's admin history.
+    LogEntry.objects.log_actions(
+        user_id=user.pk,
+        queryset=[primary],
+        action_flag=CHANGE,
+        change_message="Merged duplicate client record(s): "
+        + "; ".join(duplicate_reprs)
+        + fields_note
+        + links_note,
+        single_object=True,
+    )
+    return primary
+
+
+def _relink_to_primary(primary: Client, duplicates: Sequence[Client]) -> dict[str, int]:
+    """Re-point every related object of ``duplicates`` at ``primary``.
+
+    Returns the number of re-pointed relations per related model, keyed by
+    the model's verbose plural name, e.g. ``{"task records": 2}``.
+    """
+    relinked: dict[str, int] = {}
     for rel in Client._meta.related_objects:
         if isinstance(rel, ManyToManyRel):
-            _move_m2m_links(primary, duplicates, rel)
+            moved = _move_m2m_links(primary, duplicates, rel)
+            if moved:
+                relinked[rel.related_model._meta.verbose_name_plural] = moved
         elif isinstance(rel, OneToOneRel):
             raise TypeError(
                 f"Cannot merge clients: {rel.related_model.__name__} has a "
@@ -215,53 +269,41 @@ def _merge_clients(
                 rel.related_model._default_manager.filter(
                     **{rel.field.name: dup.pk}
                 ).update(**{rel.field.name: primary.pk})
-
-    # 3. Leave an audit trail in the admin history of every record. The
-    #    DELETION entries must be written while the duplicates still exist
-    #    (log_actions derives the object repr from the live instances).
-    fields_note = f" (fields: {', '.join(changed_fields)})" if changed_fields else ""
-    duplicate_reprs = [str(dup) for dup in duplicates]
-    LogEntry.objects.log_actions(
-        user_id=user.pk,
-        queryset=duplicates,
-        action_flag=DELETION,
-        change_message=f"Deleted while merging into '{primary}'.",
-    )
-
-    # 4. Remove the duplicates; their remaining reverse links cascade away.
-    for dup in duplicates:
-        dup.delete()
-
-    # 5. Record the merge on the surviving record's admin history.
-    LogEntry.objects.log_actions(
-        user_id=user.pk,
-        queryset=[primary],
-        action_flag=CHANGE,
-        change_message="Merged duplicate client record(s): "
-        + "; ".join(duplicate_reprs)
-        + fields_note,
-        single_object=True,
-    )
-    return primary
+    return relinked
 
 
 def _move_m2m_links(
     primary: Client, duplicates: Sequence[Client], rel: ManyToManyRel
-) -> None:
-    """Re-point one M2M relation (e.g. TaskRecord.clients) at the primary."""
+) -> int:
+    """Re-point one M2M relation (e.g. TaskRecord.clients) at the primary.
+
+    Returns the number of links moved.
+    """
     accessor = rel.get_accessor_name()
     if not accessor:
-        return
+        return 0
     # Re-link from the owning side (record.clients.add(primary)) rather than
     # the Client side: m2m_changed reports the instance whose manager was
-    # used, so a client-side add would mis-attribute the auditlog entry to
+    # used, so a client-side add would mis-attribute any auditlog entry to
     # the Client with the related model's field name.
     field_name = rel.field.name
     already_linked = set(getattr(primary, accessor).values_list("pk", flat=True))
+    moved = 0
     for dup in duplicates:
         # The auto-created through table enforces uniqueness on
         # (record, client), so only re-link records the primary is missing.
         to_move = list(getattr(dup, accessor).exclude(pk__in=already_linked))
         for record in to_move:
             getattr(record, field_name).add(primary)
+        moved += len(to_move)
         already_linked.update(rec.pk for rec in to_move)
+    return moved
+
+
+def _relinked_note(relinked: Mapping[str, int]) -> str:
+    """Human-readable counts, e.g. "1 case note, 2 task records"."""
+    labels = []
+    for name, count in sorted(relinked.items()):
+        label = name if count != 1 else name.removesuffix("s")
+        labels.append(f"{count} {label}")
+    return ", ".join(labels)
