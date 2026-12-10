@@ -50,5 +50,12 @@ def serve_web_app(request, path=""):
 
     Mounted for "" and every path not matched by a Django URL (see urls.py).
     Vue Router resolves the client-side route; we just return the same HTML.
+
+    no-cache (revalidate each time, not never-cache) so a full page load
+    always picks up the latest build's HTML; the hashed assets it references
+    stay immutable.  Part of the SPA upgrade trigger (issue #15): a stale
+    tab's reload must not serve a browser-cached old shell.
     """
-    return HttpResponse(WEB_APP_INDEX.read_text(), content_type="text/html")
+    response = HttpResponse(WEB_APP_INDEX.read_text(), content_type="text/html")
+    response["Cache-Control"] = "no-cache"
+    return response

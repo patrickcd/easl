@@ -23,6 +23,13 @@ cd "$REPO_DIR"
 git fetch github --prune --force
 git reset --hard "$SHA"
 
+# Build id shared by the backend (X-App-Version header, /api/version/) and
+# the SPA build (VITE_BUILD_ID) so stale SPA tabs can detect a new deploy
+# and prompt the user to refresh (issue #15). Untracked; overwritten here
+# on every deploy.
+export VITE_BUILD_ID="$(git rev-parse --short=12 HEAD)"
+echo "$VITE_BUILD_ID" > .build-id
+
 # non-interactive SSH sessions have a minimal PATH: pin uv, pnpm and node
 # explicitly. No nvm/system node on this box; node comes from pi's managed
 # installs, pnpm from the standalone installer.

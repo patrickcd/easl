@@ -11,6 +11,7 @@ from .me import router as me_router
 from .notes import router as notes_router
 from .projects import router as projects_router
 from .tasks import router as tasks_router
+from .version import router as version_router
 
 api = NinjaAPI(
     title="EASL Field API",
@@ -28,3 +29,4 @@ api.add_router("/task-records/", tasks_router)
 api.add_router("/case-notes/", notes_router)
 api.add_router("/activities/", activities_router)
 api.add_router("/dashboard/", dashboard_router)
+api.add_router("/version/", version_router)
