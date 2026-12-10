@@ -59,6 +59,17 @@ Deployment to the demo VPS is automated via GitHub Actions (`.github/workflows/c
 
 Setup on the VPS: a read/write **deploy key** lets the VPS fetch from GitHub, and the repo secrets `SSH_PRIVATE_KEY`, `SSH_KNOWN_HOSTS`, `SSH_HOST`, `SSH_USER` let Actions SSH in. Manual deploys remain possible (`ssh <vps> ~/projects/easl/deploy.sh`); migrating to Azure App Service later only swaps the deploy job.
 
+### Deploy versioning & SPA refresh trigger
+
+Every deploy stamps itself with a **build id** — the deployed commit's SHA — so an already-open browser tab can tell it is out of date instead of silently talking to a changed backend (issue #15):
+
+- `deploy.sh` writes the id to `.build-id` at the repo root (untracked) and exports it as `VITE_BUILD_ID` for the web app build.
+- The backend stamps every `/api/` response with `X-App-Version` and also serves it from the unauthenticated `GET /api/version/` endpoint (`{"build_id": …, "api_version": …}`).
+- The SPA bakes the id in at build time. Its API client checks every response's `X-App-Version` against the baked value, and a 5-minute poll of `/api/version/` covers tabs with no API traffic. On mismatch the app shows a "new version available" banner, and the next in-app navigation hard-loads the target route so the new build takes over. Local/dev builds (id `"dev"`) skip all checks.
+- The SPA HTML shell is served with `Cache-Control: no-cache` so a reload always revalidates it; the content-hashed assets it references remain immutable.
+
+Note: the deploy job executes `deploy.sh` as it already exists on the VPS — the *previously* deployed copy. Changes to `deploy.sh` therefore only take effect from the deploy *after* the one that merges them.
+
 ---
 
 ## High-Level Architecture
