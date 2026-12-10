@@ -7,4 +7,9 @@ Minimise context usage and errors:
  - Avoid `ls -R` or `find` - there are hidden directories with thousands of files such as mypy_cache or venv
  - Use `tree --gitignore` for orientation
 
+Python / ruff conventions (./website/):
+
+ - The backend runs Python 3.14, so `except A, B, C:` without parentheses (PEP 758) is valid — do NOT "fix" it by adding parentheses; the code is not broken.
+ - This style is enforced: `ruff format` removes parentheses from such except clauses. Always run `uv run ruff check` and `uv run ruff format` from `./website/` before finishing.
+
  
