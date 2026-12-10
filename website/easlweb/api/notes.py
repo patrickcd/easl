@@ -1,4 +1,4 @@
-"""Case Note CRUD endpoints."""
+"""Case Note endpoints."""
 
 from auditlog.models import LogEntry
 from django.core.exceptions import (
@@ -9,7 +9,7 @@ from django.core.exceptions import (
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from django.utils.text import capfirst
-from ninja import Query, Router, Schema
+from ninja import Router
 
 from easlweb.models import CaseNote
 from easlweb.reports.casenote_report import generate_casenote_document
@@ -23,12 +23,6 @@ from .schemas import (
 from .tasks import _task_to_dict
 
 router = Router()
-
-
-class NoteFilter(Schema):
-    mine: bool = True
-    limit: int = 50
-    client_id: int | None = None
 
 
 def _editable_note(request, note_id: str) -> CaseNote:
@@ -73,25 +67,6 @@ def _note_to_dict(note: CaseNote) -> dict:
             for att in note.attachments.all()
         ],
     }
-
-
-@router.get("", response=list[CaseNoteOut])
-def list_notes(request, filters: Query[NoteFilter]):
-    qs = (
-        CaseNote.objects.select_related(
-            "project",
-            "author",
-            "task_record__project",
-            "task_record__staff",
-        )
-        .prefetch_related("clients", "attachments")
-        .order_by("-timestamp")
-    )
-    if filters.mine:
-        qs = qs.filter(author=request.auth)
-    if filters.client_id:
-        qs = qs.filter(clients__id=filters.client_id)
-    return [_note_to_dict(n) for n in qs[: filters.limit]]
 
 
 @router.get("/{note_id}/", response=CaseNoteOut)

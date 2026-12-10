@@ -92,44 +92,6 @@
         ]
       }
     },
-    "/api/projects/{project_id}/targets/": {
-      "get": {
-        "operationId": "easlweb_api_projects_list_targets",
-        "summary": "List Targets",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "project_id",
-            "schema": {
-              "title": "Project Id",
-              "type": "integer"
-            },
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/TargetOut"
-                  },
-                  "title": "Response",
-                  "type": "array"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "EasyAuth": []
-          }
-        ]
-      }
-    },
     "/api/projects/{project_id}/target-progress/": {
       "get": {
         "operationId": "easlweb_api_projects_project_target_progress",
@@ -629,103 +591,6 @@
         ]
       }
     },
-    "/api/case-notes/": {
-      "get": {
-        "operationId": "easlweb_api_notes_list_notes",
-        "summary": "List Notes",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "mine",
-            "schema": {
-              "default": true,
-              "title": "Mine",
-              "type": "boolean"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "schema": {
-              "default": 50,
-              "title": "Limit",
-              "type": "integer"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
-            "name": "client_id",
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Client Id"
-            },
-            "required": false
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/CaseNoteOut"
-                  },
-                  "title": "Response",
-                  "type": "array"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "EasyAuth": []
-          }
-        ]
-      },
-      "post": {
-        "operationId": "easlweb_api_notes_create_note",
-        "summary": "Create Note",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CaseNoteOut"
-                }
-              }
-            }
-          }
-        },
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CaseNoteIn"
-              }
-            }
-          },
-          "required": true
-        },
-        "security": [
-          {
-            "EasyAuth": []
-          }
-        ]
-      }
-    },
     "/api/case-notes/{note_id}/": {
       "get": {
         "operationId": "easlweb_api_notes_get_note",
@@ -862,6 +727,40 @@
           }
         },
         "description": "Change history for a case note, newest first.\n\nRead access matches the note detail endpoint: any authenticated user\nmay view the history of any note.",
+        "security": [
+          {
+            "EasyAuth": []
+          }
+        ]
+      }
+    },
+    "/api/case-notes/": {
+      "post": {
+        "operationId": "easlweb_api_notes_create_note",
+        "summary": "Create Note",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseNoteOut"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaseNoteIn"
+              }
+            }
+          },
+          "required": true
+        },
         "security": [
           {
             "EasyAuth": []
@@ -2722,33 +2621,6 @@
           "interaction_type"
         ],
         "title": "TaskRecordIn",
-        "type": "object"
-      },
-      "NoteFilter": {
-        "properties": {
-          "mine": {
-            "default": true,
-            "title": "Mine",
-            "type": "boolean"
-          },
-          "limit": {
-            "default": 50,
-            "title": "Limit",
-            "type": "integer"
-          },
-          "client_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Client Id"
-          }
-        },
-        "title": "NoteFilter",
         "type": "object"
       },
       "AttachmentOut": {

@@ -8,7 +8,7 @@ from ninja.errors import HttpError
 
 from easlweb.models import Project, Target
 
-from .schemas import ProjectOut, TargetOut, TargetProgressOut
+from .schemas import ProjectOut, TargetProgressOut
 from .target_progress import target_progress_rows
 
 router = Router()
@@ -63,11 +63,6 @@ def get_project(request, project_id: int):
         pk=project_id,
     )
     return _project_to_dict(project)
-
-
-@router.get("/{project_id}/targets/", response=list[TargetOut])
-def list_targets(request, project_id: int):
-    return [_target_to_dict(t) for t in Target.objects.filter(project_id=project_id)]
 
 
 @router.get("/{project_id}/target-progress/", response=TargetProgressOut)
