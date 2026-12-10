@@ -32,6 +32,27 @@ def media_root(tmp_path):
         yield media_dir
 
 
+@pytest.fixture(autouse=True)
+def plain_static_storage():
+    """Use plain static storage in tests.
+
+    The production CompressedManifestStaticFilesStorage requires a collected
+    STATIC_ROOT (manifest), which CI's fresh checkout doesn't have. Pages are
+    still rendered with {% static %} URLs, just without manifest hashing.
+    """
+    with override_settings(
+        STORAGES={
+            "default": {
+                "BACKEND": "django.core.files.storage.FileSystemStorage",
+            },
+            "staticfiles": {
+                "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+            },
+        }
+    ):
+        yield
+
+
 # ---------------------------------------------------------------------------
 # Lookup table fixtures
 # ---------------------------------------------------------------------------
