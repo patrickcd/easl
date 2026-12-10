@@ -3,6 +3,7 @@
 import datetime
 
 import pytest
+from auditlog.models import LogEntry as AuditLogEntry
 from django.contrib.admin.models import CHANGE, DELETION
 from django.contrib.admin.models import LogEntry as AdminLogEntry
 from django.contrib.contenttypes.models import ContentType
@@ -167,6 +168,73 @@ def test_merge_writes_admin_log_entries(admin_user):
     )
     assert deletion.user == admin_user
     assert str(survivor) in deletion.change_message
+
+
+def test_merge_logs_client_changes_in_auditlog(admin_user, user, project):
+    """Client field diffs, duplicate deletions, and the M2M link moves on
+    notes/tasks are all audit-logged, attributed to the acting user, and
+    tagged with the merge context."""
+    survivor = Client.objects.create(alias="Alpha")
+    duplicate = Client.objects.create(alias="Beta")
+    duplicate_pk = duplicate.pk  # delete() clears the in-memory pk
+    duplicate_sqid = duplicate.sqid
+    note = CaseNote.objects.create(
+        author=user,
+        category=CaseNote.NoteCategory.GENERAL,
+        content="Note linked to the duplicate",
+    )
+    note.clients.add(duplicate)
+    task = make_task(project, user)
+    task.clients.add(duplicate)
+
+    merge_clients(
+        primary=survivor,
+        duplicates=[duplicate],
+        field_sources={"alias": duplicate},
+        user=admin_user,
+    )
+
+    merge_context = {
+        "merge": {
+            "surviving_record": survivor.sqid,
+            "merged_records": [duplicate_sqid],
+        }
+    }
+
+    # The survivor's consolidated field values are logged as a diff...
+    update = AuditLogEntry.objects.get_for_object(survivor).get(
+        action=AuditLogEntry.Action.UPDATE
+    )
+    assert update.actor == admin_user
+    assert update.changes == {"alias": ["Alpha", "Beta"]}
+    assert update.additional_data == merge_context
+
+    # ...and the duplicate's deletion is logged too.
+    ct = ContentType.objects.get_for_model(Client)
+    deletion = AuditLogEntry.objects.get(
+        content_type=ct,
+        object_pk=str(duplicate_pk),
+        action=AuditLogEntry.Action.DELETE,
+    )
+    assert deletion.actor == admin_user
+    assert deletion.additional_data == merge_context
+
+    # The M2M link moves are logged on the owning model (case note and task
+    # record), tagged with the same context — never against the Client.
+    for linked in (note, task):
+        tagged = AuditLogEntry.objects.get_for_object(linked).filter(
+            action=AuditLogEntry.Action.UPDATE,
+            additional_data__merge__isnull=False,
+        )
+        assert tagged.count() == 1
+        assert tagged.get().actor == admin_user
+        assert tagged.get().additional_data == merge_context
+    # No phantom reverse-side m2m entries against the surviving Client.
+    assert (
+        not AuditLogEntry.objects.get_for_object(survivor)
+        .filter(changes__icontains="m2m")
+        .exists()
+    )
 
 
 # ---------------------------------------------------------------------------

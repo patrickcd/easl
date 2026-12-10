@@ -292,7 +292,27 @@ auditlog.register(
     m2m_fields=["clients", "contributors"],
 )
 auditlog.register(CaseNoteAttachment)
-auditlog.register(TaskRecord)
+# Explicit m2m_fields: without them, link changes on tasks are invisible to
+# the audit trail (m2m tracking is opt-in per field).
+auditlog.register(TaskRecord, m2m_fields=["clients"])
+
+# Track only the user-meaningful Client fields; id/sqid are bookkeeping.
+# This is what makes duplicate merging (easlweb.merging) auditable: the
+# surviving record's consolidated field values and the deleted duplicates
+# both produce entries, attributed via the auditlog middleware.
+auditlog.register(
+    Client,
+    include_fields=[
+        "first_name",
+        "last_name",
+        "alias",
+        "identity_status",
+        "dob",
+        "identifying_features",
+        "borough",
+        "chain_id",
+    ],
+)
 
 
 def _note_update_is_substantive(instance) -> bool:

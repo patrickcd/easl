@@ -182,7 +182,8 @@ class TargetAdmin(admin.ModelAdmin):
 
 
 @admin.register(Client)
-class ClientAdmin(admin.ModelAdmin):
+class ClientAdmin(AuditlogHistoryAdminMixin, admin.ModelAdmin):
+    show_auditlog_history_link = True
     list_display = ("display_name", "alias", "borough", "identity_status")
     list_filter = ("borough", "identity_status")
     search_fields = ("sqid__exact", "first_name", "last_name", "alias", "chain_id")

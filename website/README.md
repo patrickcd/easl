@@ -126,9 +126,13 @@ more duplicate records in the client changelist, then on the intermediate page
 pick which record survives and which value wins for every conflicting field
 (non-blank values are pre-selected so data is never lost to a blank). On
 confirm, all task records and case notes are re-linked to the surviving
-record, the duplicates are deleted, and the merge is written to the admin
-history (`LogEntry`) of every record involved. The logic lives in
-`easlweb/merging.py` (`merge_clients` service + `ClientMergeForm`).
+record, the duplicates are deleted, and the merge is audited: the admin
+history (`LogEntry`) of every record gets a human-readable merge narrative,
+and django-auditlog entries (the surviving record's field diff, the
+duplicates' deletions, and the m2m link moves on notes/tasks) are attributed
+to the acting user and tagged with merge context in `additional_data`. The
+logic lives in `easlweb/merging.py` (`merge_clients` service +
+`ClientMergeForm`).
 
 ### File attachments
 

@@ -11,7 +11,7 @@ import pytest
 from auditlog.models import LogEntry
 from django.contrib.contenttypes.models import ContentType
 from django.test import Client as DjangoClient
-from easlweb.models import CaseNote, User
+from easlweb.models import CaseNote, Client, User
 
 pytestmark = pytest.mark.django_db
 
@@ -76,3 +76,24 @@ def test_first_sight_user_created_once():
     )
     assert response.status_code == 200
     assert User.objects.filter(username="newcomer@example.com").count() == 1
+
+
+def test_client_creation_attributed_to_logged_in_user(user):
+    """Clients created via the API are audit-logged with the acting user."""
+    client = DjangoClient()
+    client.force_login(user)
+
+    response = client.post(
+        "/api/clients/",
+        data=json.dumps({"alias": "Newly created"}),
+        content_type="application/json",
+    )
+    assert response.status_code == 200
+
+    created = Client.objects.get(sqid=response.json()["sqid"])
+    entry = LogEntry.objects.get(
+        content_type=ContentType.objects.get_for_model(Client),
+        object_pk=str(created.pk),
+    )
+    assert entry.action == LogEntry.Action.CREATE
+    assert entry.actor == user

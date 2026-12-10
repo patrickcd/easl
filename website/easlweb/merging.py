@@ -18,6 +18,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
+from auditlog.context import set_extra_data
 from django import forms
 from django.contrib.admin.models import CHANGE, DELETION, LogEntry
 from django.db import transaction
@@ -132,7 +133,6 @@ class ClientMergeForm(forms.Form):
             )
 
 
-@transaction.atomic
 def merge_clients(
     *,
     primary: Client,
@@ -145,8 +145,46 @@ def merge_clients(
     ``field_sources`` maps mergeable field names to the record whose value
     should survive; fields not mentioned keep the primary's value. Related
     objects are re-pointed at ``primary``, the duplicates are deleted, and
-    admin LogEntry audit records are written for every affected record.
+    audit records are written for every affected record:
+
+    * django-auditlog entries (the surviving record's field diff, the
+      duplicates' deletions, and the M2M link changes on task records and
+      case notes) are attributed to ``user`` and tagged with merge context
+      in ``additional_data``;
+    * admin ``LogEntry`` records keep a human-readable merge narrative in
+      the admin history of each record.
     """
+    # Tag every auditlog entry produced by this merge — including the M2M
+    # change entries on CaseNote/TaskRecord — with the acting user and the
+    # merge context, so the audit trail is self-explanatory even when the
+    # service is called outside a request (scripts, tests).
+    with set_extra_data(
+        {
+            "actor": user,
+            "additional_data": {
+                "merge": {
+                    "surviving_record": primary.sqid,
+                    "merged_records": [dup.sqid for dup in duplicates],
+                }
+            },
+        }
+    ):
+        return _merge_clients(
+            primary=primary,
+            duplicates=duplicates,
+            field_sources=field_sources,
+            user=user,
+        )
+
+
+@transaction.atomic
+def _merge_clients(
+    primary: Client,
+    duplicates: Sequence[Client],
+    field_sources: Mapping[str, Client],
+    user: User,
+) -> Client:
+    """Body of :func:`merge_clients`; runs inside the auditlog context."""
     # 1. Consolidate the chosen field values onto the surviving record.
     changed_fields: list[str] = []
     for field_name in MERGEABLE_FIELDS:
@@ -214,15 +252,16 @@ def _move_m2m_links(
     accessor = rel.get_accessor_name()
     if not accessor:
         return
-    primary_manager = getattr(primary, accessor)
-    already_linked = set(primary_manager.values_list("pk", flat=True))
+    # Re-link from the owning side (record.clients.add(primary)) rather than
+    # the Client side: m2m_changed reports the instance whose manager was
+    # used, so a client-side add would mis-attribute the auditlog entry to
+    # the Client with the related model's field name.
+    field_name = rel.field.name
+    already_linked = set(getattr(primary, accessor).values_list("pk", flat=True))
     for dup in duplicates:
         # The auto-created through table enforces uniqueness on
-        # (record, client), so only add links the primary is still missing.
-        missing = list(
-            getattr(dup, accessor)
-            .exclude(pk__in=already_linked)
-            .values_list("pk", flat=True)
-        )
-        primary_manager.add(*missing)
-        already_linked.update(missing)
+        # (record, client), so only re-link records the primary is missing.
+        to_move = list(getattr(dup, accessor).exclude(pk__in=already_linked))
+        for record in to_move:
+            getattr(record, field_name).add(primary)
+        already_linked.update(rec.pk for rec in to_move)
