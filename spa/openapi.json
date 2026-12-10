@@ -3172,7 +3172,6 @@
             "type": "string"
           },
           "related_items": {
-            "default": [],
             "items": {
               "$ref": "#/components/schemas/RelatedItemOut"
             },
