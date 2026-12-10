@@ -58,8 +58,10 @@
           <tbody>
             {% for field in form %}
               {% if field.name != "primary" %}
-                {# Radio subwidgets are emitted in `clients` order, so the
-                   cells line up with the header columns above. #}
+                {% comment %}
+                  Radio subwidgets are emitted in `clients` order, so the
+                  cells line up with the header columns above.
+                {% endcomment %}
                 <tr>
                   <th>{{ field.label }}</th>
                   {% for radio in field %}
@@ -103,7 +105,7 @@
 
     <div class="submit-row">
       <input type="submit" value="Merge records" class="default" />
-      <a href="{% url 'admin:easlweb_client_changelist' %}" class="button cancel-link">Cancel</a>
+      <a href="{% url 'admin:easlweb_client_changelist' %}" class="button">Cancel</a>
     </div>
   </form>
 {% endblock %}

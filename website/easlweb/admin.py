@@ -187,7 +187,6 @@ class ClientAdmin(AuditlogHistoryAdminMixin, admin.ModelAdmin):
     list_display = ("display_name", "alias", "borough", "identity_status")
     list_filter = ("borough", "identity_status")
     search_fields = ("sqid__exact", "first_name", "last_name", "alias", "chain_id")
-    inlines = (CaseNoteInline, TaskRecordInline)
     actions = ("merge_selected",)
 
     # -- Duplicate merging ------------------------------------------------
