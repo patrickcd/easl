@@ -11,7 +11,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "api:sync": "openapi-ts -i openapi.json -o src/client",
+    "api:sync": "openapi-ts -i ../website/openapi.json -o src/client",
     "build": "vite build",
     "lint": "eslint src --cache --cache-location node_modules/.cache/.eslintcache",
     "preview": "vite preview",

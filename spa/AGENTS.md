@@ -42,9 +42,9 @@ change, or CI typecheck fails on a clean checkout.
 
 1. Edit Django schemas/views under `website/easlweb/api/`.
 2. Run `./sync-api.sh` from the repo root — refreshes `openapi.json` and the
-   spa's TypeScript client; commit the regenerated spec copies
-   (`spa/openapi.json` etc.) with your backend change or CI's stale-spec
-   check fails.
+   spa's TypeScript client; commit the regenerated spec
+   (`website/openapi.json` — the spa reads it in place) with your backend
+   change or CI's stale-spec check fails.
 3. Add/adjust tests in `website/tests/` (fixtures live in `conftest.py`).
 
 ## Routing (file-based, `vue-router/vite` plugin)

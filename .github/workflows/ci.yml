@@ -19,7 +19,7 @@ jobs:
         run: |
           cd website
           uv run python manage.py export_openapi
-          git diff --exit-code -- openapi.json ../spa/openapi.json
+          git diff --exit-code -- openapi.json
 
   clients-spa:
     runs-on: ubuntu-latest
