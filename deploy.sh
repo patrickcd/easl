@@ -23,9 +23,10 @@ cd "$REPO_DIR"
 git fetch github --prune --force
 git reset --hard "$SHA"
 
-# non-interactive SSH sessions have a minimal PATH: pin uv and node explicitly.
-# No nvm/system node on this box; node comes from pi's managed installs.
-export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
+# non-interactive SSH sessions have a minimal PATH: pin uv, pnpm and node
+# explicitly. No nvm/system node on this box; node comes from pi's managed
+# installs, pnpm from the standalone installer.
+export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$HOME/.local/share/pnpm/bin:$PATH"
 NODE_BIN="$(find "$HOME/.local/share/pi-node" -maxdepth 2 -type d -name bin 2>/dev/null | sort -V | tail -1 || true)"
 if [ -z "${NODE_BIN:-}" ]; then
   echo "!! node not found under ~/.local/share/pi-node — cannot build clients"
