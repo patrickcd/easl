@@ -12,8 +12,9 @@ import {
   taskTypeLabel,
 } from '~/lib/activity'
 import { useProjectsStore } from '~/stores/projects'
+import { useUserStore } from '~/stores/user'
 
-const route = useRoute('/tasks/[sqid]')
+const route = useRoute('/tasks/[sqid]/')
 const router = useRouter()
 
 const { data: task, loading, error } = useDetail(async () => {
@@ -26,6 +27,14 @@ const { data: task, loading, error } = useDetail(async () => {
 // Contract and lead practitioner live on the project record, not the task.
 const projectsStore = useProjectsStore()
 void projectsStore.fetchProjects()
+
+// Only the author can edit a task record (the PATCH endpoint is
+// author-restricted), so the Edit button is hidden for everyone else.
+const userStore = useUserStore()
+void userStore.fetchUser()
+const canEdit = computed(() =>
+  task.value !== undefined && userStore.user?.id === task.value.staff.id,
+)
 const projectInfo = computed(() =>
   task.value ? projectsStore.byId(task.value.project.id) : undefined,
 )
@@ -38,6 +47,11 @@ const projectInfo = computed(() =>
         <AppIcon name="Timer" />
         Task Record
       </span>
+    </template>
+    <template #extra>
+      <el-button v-if="canEdit" @click="router.push(`/tasks/${route.params.sqid}/edit`)">
+        Edit
+      </el-button>
     </template>
   </el-page-header>
 

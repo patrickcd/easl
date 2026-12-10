@@ -101,9 +101,16 @@ declare module 'vue-router/auto-routes' {
       { id: ParamValue<false> },
       | never
     >,
-    '/tasks/[sqid]': RouteRecordInfo<
-      '/tasks/[sqid]',
+    '/tasks/[sqid]/': RouteRecordInfo<
+      '/tasks/[sqid]/',
       '/tasks/:sqid',
+      { sqid: ParamValue<true> },
+      { sqid: ParamValue<false> },
+      | never
+    >,
+    '/tasks/[sqid]/edit': RouteRecordInfo<
+      '/tasks/[sqid]/edit',
+      '/tasks/:sqid/edit',
       { sqid: ParamValue<true> },
       { sqid: ParamValue<false> },
       | never
@@ -208,13 +215,21 @@ declare module 'vue-router/auto-routes' {
       pathParamNames:
         | 'id'
     }
-    'src/pages/tasks/[sqid].vue': {
+    'src/pages/tasks/[sqid]/index.vue': {
       routes:
-        | '/tasks/[sqid]'
+        | '/tasks/[sqid]/'
       views:
         | never
       pathParamNames:
-        | 'sqid'
+        | never
+    }
+    'src/pages/tasks/[sqid]/edit.vue': {
+      routes:
+        | '/tasks/[sqid]/edit'
+      views:
+        | never
+      pathParamNames:
+        | never
     }
     'src/pages/tasks/new.vue': {
       routes:
