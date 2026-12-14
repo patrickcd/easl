@@ -16,7 +16,7 @@ class ActivityFilter(Schema):
     """Query parameters for the merged activity feed."""
 
     mine: bool = True  # false = all staff activity (org policy: everyone sees all)
-    q: str = ""  # substring search: task details, note content, and client names/aliases
+    q: str = ""  # substring search: details, content, client names and aliases
     type: Literal["task", "note"] | None = None
     project_id: int | None = None
     client_id: int | None = None
