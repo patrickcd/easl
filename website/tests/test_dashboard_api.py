@@ -1,10 +1,10 @@
 """Tests for the dashboard data API (/api/dashboard/)."""
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 import pytest
 from django.test import Client as DjangoClient
-from easlweb.models import Borough, Client, TaskRecord, User
+from easlweb.models import Borough, Client, Target, TaskRecord, User
 
 pytestmark = pytest.mark.django_db
 
@@ -90,7 +90,9 @@ def test_sessions_by_contract(user, contract, project):
     _make_task(project, user, sessions="1")
     response = _client_for(user).get("/api/dashboard/sessions-by-contract/?year=2025")
     assert response.status_code == 200
-    assert response.json()["items"] == [{"name": contract.name, "value": 4.0}]
+    assert response.json()["items"] == [
+        {"name": contract.name, "value": 2.0, "target": None},
+    ]
 
 
 def test_sessions_by_clinician_and_filter(user, project):
@@ -105,14 +107,14 @@ def test_sessions_by_clinician_and_filter(user, project):
 
     response = _client_for(user).get("/api/dashboard/sessions-by-clinician/?year=2025")
     items = response.json()["items"]
-    assert {i["value"] for i in items} == {2.0, 5.0}
+    assert {i["value"] for i in items} == {1.0}
 
     filtered = _client_for(user).get(
         f"/api/dashboard/sessions-by-clinician/?year=2025&clinician_id={user.id}"
     )
     items = filtered.json()["items"]
     assert [i["name"] for i in items] == ["Alice Smith"]
-    assert items[0]["value"] == 2.0
+    assert items[0]["value"] == 1.0
 
 
 def test_sessions_by_task_type(user, project):
@@ -120,7 +122,7 @@ def test_sessions_by_task_type(user, project):
     response = _client_for(user).get("/api/dashboard/sessions-by-task-type/?year=2025")
     assert response.status_code == 200
     assert response.json()["items"] == [
-        {"name": "Reflective Practice", "value": 2.0},
+        {"name": "Reflective Practice", "value": 1.0, "target": None},
     ]
 
 
@@ -128,7 +130,50 @@ def test_sessions_by_project(user, project):
     _make_task(project, user, sessions="2.25")
     response = _client_for(user).get("/api/dashboard/sessions-by-project/?year=2025")
     assert response.status_code == 200
-    assert response.json()["items"] == [{"name": project.name, "value": 2.25}]
+    assert response.json()["items"] == [
+        {"name": project.name, "value": 1.0, "target": None},
+    ]
+
+
+def test_project_chart_counts_task_records_and_prorates_target(user, project):
+    Target.objects.create(
+        project=project,
+        name="Annual target",
+        target_value=400,
+        start_date=date(2025, 1, 1),
+        end_date=date(2025, 12, 31),
+    )
+    _make_task(project, user, sessions="2")
+    _make_task(project, user, sessions="")
+
+    response = _client_for(user).get(
+        "/api/dashboard/sessions-by-project/?year=2025&quarter=1"
+    )
+
+    assert response.status_code == 200
+    assert response.json()["items"] == [
+        {"name": project.name, "value": 2.0, "target": 98.63},
+    ]
+
+
+def test_contract_chart_aggregates_project_targets(user, contract, project):
+    Target.objects.create(
+        project=project,
+        name="Annual target",
+        target_value=400,
+        start_date=date(2025, 1, 1),
+        end_date=date(2025, 12, 31),
+    )
+    _make_task(project, user)
+
+    response = _client_for(user).get(
+        "/api/dashboard/sessions-by-contract/?year=2025&quarter=1"
+    )
+
+    assert response.status_code == 200
+    assert response.json()["items"] == [
+        {"name": contract.name, "value": 1.0, "target": 98.63},
+    ]
 
 
 def test_sessions_by_project_borough_filter(borough, user, project, client):
@@ -140,7 +185,9 @@ def test_sessions_by_project_borough_filter(borough, user, project, client):
     response = _client_for(user).get(
         f"/api/dashboard/sessions-by-project/?year=2025&borough_id={borough.id}"
     )
-    assert response.json()["items"] == [{"name": project.name, "value": 2.0}]
+    assert response.json()["items"] == [
+        {"name": project.name, "value": 1.0, "target": None},
+    ]
 
 
 # ---------------------------------------------------------------------------
