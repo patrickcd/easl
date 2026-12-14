@@ -113,6 +113,7 @@ function persistChanges(keepalive = false): Promise<boolean> {
             path: { note_id: noteSqid },
             body: { content: current.content },
             keepalive,
+            throwOnError: true,
           })
         }
         else {
@@ -120,6 +121,7 @@ function persistChanges(keepalive = false): Promise<boolean> {
             path: { note_id: noteSqid },
             body: current,
             keepalive,
+            throwOnError: true,
           })
         }
         lastSaved.value = current
