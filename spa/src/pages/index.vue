@@ -133,7 +133,7 @@ async function cancelFilters() {
           <el-input
             v-model="filters.q"
             class="min-w-60 flex-1"
-            placeholder="Search task details and case note content…"
+            placeholder="Search task details, case notes, and client names or aliases…"
             clearable
             @clear="applyFilters"
           >
