@@ -176,6 +176,46 @@ def test_search_filters_by_content(user, task_record, case_note):
     assert miss == []
 
 
+@pytest.mark.parametrize("query", ["oh", "DO", "jd"])
+@pytest.mark.parametrize("mine", [True, False])
+def test_search_matches_client_names_and_aliases(
+    user, project, client, task_record, case_note, query, mine
+):
+    duplicate_match = Client.objects.create(
+        first_name="John", last_name="Doe", alias="JD"
+    )
+    task_record.clients.add(duplicate_match)
+    case_note.clients.add(duplicate_match)
+    collaborative_note = CaseNote.objects.create(
+        project=project,
+        author=_colleague(),
+        category=CaseNote.NoteCategory.GENERAL,
+        content="Collaborative note",
+    )
+    collaborative_note.clients.add(client, duplicate_match)
+    collaborative_note.contributors.add(user)
+    unrelated_note = CaseNote.objects.create(
+        project=project,
+        author=user,
+        category=CaseNote.NoteCategory.GENERAL,
+        content="Unrelated note",
+    )
+
+    response = _get(user, f"?q={query}&mine={str(mine).lower()}")
+
+    assert response.status_code == 200
+    items = response.json()
+    assert len(items) == 3
+    assert {(item["type"], item["sqid"]) for item in items} == {
+        ("task", task_record.sqid),
+        ("note", case_note.sqid),
+        ("note", collaborative_note.sqid),
+    }
+    assert ("note", unrelated_note.sqid) not in {
+        (item["type"], item["sqid"]) for item in items
+    }
+
+
 def test_type_filter(user, task_record, case_note):
     tasks_only = _get(user, "?type=task").json()
     notes_only = _get(user, "?type=note").json()

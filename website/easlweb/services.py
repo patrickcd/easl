@@ -360,11 +360,15 @@ class ActivityService:
         """Apply source-specific search and filter values to activity querysets."""
         search = search.strip()
         if search:
-            task_qs = task_qs.filter(details__icontains=search)
-            note_qs = note_qs.filter(content__icontains=search)
-            collaborative_note_qs = collaborative_note_qs.filter(
-                content__icontains=search
+            client_match = (
+                Q(clients__first_name__icontains=search)
+                | Q(clients__last_name__icontains=search)
+                | Q(clients__alias__icontains=search)
             )
+            task_qs = task_qs.filter(Q(details__icontains=search) | client_match)
+            note_match = Q(content__icontains=search) | client_match
+            note_qs = note_qs.filter(note_match)
+            collaborative_note_qs = collaborative_note_qs.filter(note_match)
 
         if activity_type in {"task", "TR"}:
             note_qs = note_qs.none()
