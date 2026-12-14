@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import type { FormInstance, FormRules, TabPaneName } from 'element-plus'
-import { useDebounceFn } from '@vueuse/core'
+import type { FormRules, TabPaneName } from 'element-plus'
+import { useDebounceFn, useTimeAgo } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
-import { computed, reactive, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { easlwebApiNotesGetNote, easlwebApiNotesUpdateNote, easlwebApiNotesUpdateNoteContent, easlwebApiTasksListTasks } from '~/client'
 import ClientPicker from '~/components/clients/ClientPicker.vue'
 import { useDetail } from '~/composables/useDetail'
@@ -33,7 +33,6 @@ const { data: note, loading, error } = useDetail(async () => {
   return result.data
 })
 
-const formRef = ref<FormInstance>()
 const form = reactive({
   projectId: null as number | null,
   taskRecordId: null as number | null,
@@ -44,19 +43,22 @@ const clientIds = ref<number[]>([])
 const initialClients = ref<Array<{ id: number, display_name: string }>>([])
 const hydrated = ref(false)
 
-// Snapshot of the note as loaded, to detect user-defined field changes
-// (only Save persists those — auto-save covers the content only).
-const initialForm = reactive({
-  projectId: null as number | null,
-  taskRecordId: null as number | null,
-  category: '',
-  clientIds: [] as number[],
-})
-
-// Auto-save state, declared before the hydration watch below.
 const AUTO_SAVE_MS = 2000
 const saveStatus = ref<'' | 'saving' | 'saved' | 'error'>('')
-const lastSavedContent = ref('')
+const lastSavedAt = ref(new Date())
+const lastSavedAgo = useTimeAgo(lastSavedAt)
+
+function snapshot() {
+  return {
+    project_id: form.projectId,
+    task_record_id: form.taskRecordId,
+    category: form.category,
+    content: form.content,
+    client_ids: [...clientIds.value],
+  }
+}
+
+const lastSaved = ref<ReturnType<typeof snapshot> | null>(null)
 
 watch(note, (loaded) => {
   if (!loaded)
@@ -65,16 +67,12 @@ watch(note, (loaded) => {
   form.taskRecordId = loaded.task_record?.id ?? null
   form.category = loaded.category
   form.content = loaded.content
-  lastSavedContent.value = loaded.content
   clientIds.value = (loaded.clients ?? []).map(client => client.id)
   initialClients.value = (loaded.clients ?? []).map(client => ({
     id: client.id,
     display_name: client.display_name,
   }))
-  initialForm.projectId = form.projectId
-  initialForm.taskRecordId = form.taskRecordId
-  initialForm.category = form.category
-  initialForm.clientIds = [...clientIds.value]
+  lastSaved.value = snapshot()
   hydrated.value = true
 }, { once: true })
 
@@ -83,110 +81,92 @@ const rules: FormRules = {
   content: [{ required: true, message: 'Content is required', trigger: 'blur' }],
 }
 
-// --- Content persistence: debounced auto-save (as in the Django editor),
-// plus an immediate flush when the user switches to the Preview tab. --------
-
-let contentSaveInFlight = false
-
-async function persistContent() {
-  // A Preview-click flush may have beaten a pending debounce, or a save may
-  // still be in flight — skip when there is nothing new to persist.
-  if (contentSaveInFlight || form.content === lastSavedContent.value)
-    return
-  contentSaveInFlight = true
-  saveStatus.value = 'saving'
-  try {
-    await easlwebApiNotesUpdateNoteContent<true>({
-      path: { note_id: noteSqid },
-      body: { content: form.content },
-    })
-    lastSavedContent.value = form.content
-    saveStatus.value = 'saved'
-    setTimeout(() => {
-      if (saveStatus.value === 'saved')
-        saveStatus.value = ''
-    }, 3000)
-  }
-  catch {
-    saveStatus.value = 'error'
-  }
-  finally {
-    contentSaveInFlight = false
-  }
-}
-
-const saveContent = useDebounceFn(persistContent, AUTO_SAVE_MS)
-
-watch(() => form.content, (content) => {
-  // Skip the hydration write and no-op edits.
-  if (!hydrated.value || content === lastSavedContent.value)
-    return
-  void saveContent()
-})
-
-const previewContent = computed(() => renderMarkdown(form.content))
-
-// Switching to Preview flushes unsaved content immediately, so the saved
-// indicator is up to date before the user reads the preview.
-function onTabChange(name: TabPaneName) {
-  if (name === 'preview')
-    void persistContent()
-}
-
 function sameIds(a: number[], b: number[]) {
   return a.length === b.length && b.every(id => a.includes(id))
 }
 
-// True while there are changes auto-save has not persisted yet: pending
-// content edits, or user-defined field changes (which only Save persists).
-const hasUnsavedChanges = computed(() =>
-  form.content !== lastSavedContent.value
-  || form.category !== initialForm.category
-  || form.projectId !== initialForm.projectId
-  || form.taskRecordId !== initialForm.taskRecordId
-  || !sameIds(clientIds.value, initialForm.clientIds),
-)
+function sameDetails(a: ReturnType<typeof snapshot>, b: ReturnType<typeof snapshot>) {
+  return a.project_id === b.project_id
+    && a.task_record_id === b.task_record_id
+    && a.category === b.category
+    && sameIds(a.client_ids, b.client_ids)
+}
 
-// --- Full save -------------------------------------------------------------
+const hasUnsavedChanges = computed(() => {
+  const saved = lastSaved.value
+  return !!saved && (form.content !== saved.content || !sameDetails(snapshot(), saved))
+})
+const saveError = ref('')
+let saveInFlight: Promise<boolean> | null = null
 
-const submitting = ref(false)
-const submitError = ref('')
+function persistChanges(keepalive = false): Promise<boolean> {
+  if (saveInFlight)
+    return saveInFlight
+  saveInFlight = (async () => {
+    while (hasUnsavedChanges.value && lastSaved.value) {
+      const current = snapshot()
+      saveStatus.value = 'saving'
+      saveError.value = ''
+      try {
+        if (sameDetails(current, lastSaved.value)) {
+          await easlwebApiNotesUpdateNoteContent<true>({
+            path: { note_id: noteSqid },
+            body: { content: current.content },
+            keepalive,
+            throwOnError: true,
+          })
+        }
+        else {
+          await easlwebApiNotesUpdateNote<true>({
+            path: { note_id: noteSqid },
+            body: current,
+            keepalive,
+            throwOnError: true,
+          })
+        }
+        lastSaved.value = current
+        lastSavedAt.value = new Date()
+        saveStatus.value = 'saved'
+      }
+      catch (err) {
+        saveStatus.value = 'error'
+        saveError.value = extractErrorMessage(err)
+        return false
+      }
+    }
+    return true
+  })().finally(() => {
+    saveInFlight = null
+  })
+  return saveInFlight
+}
 
-async function save() {
-  if (!hasUnsavedChanges.value) {
-    // Auto-save already persisted the current state — nothing to submit.
-    void router.push(`/notes/${noteSqid}`)
-    return
-  }
-  try {
-    await formRef.value?.validate()
-  }
-  catch {
-    return // validation failed; el-form shows the field errors
-  }
-  submitting.value = true
-  submitError.value = ''
-  try {
-    await easlwebApiNotesUpdateNote<true>({
-      path: { note_id: noteSqid },
-      body: {
-        project_id: form.projectId,
-        client_ids: clientIds.value,
-        task_record_id: form.taskRecordId,
-        category: form.category,
-        content: form.content,
-      },
-    })
-    lastSavedContent.value = form.content
-    void router.push(`/notes/${noteSqid}`)
-  }
-  catch (err) {
-    submitError.value = extractErrorMessage(err)
-  }
-  finally {
-    submitting.value = false
+const saveChanges = useDebounceFn(persistChanges, AUTO_SAVE_MS)
+
+watch([() => form.projectId, () => form.taskRecordId, () => form.category, () => form.content, clientIds], () => {
+  if (hydrated.value && hasUnsavedChanges.value)
+    void saveChanges()
+}, { deep: true })
+
+const previewContent = computed(() => renderMarkdown(form.content))
+
+function onTabChange(name: TabPaneName) {
+  if (name === 'preview')
+    void persistChanges()
+}
+
+onBeforeRouteLeave(async () => await persistChanges())
+
+function onBeforeUnload(event: BeforeUnloadEvent) {
+  if (hasUnsavedChanges.value || saveInFlight) {
+    void persistChanges(true)
+    event.preventDefault()
+    event.returnValue = ''
   }
 }
+
+onMounted(() => window.addEventListener('beforeunload', onBeforeUnload))
+onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload))
 </script>
 
 <template>
@@ -201,12 +181,10 @@ async function save() {
 
   <el-form
     v-else-if="note"
-    ref="formRef"
     label-position="top"
     :model="form"
     :rules="rules"
-    :disabled="submitting"
-    @submit.prevent="save"
+    @submit.prevent
   >
     <h3>Details</h3>
 
@@ -317,26 +295,17 @@ async function save() {
       </el-tabs>
     </el-form-item>
 
-    <div class="flex justify-end gap-2">
-      <el-button :disabled="submitting" @click="router.push(`/notes/${noteSqid}`)">
-        Cancel
-      </el-button>
-      <el-button
-        type="primary"
-        native-type="submit"
-        :loading="submitting"
-        :disabled="!hasUnsavedChanges"
-      >
-        {{ hasUnsavedChanges ? 'Save Changes' : 'Saved' }}
-      </el-button>
-    </div>
-
+    <el-text v-if="saveStatus === 'saving'" size="small" type="info">
+      Saving…
+    </el-text>
+    <el-text v-else-if="saveStatus === 'saved' && !hasUnsavedChanges" size="small" type="info">
+      Last saved {{ lastSavedAgo }}
+    </el-text>
     <el-alert
-      v-if="submitError"
+      v-if="saveStatus === 'error'"
       type="error"
-      :title="submitError"
+      :title="`Could not save changes: ${saveError}`"
       :closable="false"
-      class="mb-4"
     />
   </el-form>
 </template>
