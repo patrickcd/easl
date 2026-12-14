@@ -148,7 +148,7 @@ watch(
       filterable
       remote
       clearable
-      reserve-keyword
+      :reserve-keyword="false"
       :remote-method="runSearch"
       :loading="searching"
       placeholder="Search by name or chain ID…"
