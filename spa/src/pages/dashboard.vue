@@ -35,14 +35,19 @@ onMounted(() => {
     <DashboardKpis />
 
     <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
-      <DashboardBarChart title="Sessions delivered by contract" :data="store.byContract" />
-      <DashboardBarChart title="Sessions delivered by clinician" :data="store.byClinician" />
-      <DashboardBarChart title="Sessions delivered by task type" :data="store.byTaskType" />
+      <DashboardBarChart title="Task records by contract" :data="store.byContract" target-comparison />
+      <DashboardBarChart title="Task records by clinician" :data="store.byClinician" />
+      <DashboardBarChart title="Task records by task type" :data="store.byTaskType" />
     </div>
 
     <div class="grid grid-cols-1 gap-4 lg:grid-cols-5">
       <DashboardContractMatrix class="lg:col-span-3" />
-      <DashboardBarChart class="lg:col-span-2" title="Sessions delivered by project" :data="store.byProject" />
+      <DashboardBarChart
+        class="lg:col-span-2"
+        title="Task records by project"
+        :data="store.byProject"
+        target-comparison
+      />
     </div>
   </div>
 </template>

@@ -6,7 +6,7 @@ from enum import IntEnum
 
 from ninja import Query, Router, Schema
 
-from easlweb.models import Borough, Contract, Project, TaskRecord, User
+from easlweb.models import Borough, Contract, Project, Target, TaskRecord, User
 
 router = Router()
 
@@ -60,6 +60,24 @@ def _session_value(sessions_taken: str | None) -> float:
         return 0.0
 
 
+def _target_values_by_project(project_ids: set[int], start: date, end: date):
+    """Return each project's targets prorated to the selected period."""
+    targets = Target.objects.filter(
+        project_id__in=project_ids,
+        start_date__lte=end,
+        end_date__gte=start,
+    ).values_list("project_id", "target_value", "start_date", "end_date")
+
+    totals = defaultdict(float)
+    for project_id, value, target_start, target_end in targets:
+        overlap_start = max(start, target_start)
+        overlap_end = min(end, target_end)
+        overlap_days = (overlap_end - overlap_start).days + 1
+        target_days = (target_end - target_start).days + 1
+        totals[project_id] += round(float(value or 0) * overlap_days / target_days, 2)
+    return totals
+
+
 def _base_task_queryset(
     year: int,
     quarter: int | None = None,
@@ -71,14 +89,10 @@ def _base_task_queryset(
 ):
     """Return a queryset of TaskRecords for the given filters."""
     start, end = _date_range(year, quarter, month)
-    qs = (
-        TaskRecord.objects.filter(
-            date__date__gte=start,
-            date__date__lte=end,
-        )
-        .exclude(sessions_taken__isnull=True)
-        .exclude(sessions_taken="")
-    )
+    qs = TaskRecord.objects.filter(
+        date__date__gte=start,
+        date__date__lte=end,
+    ).distinct()
 
     if contract_id:
         qs = qs.filter(project__contract_id=contract_id)
@@ -119,6 +133,7 @@ class KPIData(Schema):
 class NamedValue(Schema):
     name: str
     value: float
+    target: float | None = None
 
 
 class SessionsByContractOut(Schema):
@@ -228,18 +243,50 @@ def sessions_by_contract(request, filters: Query[DashboardFilters]):
         year=filters.year,
         quarter=filters.quarter,
         month=filters.month,
+        contract_id=filters.contract_id,
         project_id=filters.project_id,
         borough_id=filters.borough_id,
         clinician_id=filters.clinician_id,
     )
 
-    contract_totals = defaultdict(float)
+    contract_totals = defaultdict(int)
+    contract_ids_by_name = defaultdict(set)
     for t in qs.select_related("project__contract"):
         name = t.project.contract.name if t.project.contract else "No Contract"
-        contract_totals[name] += _session_value(t.sessions_taken)
+        contract_totals[name] += 1
+        if t.project.contract_id:
+            contract_ids_by_name[name].add(t.project.contract_id)
+
+    start, end = _date_range(filters.year, filters.quarter, filters.month)
+    target_project_ids = (
+        set(
+            Project.objects.filter(
+                contract_id__in=set().union(*contract_ids_by_name.values())
+            ).values_list("id", flat=True)
+        )
+        if contract_ids_by_name
+        else set()
+    )
+    if filters.project_id:
+        target_project_ids.intersection_update({filters.project_id})
+    project_targets = _target_values_by_project(target_project_ids, start, end)
+    target_by_contract = defaultdict(float)
+    if project_targets:
+        projects = Project.objects.filter(id__in=project_targets).select_related(
+            "contract"
+        )
+        for project in projects:
+            target_by_contract[project.contract.name] += project_targets[project.id]
 
     items = sorted(
-        [NamedValue(name=k, value=round(v, 2)) for k, v in contract_totals.items()],
+        [
+            NamedValue(
+                name=k,
+                value=float(v),
+                target=round(target_by_contract[k], 2) or None,
+            )
+            for k, v in contract_totals.items()
+        ],
         key=lambda x: x.value,
         reverse=True,
     )
@@ -258,13 +305,13 @@ def sessions_by_clinician(request, filters: Query[DashboardFilters]):
         clinician_id=filters.clinician_id,
     )
 
-    clinician_totals = defaultdict(float)
+    clinician_totals = defaultdict(int)
     for t in qs.select_related("staff"):
         name = t.staff.get_full_name() or t.staff.username
-        clinician_totals[name] += _session_value(t.sessions_taken)
+        clinician_totals[name] += 1
 
     items = sorted(
-        [NamedValue(name=k, value=round(v, 2)) for k, v in clinician_totals.items()],
+        [NamedValue(name=k, value=float(v)) for k, v in clinician_totals.items()],
         key=lambda x: x.value,
         reverse=True,
     )
@@ -283,13 +330,13 @@ def sessions_by_task_type(request, filters: Query[DashboardFilters]):
         clinician_id=filters.clinician_id,
     )
 
-    type_totals = defaultdict(float)
+    type_totals = defaultdict(int)
     for t in qs:
         label = dict(TaskRecord.TaskType.choices).get(t.task_type, t.task_type)
-        type_totals[label] += _session_value(t.sessions_taken)
+        type_totals[label] += 1
 
     items = sorted(
-        [NamedValue(name=k, value=round(v, 2)) for k, v in type_totals.items()],
+        [NamedValue(name=k, value=float(v)) for k, v in type_totals.items()],
         key=lambda x: x.value,
         reverse=True,
     )
@@ -307,12 +354,32 @@ def sessions_by_project(request, filters: Query[DashboardFilters]):
         clinician_id=filters.clinician_id,
     )
 
-    project_totals = defaultdict(float)
+    project_totals = defaultdict(int)
+    project_ids_by_name = defaultdict(set)
     for t in qs.select_related("project"):
-        project_totals[t.project.name] += _session_value(t.sessions_taken)
+        project_totals[t.project.name] += 1
+        project_ids_by_name[t.project.name].add(t.project_id)
+
+    start, end = _date_range(filters.year, filters.quarter, filters.month)
+    project_targets = _target_values_by_project(
+        set().union(*project_ids_by_name.values()) if project_ids_by_name else set(),
+        start,
+        end,
+    )
 
     items = sorted(
-        [NamedValue(name=k, value=round(v, 2)) for k, v in project_totals.items()],
+        [
+            NamedValue(
+                name=k,
+                value=float(v),
+                target=round(
+                    sum(project_targets[project_id] for project_id in project_ids), 2
+                )
+                or None,
+            )
+            for k, v in project_totals.items()
+            for project_ids in [project_ids_by_name[k]]
+        ],
         key=lambda x: x.value,
         reverse=True,
     )
