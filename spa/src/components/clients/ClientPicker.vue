@@ -148,7 +148,7 @@ watch(
       filterable
       remote
       clearable
-      reserve-keyword
+      :reserve-keyword="false"
       :remote-method="runSearch"
       :loading="searching"
       placeholder="Search by name or chain ID…"
@@ -164,7 +164,9 @@ watch(
         <el-text v-if="query.trim().length < 2" type="info" size="small">
           Type at least 2 characters…
         </el-text>
-        <el-button v-else link type="primary" @click="openCreate">
+      </template>
+      <template v-if="query.trim().length >= 2 && !results.length && !searching && !searchError" #footer>
+        <el-button link type="primary" @click="openCreate">
           Create '{{ query.trim() }}'?
         </el-button>
       </template>
