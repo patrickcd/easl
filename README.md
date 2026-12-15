@@ -59,6 +59,10 @@ Deployment to the demo VPS is automated via GitHub Actions (`.github/workflows/c
 
 Setup on the VPS: a read/write **deploy key** lets the VPS fetch from GitHub, and the repo secrets `SSH_PRIVATE_KEY`, `SSH_KNOWN_HOSTS`, `SSH_HOST`, `SSH_USER` let Actions SSH in. Manual deploys remain possible (`ssh <vps> ~/projects/easl/deploy.sh`); migrating to Azure App Service later only swaps the deploy job.
 
+### Database
+
+The backend runs on whichever engine `DATABASE_URL` (in `website/.env`) points at — SQLite as the zero-config fallback, PostgreSQL otherwise (`psycopg` is a declared dependency). Preparing for Azure App Service: local dev runs against Postgres (see `website/README.md` for setup), and production will use Azure Database for PostgreSQL Flexible Server with `?sslmode=require` appended to the URL.
+
 ### Deploy versioning & SPA refresh trigger
 
 Every deploy stamps itself with a **build id** — the deployed commit's SHA — so an already-open browser tab can tell it is out of date instead of silently talking to a changed backend (issue #15):
