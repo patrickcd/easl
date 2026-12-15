@@ -77,7 +77,23 @@ remain:
 
 ## Migrations & Database
 
-SQLite in dev (litestream-backed in production). Always use migrations:
+The database backend is selected by `DATABASE_URL` in `website/.env`
+(git-ignored; see `.env.example`). SQLite is the zero-config fallback when
+no `.env` is present; Postgres is used for local dev and will back the
+Azure App Service deployment. Local Postgres setup (role + db, and
+`CREATEDB` so pytest-django can create its test database):
+
+```sql
+CREATE ROLE easl LOGIN PASSWORD '...' CREATEDB;
+CREATE DATABASE easl_dev OWNER easl;
+```
+
+```ini
+# website/.env
+DATABASE_URL=postgres://easl:...@localhost:5432/easl_dev
+```
+
+Always use migrations:
 
 ```bash
 python manage.py makemigrations easlweb
