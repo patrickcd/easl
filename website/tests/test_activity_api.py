@@ -19,7 +19,7 @@ def _colleague(n: int = 1) -> User:
         first_name="Ben",
         last_name="Okafor",
         email_address=f"ben{n}@example.com",
-        user_type=User.UserType.INTERNAL_STAFF,
+        user_type=User.UserType.STAFF,
     )
 
 
@@ -137,7 +137,7 @@ def test_all_mode_available_to_any_authenticated_user(project, client):
     external = User.objects.create(
         username="ext@example.com",
         email_address="ext@example.com",
-        user_type=User.UserType.EXTERNAL_CLINICIAN,
+        user_type=User.UserType.EXTERNAL,
     )
 
     items = _get(external, "?mine=false").json()

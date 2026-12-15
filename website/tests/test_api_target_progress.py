@@ -31,13 +31,12 @@ def _make_task(project, user, day: date) -> TaskRecord:
 
 
 def _staff_user() -> User:
-    # Project endpoints require Django's is_staff flag or project.staff
-    # membership (same pattern as test_detail_endpoints.py).
+    # Project endpoints are open to MANAGEMENT/STAFF; restricted to
+    # assigned projects for EXTERNAL (same rule as test_detail_endpoints).
     return User.objects.create(
         username="staffuser",
         email_address="staff@example.com",
-        is_staff=True,
-        user_type=User.UserType.INTERNAL_STAFF,
+        user_type=User.UserType.MANAGEMENT,
     )
 
 
@@ -178,7 +177,7 @@ def test_project_progress_hidden_from_unassigned_clinician(user, project):
     external = User.objects.create(
         username="external@example.com",
         email_address="external@example.com",
-        user_type=User.UserType.EXTERNAL_CLINICIAN,
+        user_type=User.UserType.EXTERNAL,
     )
     response = _client_for(external).get(
         f"/api/projects/{project.id}/target-progress/",

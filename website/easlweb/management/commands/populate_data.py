@@ -119,9 +119,12 @@ class Command(BaseCommand):
         unique_addresses = set()
 
         for _ in range(count):
-            u_type = random.choice(
-                [User.UserType.INTERNAL_STAFF, User.UserType.EXTERNAL_CLINICIAN]
-            )
+            # Mostly field staff, a few external clinicians. The seeded
+            # admin user is MANAGEMENT via create_superuser.
+            u_type = random.choices(
+                [User.UserType.STAFF, User.UserType.EXTERNAL],
+                weights=[70, 30],
+            )[0]
             username = fake.unique.user_name()
             email = fake.unique.email()
 

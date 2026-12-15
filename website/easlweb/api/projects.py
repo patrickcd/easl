@@ -6,7 +6,7 @@ from django.shortcuts import get_object_or_404
 from ninja import Router
 from ninja.errors import HttpError
 
-from easlweb.models import Project, Target
+from easlweb.models import Project, Target, User
 
 from .schemas import ProjectOut, TargetProgressOut
 from .target_progress import target_progress_rows
@@ -44,9 +44,10 @@ def _project_to_dict(project: Project) -> dict:
 
 
 def _visible_projects(user):
-    """Projects the user may see: all for staff, assigned ones otherwise."""
+    """Projects the user may see: management and staff see all; external
+    clinicians only those they are assigned to."""
     qs = Project.objects.select_related("contract", "lead_practitioner")
-    if not user.is_staff:
+    if user.user_type == User.UserType.EXTERNAL:
         qs = qs.filter(staff=user)
     return qs.distinct()
 

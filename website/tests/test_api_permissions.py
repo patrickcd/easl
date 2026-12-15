@@ -1,7 +1,9 @@
 """API permission regression tests.
 
-Org policy: all staff see everything via the API; the only write constraint
-is that users must not be able to edit other users' TaskRecords.
+Org policy: MANAGEMENT sees and changes everything; STAFF read all data,
+create Task Records and Case Notes, update their own Task Records and any
+Case Note. The write constraint tested here: users must not be able to
+edit other users' TaskRecords.
 """
 
 import pytest

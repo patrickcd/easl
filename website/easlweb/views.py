@@ -23,8 +23,9 @@ def attachment_download(request, pk):
         pk=pk
     )
     note = attachment.case_note
-    # Restrict to note author, superuser, or staff
-    if request.user != note.author and not request.user.is_staff:
+    # Restrict to the note's author, or management/staff (external
+    # clinicians are read-only).
+    if request.user != note.author and not request.user.has_staff_access:
         raise PermissionDenied("You do not have permission to download this file.")
     response = FileResponse(
         attachment.file.open("rb"),

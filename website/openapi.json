@@ -1166,7 +1166,7 @@
         },
         "security": [
           {
-            "EasyAuth": []
+            "ManagementAuth": []
           }
         ]
       }
@@ -1312,7 +1312,7 @@
         },
         "security": [
           {
-            "EasyAuth": []
+            "ManagementAuth": []
           }
         ]
       }
@@ -1458,7 +1458,7 @@
         },
         "security": [
           {
-            "EasyAuth": []
+            "ManagementAuth": []
           }
         ]
       }
@@ -1604,7 +1604,7 @@
         },
         "security": [
           {
-            "EasyAuth": []
+            "ManagementAuth": []
           }
         ]
       }
@@ -1750,7 +1750,7 @@
         },
         "security": [
           {
-            "EasyAuth": []
+            "ManagementAuth": []
           }
         ]
       }
@@ -1897,7 +1897,7 @@
         "description": "Return expandable contract rows with per-project drill-down.",
         "security": [
           {
-            "EasyAuth": []
+            "ManagementAuth": []
           }
         ]
       }
@@ -1922,7 +1922,7 @@
         "description": "Dropdown options for the dashboard filters.\n\nClinicians are limited to users who actually have task records \u2014 those\nare the only values the clinician filter can meaningfully select on.",
         "security": [
           {
-            "EasyAuth": []
+            "ManagementAuth": []
           }
         ]
       }
@@ -3457,6 +3457,11 @@
     },
     "securitySchemes": {
       "EasyAuth": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-MS-CLIENT-PRINCIPAL-NAME"
+      },
+      "ManagementAuth": {
         "type": "apiKey",
         "in": "header",
         "name": "X-MS-CLIENT-PRINCIPAL-NAME"
