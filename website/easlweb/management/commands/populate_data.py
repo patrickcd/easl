@@ -167,15 +167,34 @@ class Command(BaseCommand):
         return projects
 
     def _create_targets(self, fake, projects, per_project=2):
+        """Spread target windows over the same ~18-month span as the task
+        records.  Every project gets one already-finished target and one
+        still-active one, so retrospective reporting (quarters, months-ago)
+        and the current period all have targets to compare delivery
+        against.  (Pinning every window to today -> today+90 leaves all
+        past periods with zero targets, which is what target_progress.py
+        filters on.)"""
         targets = []
+        today = timezone.now().date()
+        month = timedelta(days=30)
+
         for p in projects:
-            for _ in range(per_project):
+            for i in range(per_project):
+                if i == 0:
+                    # Finished: ended 1–15 months ago, ran for 3–9 months.
+                    duration = random.randint(3, 9) * month
+                    start = today - duration - random.randint(1, 15) * month
+                else:
+                    # Active: started 0–(duration-1) months ago, still running.
+                    duration_m = random.randint(3, 12)
+                    duration = duration_m * month
+                    start = today - random.randint(0, duration_m - 1) * month
                 t = Target.objects.create(
                     project=p,
                     name=f"Target {fake.word()}",
                     target_value=random.uniform(10, 100),
-                    start_date=timezone.now().date(),
-                    end_date=(timezone.now().date() + timedelta(days=90)),
+                    start_date=start,
+                    end_date=start + duration,
                 )
                 targets.append(t)
         self.stdout.write(f"Created {len(targets)} targets.")
