@@ -78,12 +78,16 @@ function getCsrfToken(): string {
           <el-menu-item index="/contracts">
             Contracts
           </el-menu-item>
-          <el-menu-item index="/dashboard">
-            Dashboard
-          </el-menu-item>
-          <el-menu-item index="/easldb/">
-            <a href="/easldb/">Admin</a>
-          </el-menu-item>
+          <!-- Management-only views: the monitoring dashboard and the
+               Django admin. The API enforces this server-side too. -->
+          <template v-if="user.user_type === 'MANAGEMENT'">
+            <el-menu-item index="/dashboard">
+              Dashboard
+            </el-menu-item>
+            <el-menu-item index="/easldb/">
+              <a href="/easldb/">Admin</a>
+            </el-menu-item>
+          </template>
           <el-menu-item index="/logout/">
             Log out
           </el-menu-item>

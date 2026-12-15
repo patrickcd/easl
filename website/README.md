@@ -107,6 +107,23 @@ Recent migrations:
 
 ---
 
+## Roles & Permissions
+
+`User.user_type` is the single authorisation knob; `is_staff` / `is_superuser`
+are derived from it in `User.save()` — set the role, never the flags:
+
+| Role | Django admin | Dashboard (SPA + API) | Read data | Create Task/Note | Update Tasks | Update Notes |
+| :--- | :-: | :-: | :-: | :-: | :-: | :-: |
+| `MANAGEMENT` | ✓ | ✓ | all | ✓ | any | any |
+| `STAFF` | ✗ | ✗ | all | ✓ | own only | any |
+| `EXTERNAL` | ✗ | ✗ | assigned projects only | ✗ | ✗ | ✗ |
+
+Enforced in the API via `User.is_management` / `User.has_staff_access`
+(projects, notes, tasks, dashboard `ManagementAuth`, attachment download).
+New users default to `STAFF`.
+
+---
+
 ## Environment & Settings
 
 Key `settings.py` entries:

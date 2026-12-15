@@ -10,6 +10,7 @@ from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from django.utils.text import capfirst
 from ninja import Router
+from ninja.errors import HttpError
 
 from easlweb.models import CaseNote
 from easlweb.reports.casenote_report import generate_casenote_document
@@ -26,12 +27,12 @@ router = Router()
 
 
 def _editable_note(request, note_id: str) -> CaseNote:
-    """Note the caller may edit: their own, or any if staff — same
-    permission as the CaseNoteUpdateView queryset."""
+    """Note the caller may edit: management and staff may edit any note;
+    external clinicians are read-only (spec: staff update any Note)."""
     qs = (
         CaseNote.objects.all()
-        if request.auth.is_staff
-        else CaseNote.objects.filter(author=request.auth)
+        if request.auth.has_staff_access
+        else CaseNote.objects.none()
     )
     return get_object_or_404(qs, sqid=note_id)
 
@@ -226,6 +227,8 @@ def note_history(request, note_id: str):
 
 @router.post("", response=CaseNoteOut)
 def create_note(request, payload: CaseNoteIn):
+    if not request.auth.has_staff_access:
+        raise HttpError(403, "External clinicians have read-only access.")
     user = request.auth
     data = payload.dict()
     project_id = data.pop("project_id", None)

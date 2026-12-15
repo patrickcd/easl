@@ -12,6 +12,19 @@ pytestmark = pytest.mark.django_db
 WHEN = datetime(2025, 3, 10, 10, 0, tzinfo=UTC)
 
 
+@pytest.fixture
+def user(contract):
+    """Dashboard endpoints are management-only (ManagementAuth), so the
+    requesting user is management; tasks still credit them as staff."""
+    return User.objects.create(
+        username="testuser",
+        first_name="Alice",
+        last_name="Smith",
+        email_address="alice@example.com",
+        user_type=User.UserType.MANAGEMENT,
+    )
+
+
 def _client_for(user=None) -> DjangoClient:
     http = DjangoClient()
     if user is not None:
@@ -239,14 +252,16 @@ def test_filter_options(user, borough, project, client):
     assert {"id": user.id, "name": "Alice Smith"} in body["clinicians"]
 
 
-def test_filter_options_clinicians_only_users_with_tasks(borough):
-    idle = User.objects.create(
+def test_filter_options_clinicians_only_users_with_tasks(user, borough):
+    # 'user' (management, for the management-only endpoint) has no tasks,
+    # and neither does this idle staff user — neither may be listed.
+    User.objects.create(
         username="idler",
         first_name="Ivy",
         last_name="Idle",
         email_address="ivy@example.com",
     )
-    response = _client_for(idle).get("/api/dashboard/filter-options/")
+    response = _client_for(user).get("/api/dashboard/filter-options/")
     body = response.json()
     assert body["clinicians"] == []
     assert body["boroughs"] == [{"id": borough.id, "name": borough.name}]

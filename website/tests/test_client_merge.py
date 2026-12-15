@@ -31,8 +31,7 @@ def admin_user(db) -> User:
         first_name="Ada",
         last_name="Admin",
         email_address="admin@example.com",
-        is_staff=True,
-        is_superuser=True,
+        user_type=User.UserType.MANAGEMENT,
     )
 
 

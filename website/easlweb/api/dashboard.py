@@ -5,10 +5,32 @@ from datetime import date, timedelta
 from enum import IntEnum
 
 from ninja import Query, Router, Schema
+from ninja.errors import HttpError
 
 from easlweb.models import Borough, Contract, Project, Target, TaskRecord, User
 
-router = Router()
+from .auth import EasyAuth
+
+
+class ManagementAuth(EasyAuth):
+    """EasyAuth restricted to MANAGEMENT users.
+
+    The monitoring dashboard is a management view (issue: field staff see
+    the SPA but not /spa/dashboard/); the menu item is hidden client-side,
+    and this enforces it server-side.
+    """
+
+    def authenticate(self, request, key):
+        user = super().authenticate(request, key)
+        if user is None:
+            # Let the API layer turn this into the usual 401.
+            return None
+        if not user.is_management:
+            raise HttpError(403, "Dashboard is restricted to management users.")
+        return user
+
+
+router = Router(auth=ManagementAuth())
 
 
 # ---------------------------------------------------------------------------

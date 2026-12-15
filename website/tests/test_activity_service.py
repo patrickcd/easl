@@ -100,7 +100,7 @@ def _colleague() -> User:
         username="colleague",
         first_name="Ben",
         last_name="Okafor",
-        user_type=User.UserType.INTERNAL_STAFF,
+        user_type=User.UserType.STAFF,
     )
 
 

@@ -40,6 +40,8 @@ class UserOut(Schema):
     first_name: str
     last_name: str
     full_name: str
+    # The single authorisation role: MANAGEMENT (admin + dashboard),
+    # STAFF (SPA field work), EXTERNAL (read-only, assigned projects).
     user_type: str
     profession: str | None = None
     hours_per_week: float

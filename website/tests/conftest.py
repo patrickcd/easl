@@ -77,8 +77,21 @@ def user(contract):
         first_name="Alice",
         last_name="Smith",
         email_address="alice@example.com",
-        user_type=User.UserType.INTERNAL_STAFF,
+        user_type=User.UserType.STAFF,
         profession="Social Worker",
+    )
+
+
+@pytest.fixture
+def external_user(contract):
+    """EXTERNAL role: read-only, sees only assigned projects."""
+    return User.objects.create(
+        username="extuser",
+        first_name="Bob",
+        last_name="Jones",
+        email_address="bob@example.com",
+        user_type=User.UserType.EXTERNAL,
+        profession="Psychiatrist",
     )
 
 

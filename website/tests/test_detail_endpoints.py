@@ -20,7 +20,7 @@ def _staff_user(n: int = 1) -> User:
         first_name="Stella",
         last_name="Admin",
         email_address=f"stella{n}@example.com",
-        is_staff=True,
+        user_type=User.UserType.MANAGEMENT,
     )
 
 
@@ -64,13 +64,13 @@ def test_project_detail_staff_sees_any_project(project):
     assert body["contract_name"] == project.contract.name
 
 
-def test_project_detail_non_staff_sees_only_assigned_projects(user, project):
-    # user leads the project but is not in project.staff nor is_staff.
-    response = _client_for(user).get(f"/api/projects/{project.id}/")
+def test_external_user_sees_only_assigned_projects(external_user, project):
+    # The external user leads the project but is not in project.staff.
+    response = _client_for(external_user).get(f"/api/projects/{project.id}/")
     assert response.status_code == 404
 
-    project.staff.add(user)
-    response = _client_for(user).get(f"/api/projects/{project.id}/")
+    project.staff.add(external_user)
+    response = _client_for(external_user).get(f"/api/projects/{project.id}/")
     assert response.status_code == 200
 
 
@@ -172,17 +172,13 @@ def test_staff_can_edit_other_users_note(user, case_note):
     assert case_note.content == "Staff edited"
 
 
-def test_non_author_cannot_edit_note(user, case_note):
-    other = User.objects.create(
-        username="author3",
-        first_name="Other",
-        last_name="Author",
-        email_address="author3@example.com",
-    )
-    case_note.author = other
+def test_external_user_cannot_edit_note(user, case_note, external_user):
+    # Notes are editable by management and staff (any note); the EXTERNAL
+    # role is read-only, so it may not edit even its own would-be notes.
+    case_note.author = external_user
     case_note.save()
 
-    response = _client_for(user).patch(
+    response = _client_for(external_user).patch(
         f"/api/case-notes/{case_note.sqid}/",
         _note_payload(case_note),
         content_type="application/json",

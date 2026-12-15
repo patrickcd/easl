@@ -2,6 +2,7 @@ from auditlog.models import LogEntry
 from auditlog.registry import auditlog
 from auditlog.signals import pre_log
 from django.contrib.auth.models import AbstractUser
+from django.contrib.auth.models import UserManager as DjangoUserManager
 from django.db import models
 from django.utils import timezone
 from django_sqids import SqidsField, shuffle_alphabet
@@ -32,13 +33,37 @@ class Contract(models.Model):
 # --- 2. Identity Layer ---
 
 
+class UserManager(DjangoUserManager):
+    """Manager keeping the role consistent with Django's auth flags.
+
+    createsuperuser / create_superuser produce a MANAGEMENT user, so the
+    flags derived in User.save() grant full admin access.
+    """
+
+    def create_superuser(
+        self, username, email_address=None, password=None, **extra_fields
+    ):
+        extra_fields.setdefault("user_type", User.UserType.MANAGEMENT)
+        return super().create_superuser(
+            username, email_address, password, **extra_fields
+        )
+
+
 class User(AbstractUser):
+    # The one authorisation knob: MANAGEMENT sees everything everywhere,
+    # STAFF work in the SPA (no Django admin, no dashboard), EXTERNAL is a
+    # read-only future role.  is_staff / is_superuser are derived from this
+    # in save() — set the role, never the flags.
     class UserType(models.TextChoices):
-        INTERNAL_STAFF = "INTERNAL", "EASL Staff"
-        EXTERNAL_CLINICIAN = "EXTERNAL", "External Clinician"
+        MANAGEMENT = "MANAGEMENT", "Management / Admin"
+        STAFF = "STAFF", "EASL Staff"
+        EXTERNAL = "EXTERNAL", "External Clinician"
+
+    EMAIL_FIELD = "email_address"
+    objects = UserManager()
 
     user_type = models.CharField(
-        max_length=10, choices=UserType.choices, default=UserType.INTERNAL_STAFF
+        max_length=10, choices=UserType.choices, default=UserType.STAFF
     )
     profession = models.CharField(max_length=100, blank=True, null=True)
     hours_per_week = models.FloatField(default=0.0)
@@ -48,6 +73,27 @@ class User(AbstractUser):
     assigned_projects = models.ManyToManyField(
         "Project", blank=True, related_name="staff"
     )
+
+    def save(self, *args, **kwargs):
+        # Derive Django's flags from the role so admin access and
+        # permission checks follow automatically from the single knob.
+        if self.user_type == self.UserType.MANAGEMENT:
+            self.is_staff = True
+            self.is_superuser = True
+        else:
+            self.is_staff = False
+            self.is_superuser = False
+        super().save(*args, **kwargs)
+
+    @property
+    def is_management(self) -> bool:
+        """MANAGEMENT: Django admin, dashboard, and every API power."""
+        return self.user_type == self.UserType.MANAGEMENT
+
+    @property
+    def has_staff_access(self) -> bool:
+        """MANAGEMENT or STAFF: read all data, create records, edit notes."""
+        return self.user_type != self.UserType.EXTERNAL
 
     def __str__(self):
         return f"{self.get_full_name()} ({self.get_user_type_display()})"

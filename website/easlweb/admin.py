@@ -66,25 +66,19 @@ class AttachmentInline(admin.TabularInline):
 
 
 # --- Custom User Forms ---
+# is_staff / is_superuser are derived from user_type in User.save(); the
+# admin only exposes the role so there is a single authorisation knob.
 
 
 class EASLUserChangeForm(UserChangeForm):
     class Meta(UserChangeForm.Meta):
         model = User
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields["is_staff"].label = "Administrator"
-
 
 class EASLUserCreationForm(UserCreationForm):
     class Meta(UserCreationForm.Meta):
         model = User
-        fields = ("username", "email_address", "is_staff")
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.fields["is_staff"].label = "Administrator"
+        fields = ("username", "email_address")
 
 
 # --- Custom User Admin ---
@@ -99,22 +93,18 @@ class UserAdmin(BaseUserAdmin):
         "first_name",
         "last_name",
         "user_type",
-        "administrator",
     )
-    list_filter = ("user_type", "is_staff", "is_superuser")
+    list_filter = ("user_type", "is_active")
     fieldsets = (
         (None, {"fields": ("username", "password")}),
         ("Personal info", {"fields": ("first_name", "last_name", "email_address")}),
         (
             "Permissions",
             {
-                "fields": (
-                    "is_active",
-                    "is_staff",
-                    "is_superuser",
-                    "groups",
-                    "user_permissions",
-                )
+                "description": (
+                    "is_staff / is_superuser are derived from the EASL role."
+                ),
+                "fields": ("is_active", "groups", "user_permissions"),
             },
         ),
         ("Important dates", {"fields": ("last_login", "date_joined")}),
@@ -140,7 +130,6 @@ class UserAdmin(BaseUserAdmin):
                     "email_address",
                     "password1",
                     "password2",
-                    "is_staff",
                     "user_type",
                     "profession",
                     "hours_per_week",
@@ -148,13 +137,6 @@ class UserAdmin(BaseUserAdmin):
             },
         ),
     )
-
-    def administrator(self, obj):
-        return obj.is_staff
-
-    administrator.short_description = "Administrator"
-    administrator.boolean = True
-    administrator.admin_order_field = "is_staff"
 
 
 # --- Main Admins ---
