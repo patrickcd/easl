@@ -40,6 +40,7 @@ const form = reactive({
   content: '',
 })
 const clientIds = ref<number[]>([])
+const clientNames = ref<Record<number, string>>({})
 const initialClients = ref<Array<{ id: number, display_name: string }>>([])
 const hydrated = ref(false)
 
@@ -68,6 +69,9 @@ watch(note, (loaded) => {
   form.category = loaded.category
   form.content = loaded.content
   clientIds.value = (loaded.clients ?? []).map(client => client.id)
+  clientNames.value = Object.fromEntries(
+    (loaded.clients ?? []).map(client => [client.id, client.display_name]),
+  )
   initialClients.value = (loaded.clients ?? []).map(client => ({
     id: client.id,
     display_name: client.display_name,
@@ -152,10 +156,25 @@ const previewContent = computed(() => renderMarkdown(form.content))
 
 // Read-only context shown above the editor: these fields identify the note
 // and must stay visible even when the Details controls are collapsed.
+// Computed from live form state so it reflects unsaved Project/Clients edits
+// made in the Details section (picked clients are named via ClientPicker's
+// `named` event, which also covers quick-created clients).
+function onClientsNamed(clients: Array<{ id: number, display_name: string }>) {
+  for (const client of clients)
+    clientNames.value[client.id] = client.display_name
+}
+
 const contextClients = computed(() =>
-  (note.value?.clients ?? []).map(client => client.display_name).join(', ') || '—',
+  clientIds.value.map(id => clientNames.value[id] ?? `Client #${id}`).join(', ') || '—',
 )
-const contextProject = computed(() => note.value?.project?.name || '—')
+const contextProject = computed(() => {
+  if (form.projectId == null)
+    return '—'
+  // The loaded note always names its own project; the store covers others.
+  if (form.projectId === note.value?.project?.id)
+    return note.value.project?.name ?? '—'
+  return projects.value.find(project => project.id === form.projectId)?.name ?? '—'
+})
 
 function onTabChange(name: TabPaneName) {
   if (name === 'preview')
@@ -298,7 +317,11 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
         </el-form-item>
 
         <el-form-item label="Clients">
-          <ClientPicker v-model="clientIds" :initial-clients="initialClients" />
+          <ClientPicker
+            v-model="clientIds"
+            :initial-clients="initialClients"
+            @named="onClientsNamed"
+          />
         </el-form-item>
 
         <el-form-item label="Category" prop="category">
