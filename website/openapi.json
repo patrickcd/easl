@@ -2804,8 +2804,33 @@
         "title": "CaseNoteIn",
         "type": "object"
       },
+      "CaseNoteDiffLine": {
+        "description": "One row of the line-aware diff carried by long text field changes.",
+        "properties": {
+          "type": {
+            "enum": [
+              "add",
+              "remove",
+              "context",
+              "ellipsis"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "text": {
+            "default": "",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "CaseNoteDiffLine",
+        "type": "object"
+      },
       "CaseNoteHistoryChange": {
-        "description": "A single field change within a history entry.\n\nFor m2m link changes old/new carry a phrase instead\n(e.g. new=\"Added Jane Doe\").",
+        "description": "A single field change within a history entry.\n\nFor m2m link changes old/new carry a phrase instead\n(e.g. new=\"Added Jane Doe\"). Long text fields additionally carry\n``diff`` \u2014 only the changed lines plus a little context, so a one-line\nedit inside a long note is actually visible.",
         "properties": {
           "field": {
             "title": "Field",
@@ -2832,6 +2857,20 @@
               }
             ],
             "title": "New"
+          },
+          "diff": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/CaseNoteDiffLine"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diff"
           }
         },
         "required": [

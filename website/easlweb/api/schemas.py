@@ -2,6 +2,7 @@
 
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Literal
 
 from ninja import Schema
 
@@ -200,16 +201,26 @@ class CaseNoteIn(Schema):
 # --- CaseNote change history (django-auditlog) ---
 
 
+class CaseNoteDiffLine(Schema):
+    """One row of the line-aware diff carried by long text field changes."""
+
+    type: Literal["add", "remove", "context", "ellipsis"]
+    text: str = ""
+
+
 class CaseNoteHistoryChange(Schema):
     """A single field change within a history entry.
 
     For m2m link changes old/new carry a phrase instead
-    (e.g. new="Added Jane Doe").
+    (e.g. new="Added Jane Doe"). Long text fields additionally carry
+    ``diff`` — only the changed lines plus a little context, so a one-line
+    edit inside a long note is actually visible.
     """
 
     field: str
     old: str | None = None
     new: str | None = None
+    diff: list[CaseNoteDiffLine] | None = None
 
 
 class CaseNoteHistoryEntry(Schema):
