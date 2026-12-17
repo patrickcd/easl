@@ -13,7 +13,12 @@ const props = defineProps<{
   initialClients?: Array<{ id: number, display_name: string }>
 }>()
 
-const emit = defineEmits<{ 'update:modelValue': [ids: number[]] }>()
+const emit = defineEmits<{
+  'update:modelValue': [ids: number[]]
+  /** Chosen clients with resolved display names (id -> name may come from
+      initial clients, search results or quick create). */
+  'named': [clients: Array<{ id: number, display_name: string }>]
+}>()
 
 const selected = computed({
   get: () => props.modelValue,
@@ -53,16 +58,22 @@ const runSearch = useDebounceFn(async (q: string) => {
   }
 }, 300)
 
+/** Selected clients with resolved display names. */
+const chosen = computed(() => props.modelValue.map(id => ({
+  id,
+  display_name: names.value[id] ?? `Client #${id}`,
+})))
+
+// Publish resolved names so parents can label the current selection
+// (e.g. a read-only context header) without re-searching.
+watch(chosen, clients => emit('named', clients.map(c => ({ ...c }))))
+
 /** Dropdown options: current search results plus the selected clients. */
 const options = computed(() => {
-  const chosen = props.modelValue.map(id => ({
-    id,
-    display_name: names.value[id] ?? `Client #${id}`,
-  }))
   const extra = results.value
     .filter(client => !props.modelValue.includes(client.id))
     .map(client => ({ id: client.id, display_name: client.display_name }))
-  return [...chosen, ...extra]
+  return [...chosen.value, ...extra]
 })
 
 // --- Quick create (mirrors the Django client_quick_create view) ------------
