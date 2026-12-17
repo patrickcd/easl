@@ -1,5 +1,7 @@
 """Case Note endpoints."""
 
+import difflib
+
 from auditlog.models import LogEntry
 from django.core.exceptions import (
     FieldDoesNotExist,
@@ -109,6 +111,63 @@ _ACTION_LABELS = {
 
 _M2M_VERBS = {"add": "Added", "delete": "Removed", "clear": "Cleared"}
 
+# Line-aware text diffs: context lines kept around each change, and a cap on
+# rendered rows so rewriting a huge note doesn't flood the history panel.
+_DIFF_CONTEXT = 2
+_DIFF_MAX_LINES = 80
+
+
+def _line_diff(old: str, new: str) -> list[dict]:
+    """Render a text edit as changed lines plus a little context.
+
+    Runs of unchanged lines longer than the context window collapse into a
+    single ellipsis row, so a one-line edit inside a long note shows just the
+    edited line in place.
+    """
+    old_lines = old.splitlines()
+    new_lines = new.splitlines()
+    matcher = difflib.SequenceMatcher(a=old_lines, b=new_lines, autojunk=False)
+    rendered: list[dict] = []
+    for tag, i1, i2, j1, j2 in matcher.get_opcodes():
+        if tag == "equal":
+            rendered.extend({"type": "context", "text": t} for t in old_lines[i1:i2])
+            continue
+        if tag != "insert":
+            rendered.extend({"type": "remove", "text": t} for t in old_lines[i1:i2])
+        if tag != "delete":
+            rendered.extend({"type": "add", "text": t} for t in new_lines[j1:j2])
+
+    keep = set()
+    for idx, line in enumerate(rendered):
+        if line["type"] == "context":
+            continue
+        keep.update(
+            range(
+                max(0, idx - _DIFF_CONTEXT),
+                min(len(rendered), idx + _DIFF_CONTEXT + 1),
+            )
+        )
+
+    rows: list[dict] = []
+    previous = -1
+    for idx, line in enumerate(rendered):
+        if idx not in keep:
+            continue
+        if previous >= 0 and idx > previous + 1:
+            hidden = idx - previous - 1
+            rows.append({"type": "ellipsis", "text": f"… {hidden} lines"})
+        rows.append(line)
+        previous = idx
+
+    if len(rows) > _DIFF_MAX_LINES:
+        hidden = len(rows) - _DIFF_MAX_LINES + 1
+        rows = [
+            *rows[: _DIFF_MAX_LINES - 1],
+            {"type": "ellipsis", "text": f"… {hidden} more lines"},
+        ]
+    return rows
+
+
 # Bookkeeping fields no longer tracked (see models.py) — also hidden from
 # entries logged before the registration was tightened.
 _HIDDEN_FIELDS = {
@@ -177,13 +236,26 @@ def _history_changes(entry: LogEntry) -> list[dict]:
             # AttributeError: stale content_type (model class is None)
             field = None
         old, new = values
+        old = _display_value(field, old) if field else old
+        new = _display_value(field, new) if field else new
+        # Long text edits get a line-aware diff so small changes inside a
+        # large value are visible (old/new stay available for other clients).
+        diff = None
+        if (
+            field is not None
+            and field.get_internal_type() == "TextField"
+            and old
+            and new
+        ):
+            diff = _line_diff(old, new)
         changes.append(
             {
                 "field": (
                     _field_label(model, field_name) if field is not None else field_name
                 ),
-                "old": _display_value(field, old) if field else old,
-                "new": _display_value(field, new) if field else new,
+                "old": old,
+                "new": new,
+                "diff": diff,
             }
         )
     return changes

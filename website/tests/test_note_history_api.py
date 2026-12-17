@@ -101,6 +101,109 @@ def test_update_attributed_to_editor(user, case_note):
     assert change["old"].startswith("# Assessment")
 
 
+def test_content_edit_diff_is_line_aware(user, case_note):
+    """Editing one line of a long note yields a diff showing just that line
+    (plus context), not the whole value twice."""
+    lines = [f"Line {i}" for i in range(1, 31)]
+    _patch_note(user, case_note.sqid, {"content": "\n".join(lines)}, path="content/")
+    lines[29] = "Line 30 (edited)"
+    response = _patch_note(
+        user, case_note.sqid, {"content": "\n".join(lines)}, path="content/"
+    )
+    assert response.status_code == 200
+
+    latest = _get_history(user, case_note.sqid).json()[0]
+    change = latest["changes"][0]
+    assert change["field"] == "Content"
+    diff = change["diff"]
+    removed = [line["text"] for line in diff if line["type"] == "remove"]
+    added = [line["text"] for line in diff if line["type"] == "add"]
+    assert removed == ["Line 30"]
+    assert added == ["Line 30 (edited)"]
+    # Two context lines before the change; nothing after (end of note).
+    context = [line["text"] for line in diff if line["type"] == "context"]
+    assert context == ["Line 28", "Line 29"]
+    assert len(diff) == 4
+
+
+def test_content_diff_has_full_values_and_no_context_needed(user, case_note):
+    """Single-line edits still get a (trivial) diff, and old/new keep the
+    full values for clients that want them."""
+    response = _patch_note(
+        user, case_note.sqid, {"content": "One line"}, path="content/"
+    )
+    assert response.status_code == 200
+    response = _patch_note(
+        user, case_note.sqid, {"content": "One line, edited"}, path="content/"
+    )
+    assert response.status_code == 200
+
+    change = _get_history(user, case_note.sqid).json()[0]["changes"][0]
+    assert [(line["type"], line["text"]) for line in change["diff"]] == [
+        ("remove", "One line"),
+        ("add", "One line, edited"),
+    ]
+    assert change["old"] == "One line"
+    assert change["new"] == "One line, edited"
+
+
+def test_content_diff_collapses_far_apart_changes(user, case_note):
+    """Changes far apart in the note are separated by an ellipsis row."""
+    lines = [f"Line {i}" for i in range(1, 101)]
+    _patch_note(user, case_note.sqid, {"content": "\n".join(lines)}, path="content/")
+    lines[0] = "Line 1 (edited)"
+    lines[99] = "Line 100 (edited)"
+    response = _patch_note(
+        user, case_note.sqid, {"content": "\n".join(lines)}, path="content/"
+    )
+    assert response.status_code == 200
+
+    diff = _get_history(user, case_note.sqid).json()[0]["changes"][0]["diff"]
+    types = [line["type"] for line in diff]
+    assert types == [
+        "remove",
+        "add",
+        "context",
+        "context",
+        "ellipsis",
+        "context",
+        "context",
+        "remove",
+        "add",
+    ]
+    assert diff[4]["text"] == "… 94 lines"
+
+
+def test_content_diff_caps_huge_rewrites(user, case_note):
+    """A full rewrite of a very long note is capped, with a trailing
+    ellipsis row counting the hidden lines."""
+    _patch_note(
+        user,
+        case_note.sqid,
+        {"content": "\n".join(f"Line {i}" for i in range(1, 101))},
+        path="content/",
+    )
+    response = _patch_note(
+        user,
+        case_note.sqid,
+        {"content": "\n".join(f"New {i}" for i in range(1, 101))},
+        path="content/",
+    )
+    assert response.status_code == 200
+
+    diff = _get_history(user, case_note.sqid).json()[0]["changes"][0]["diff"]
+    assert len(diff) == 80
+    assert diff[-1] == {"type": "ellipsis", "text": "… 121 more lines"}
+
+
+def test_creation_entry_has_no_diff(user, case_note):
+    """Diffs describe edits; the CREATE entry keeps plain initial values."""
+    entries = _get_history(user, case_note.sqid).json()
+    created = [e for e in entries if e["action"] == "created"]
+    content_change = next(c for c in created[0]["changes"] if c["field"] == "Content")
+    assert content_change["diff"] is None
+
+
 def test_m2m_add_and_remove_logged(user, case_note):
     jane = Client.objects.create(first_name="Jane", last_name="Roe")
     response = _patch_note(
