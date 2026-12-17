@@ -155,7 +155,7 @@ def _line_diff(old: str, new: str) -> list[dict]:
             continue
         if previous >= 0 and idx > previous + 1:
             hidden = idx - previous - 1
-            rows.append({"type": "ellipsis", "text": f"… {hidden} lines"})
+            rows.append({"type": "ellipsis", "text": _ellipsis_text(hidden)})
         rows.append(line)
         previous = idx
 
@@ -163,9 +163,15 @@ def _line_diff(old: str, new: str) -> list[dict]:
         hidden = len(rows) - _DIFF_MAX_LINES + 1
         rows = [
             *rows[: _DIFF_MAX_LINES - 1],
-            {"type": "ellipsis", "text": f"… {hidden} more lines"},
+            {"type": "ellipsis", "text": _ellipsis_text(hidden, more=True)},
         ]
     return rows
+
+
+def _ellipsis_text(hidden: int, more: bool = False) -> str:
+    noun = "line" if hidden == 1 else "lines"
+    prefix = "more " if more else ""
+    return f"… {hidden} {prefix}{noun}"
 
 
 # Bookkeeping fields no longer tracked (see models.py) — also hidden from
@@ -236,18 +242,20 @@ def _history_changes(entry: LogEntry) -> list[dict]:
             # AttributeError: stale content_type (model class is None)
             field = None
         old, new = values
-        old = _display_value(field, old) if field else old
-        new = _display_value(field, new) if field else new
         # Long text edits get a line-aware diff so small changes inside a
         # large value are visible (old/new stay available for other clients).
+        # Diffs are computed on the raw stored strings: auditlog's "None"
+        # sentinel marks a missing side (e.g. the CREATE entry), while "" is
+        # a real value — wiping or filling a note must still diff.
         diff = None
         if (
             field is not None
             and field.get_internal_type() == "TextField"
-            and old
-            and new
+            and "None" not in values
         ):
             diff = _line_diff(old, new)
+        old = _display_value(field, old) if field else old
+        new = _display_value(field, new) if field else new
         changes.append(
             {
                 "field": (

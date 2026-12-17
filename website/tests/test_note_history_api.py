@@ -147,6 +147,70 @@ def test_content_diff_has_full_values_and_no_context_needed(user, case_note):
     assert change["new"] == "One line, edited"
 
 
+def test_content_diff_when_either_side_is_empty(user, case_note):
+    """Filling an empty note, or wiping it, still gets a line diff — ""
+    is a real value; only the "None" sentinel means a missing side."""
+    response = _patch_note(user, case_note.sqid, {"content": ""}, path="content/")
+    assert response.status_code == 200
+
+    wipe = _get_history(user, case_note.sqid).json()[0]["changes"][0]
+    assert wipe["old"].startswith("# Assessment")
+    assert wipe["new"] is None  # display mapping: "" shown as "(empty)"
+    assert wipe["diff"]
+    assert all(line["type"] == "remove" for line in wipe["diff"])
+    assert wipe["diff"][0]["text"] == "# Assessment"
+
+    response = _patch_note(
+        user,
+        case_note.sqid,
+        {"content": "First line\nSecond line"},
+        path="content/",
+    )
+    assert response.status_code == 200
+
+    fill = _get_history(user, case_note.sqid).json()[0]["changes"][0]
+    assert [(line["type"], line["text"]) for line in fill["diff"]] == [
+        ("add", "First line"),
+        ("add", "Second line"),
+    ]
+
+
+def test_content_diff_ellipsis_is_singular_for_one_line(user, case_note):
+    """A one-line gap between hunks reads "… 1 line", not "… 1 lines"."""
+    lines = [
+        "A one",
+        "c two",
+        "c three",
+        "c four",
+        "c five",
+        "c six",
+        "Z seven",
+        "c eight",
+    ]
+    _patch_note(user, case_note.sqid, {"content": "\n".join(lines)}, path="content/")
+    lines[0] = "A one (edited)"
+    lines[6] = "Z seven (edited)"
+    response = _patch_note(
+        user, case_note.sqid, {"content": "\n".join(lines)}, path="content/"
+    )
+    assert response.status_code == 200
+
+    diff = _get_history(user, case_note.sqid).json()[0]["changes"][0]["diff"]
+    assert [line["type"] for line in diff] == [
+        "remove",
+        "add",
+        "context",
+        "context",
+        "ellipsis",
+        "context",
+        "context",
+        "remove",
+        "add",
+        "context",
+    ]
+    assert diff[4]["text"] == "… 1 line"
+
+
 def test_content_diff_collapses_far_apart_changes(user, case_note):
     """Changes far apart in the note are separated by an ellipsis row."""
     lines = [f"Line {i}" for i in range(1, 101)]
