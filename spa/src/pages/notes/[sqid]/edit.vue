@@ -150,6 +150,13 @@ watch([() => form.projectId, () => form.taskRecordId, () => form.category, () =>
 
 const previewContent = computed(() => renderMarkdown(form.content))
 
+// Read-only context shown above the editor: these fields identify the note
+// and must stay visible even when the Details controls are collapsed.
+const contextClients = computed(() =>
+  (note.value?.clients ?? []).map(client => client.display_name).join(', ') || '—',
+)
+const contextProject = computed(() => note.value?.project?.name || '—')
+
 function onTabChange(name: TabPaneName) {
   if (name === 'preview')
     void persistChanges()
@@ -186,57 +193,14 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
     :rules="rules"
     @submit.prevent
   >
-    <h3>Details</h3>
-
-    <el-form-item label="Project">
-      <el-select
-        v-model="form.projectId"
-        placeholder="No project"
-        clearable
-        filterable
-        class="w-full"
-      >
-        <el-option
-          v-for="project in projects"
-          :key="project.id"
-          :label="project.name"
-          :value="project.id"
-        />
-      </el-select>
-    </el-form-item>
-
-    <el-form-item label="Clients">
-      <ClientPicker v-model="clientIds" :initial-clients="initialClients" />
-    </el-form-item>
-
-    <el-form-item label="Category" prop="category">
-      <el-select v-model="form.category" class="w-full">
-        <el-option
-          v-for="category in NOTE_CATEGORIES"
-          :key="category.value"
-          :label="category.label"
-          :value="category.value"
-        />
-      </el-select>
-    </el-form-item>
-
-    <el-form-item label="Linked Task">
-      <el-select
-        v-model="form.taskRecordId"
-        placeholder="No linked task"
-        clearable
-        filterable
-        :loading="tasksLoading"
-        class="w-full"
-      >
-        <el-option
-          v-for="task in myTasks ?? []"
-          :key="task.id"
-          :label="`${taskTypeLabel(task.task_type)} — ${formatDateTime(task.date)}`"
-          :value="task.id"
-        />
-      </el-select>
-    </el-form-item>
+    <el-descriptions :column="2" border size="small" class="mb-4">
+      <el-descriptions-item label="Project">
+        {{ contextProject }}
+      </el-descriptions-item>
+      <el-descriptions-item label="Clients">
+        {{ contextClients }}
+      </el-descriptions-item>
+    </el-descriptions>
 
     <h3>
       Content
@@ -274,7 +238,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
           <el-input
             v-model="form.content"
             type="textarea"
-            :rows="10"
+            :autosize="{ minRows: 10, maxRows: 40 }"
             style="--ep-input-bg-color: var(--ep-color-warning-light-9)"
           />
         </el-tab-pane>
@@ -307,5 +271,65 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
       :title="`Could not save changes: ${saveError}`"
       :closable="false"
     />
+
+    <el-collapse class="mt-4">
+      <el-collapse-item name="details">
+        <template #title>
+          <h3 class="m-0">
+            Details
+          </h3>
+        </template>
+
+        <el-form-item label="Project">
+          <el-select
+            v-model="form.projectId"
+            placeholder="No project"
+            clearable
+            filterable
+            class="w-full"
+          >
+            <el-option
+              v-for="project in projects"
+              :key="project.id"
+              :label="project.name"
+              :value="project.id"
+            />
+          </el-select>
+        </el-form-item>
+
+        <el-form-item label="Clients">
+          <ClientPicker v-model="clientIds" :initial-clients="initialClients" />
+        </el-form-item>
+
+        <el-form-item label="Category" prop="category">
+          <el-select v-model="form.category" class="w-full">
+            <el-option
+              v-for="category in NOTE_CATEGORIES"
+              :key="category.value"
+              :label="category.label"
+              :value="category.value"
+            />
+          </el-select>
+        </el-form-item>
+
+        <el-form-item label="Linked Task">
+          <el-select
+            v-model="form.taskRecordId"
+            placeholder="No linked task"
+            clearable
+            filterable
+            :loading="tasksLoading"
+            class="w-full"
+          >
+            <el-option
+              v-for="task in myTasks ?? []"
+              :key="task.id"
+              :label="`${taskTypeLabel(task.task_type)} — ${formatDateTime(task.date)}`"
+              :value="task.id"
+            />
+          </el-select>
+        </el-form-item>
+      </el-collapse-item>
+    </el-collapse>
   </el-form>
 </template>
