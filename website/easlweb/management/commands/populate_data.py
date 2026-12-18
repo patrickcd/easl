@@ -143,7 +143,7 @@ class Command(BaseCommand):
                 last_name=fake.last_name(),
                 user_type=u_type,
                 profession=random.choice(professions)
-                if u_type == User.UserType.EXTERNAL_CLINICIAN
+                if u_type == User.UserType.EXTERNAL
                 else None,
                 hours_per_week=random.randint(10, 40),
             )
@@ -261,11 +261,25 @@ class Command(BaseCommand):
         self.stdout.write(f"Created {len(task_records)} task records.")
         return task_records
 
+    @staticmethod
+    def _backdate_timestamp(note, when):
+        """Stamp a CaseNote with an explicit point in time.
+
+        ``timestamp`` is ``auto_now_add=True`` so it cannot be passed to
+        ``create()``; without this every seeded note is dated "now" and
+        drowns out the 18 months of task records in Recent Activity.
+        """
+        CaseNote.objects.filter(pk=note.pk).update(timestamp=when)
+
     def _create_case_notes(self, fake, task_records, clients, users, projects):
         note_categories = [n[0] for n in CaseNote.NoteCategory.choices]
         linked_count = 0
+        now = timezone.now()
 
-        # Only create Case Notes for specific Task Types
+        # Only create Case Notes for specific Task Types. Each note is
+        # timestamped shortly *after* its task (hours to a couple of days,
+        # never in the future) so notes and task records interleave across
+        # the whole 18-month window instead of every note landing at "now".
         for tr in task_records:
             if tr.task_type in (
                 TaskRecord.TaskType.POST_INCIDENT,
@@ -278,6 +292,10 @@ class Command(BaseCommand):
                     category=random.choice(note_categories),
                     content=fake.paragraph(nb_sentences=5),
                 )
+                self._backdate_timestamp(
+                    cn,
+                    min(tr.date + timedelta(hours=random.randint(1, 48)), now),
+                )
                 # clients is M2M on CaseNote
                 tr_clients = list(tr.clients.all())
                 if tr_clients:
@@ -288,7 +306,8 @@ class Command(BaseCommand):
                     )
                 linked_count += 1
 
-        # Create standalone Case Notes (not linked to any Task Record)
+        # Create standalone Case Notes (not linked to any Task Record),
+        # spread over the same 18-month span as the task records.
         standalone_count = 40
         for _ in range(standalone_count):
             cn = CaseNote.objects.create(
@@ -297,6 +316,12 @@ class Command(BaseCommand):
                 task_record=None,
                 category=random.choice(note_categories),
                 content=fake.paragraph(nb_sentences=5),
+            )
+            self._backdate_timestamp(
+                cn,
+                timezone.make_aware(
+                    fake.date_time_between(start_date="-18M", end_date="now")
+                ),
             )
             cn.clients.set(
                 random.sample(clients, k=min(len(clients), random.randint(1, 2)))
