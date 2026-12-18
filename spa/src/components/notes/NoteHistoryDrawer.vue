@@ -95,9 +95,6 @@ function shorten(value: string): string {
             </template>
           </li>
         </ul>
-        <el-text v-if="entry.remote_addr" size="small" type="info">
-          IP {{ entry.remote_addr }}
-        </el-text>
       </el-timeline-item>
     </el-timeline>
   </el-drawer>

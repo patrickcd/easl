@@ -81,6 +81,12 @@ const showHistory = ref(false)
       <el-descriptions-item label="Created by">
         {{ note.author.full_name }}, {{ formatDateTime(note.timestamp) }}
       </el-descriptions-item>
+      <el-descriptions-item v-if="note.last_updated_by" label="Last updated by">
+        {{ note.last_updated_by.full_name }}
+      </el-descriptions-item>
+      <el-descriptions-item v-if="note.last_updated_at" label="Last updated at">
+        {{ formatDateTime(note.last_updated_at) }}
+      </el-descriptions-item>
       <el-descriptions-item label="Ref">
         {{ note.sqid }}
       </el-descriptions-item>
@@ -107,6 +113,7 @@ const showHistory = ref(false)
     </el-text>
 
     <template v-if="note.clients?.length">
+      <el-divider />
       <h3>Client(s)</h3>
 
       <ul v-for="client in note.clients ?? []" :key="client.id">
