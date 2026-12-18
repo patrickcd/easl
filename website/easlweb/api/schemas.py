@@ -188,6 +188,8 @@ class CaseNoteOut(Schema):
     category: str
     content: str
     attachments: list[AttachmentOut] = []
+    last_updated_by: UserRef | None = None
+    last_updated_at: datetime | None = None
 
 
 class CaseNoteIn(Schema):

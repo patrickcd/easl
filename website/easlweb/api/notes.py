@@ -55,6 +55,19 @@ def _note_to_dict(note: CaseNote) -> dict:
             "username": note.author.username,
             "full_name": note.author.get_full_name() or note.author.username,
         },
+        "last_updated_by": (
+            {
+                "id": note.last_updated_by_id,
+                "username": note.last_updated_by.username,
+                "full_name": (
+                    note.last_updated_by.get_full_name()
+                    or note.last_updated_by.username
+                ),
+            }
+            if note.last_updated_by is not None
+            else None
+        ),
+        "last_updated_at": note.last_updated_at,
         "task_record": _task_to_dict(note.task_record) if note.task_record else None,
         "timestamp": note.timestamp,
         "category": note.category,
@@ -78,6 +91,7 @@ def get_note(request, note_id: str):
         CaseNote.objects.select_related(
             "project",
             "author",
+            "last_updated_by",
             "task_record__project",
             "task_record__staff",
         ).prefetch_related("clients", "attachments"),
