@@ -2,12 +2,13 @@
 
 Org policy: MANAGEMENT sees and changes everything; STAFF read all data,
 create Task Records and Case Notes, update their own Task Records and any
-Case Note. The write constraint tested here: users must not be able to
-edit other users' TaskRecords.
+Case Note. The write constraints tested here: users must not be able to
+edit other users' TaskRecords, and external clinicians are read-only.
 """
 
 import pytest
 from django.test import Client as DjangoClient
+from django.utils import timezone
 from easlweb.models import TaskRecord, User
 
 pytestmark = pytest.mark.django_db
@@ -62,6 +63,30 @@ def test_can_patch_own_task_record(user, task_record):
     assert response.status_code == 200
     task_record.refresh_from_db()
     assert task_record.details == "updated by self"
+
+
+def test_external_clinician_cannot_patch_own_task_record(external_user, project):
+    # An EXTERNAL user editing *another* user's record would already be
+    # denied by the ownership rule; owning the record isolates the
+    # read-only guard.
+    task_record = TaskRecord.objects.create(
+        project=project,
+        staff=external_user,
+        date=timezone.now(),
+        task_type=TaskRecord.TaskType.REFLECTIVE,
+        interaction_type=TaskRecord.InteractionType.F2F,
+        details="external note",
+    )
+
+    response = _client_for(external_user).patch(
+        f"/api/task-records/{task_record.sqid}/",
+        _patch_payload(task_record, "tampered"),
+        content_type="application/json",
+    )
+
+    assert response.status_code == 403
+    task_record.refresh_from_db()
+    assert task_record.details == "external note"
 
 
 def test_task_patch_requires_authentication(task_record):

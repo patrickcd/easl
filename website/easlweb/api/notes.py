@@ -117,7 +117,9 @@ def note_history(request, note_id: str):
     note = get_object_or_404(CaseNote, sqid=note_id)
     entries = (
         LogEntry.objects.get_for_object(note)
-        .select_related("actor")
+        # content_type: the renderer resolves the model class per entry;
+        # without this it is one query per history entry.
+        .select_related("actor", "content_type")
         .order_by("-timestamp", "-id")
     )
     return [history_entry_to_dict(e, CASENOTE_HIDDEN_FIELDS) for e in entries]

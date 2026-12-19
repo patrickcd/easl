@@ -146,7 +146,9 @@ def task_history(request, task_id: str):
     task = get_object_or_404(TaskRecord, sqid=task_id)
     entries = (
         LogEntry.objects.get_for_object(task)
-        .select_related("actor")
+        # content_type: the renderer resolves the model class per entry;
+        # without this it is one query per history entry.
+        .select_related("actor", "content_type")
         .order_by("-timestamp", "-id")
     )
     return [history_entry_to_dict(e, TASKRECORD_HIDDEN_FIELDS) for e in entries]
