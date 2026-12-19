@@ -41,6 +41,7 @@ dev = [
     "django-types>=0.20.0",
     "faker>=40.41.0",
     "pytest>=9.2.0",
+    "pytest-bdd>=8.1.0",
     "pytest-django>=4.14.0",
     "ruff>=0.16.8",
     "ty>=1.2.0",
