@@ -246,6 +246,10 @@ class TaskRecordDiffLine(CaseNoteDiffLine):
 class TaskRecordHistoryChange(CaseNoteHistoryChange):
     """A single field change within a task record history entry."""
 
+    # Override so the generated OpenAPI references TaskRecordDiffLine
+    # rather than the case-note schema.
+    diff: list[TaskRecordDiffLine] | None = None
+
 
 class TaskRecordHistoryEntry(CaseNoteHistoryEntry):
     """One change history entry for a task record, newest first."""

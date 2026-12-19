@@ -61,3 +61,16 @@ class ApiSession:
                 api_path(path), payload or {}, content_type="application/json"
             )
         )
+
+
+def session_for(ctx, name: str) -> ApiSession:
+    """The named persona's API session from the scenario scratchpad."""
+    return ctx["sessions"][name]
+
+
+def choice_code(choices, label: str) -> str:
+    """API value for a human-readable choice label."""
+    for value, choice_label in choices:
+        if choice_label == label:
+            return value
+    raise ValueError(f"no choice labelled {label!r}")

@@ -11,9 +11,14 @@ from django.utils import timezone
 from easlweb.models import TaskRecord
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from .api import task_record_history_path, task_record_path, task_records_path
+from .api import (
+    choice_code,
+    session_for,
+    task_record_history_path,
+    task_record_path,
+    task_records_path,
+)
 from .shared_steps import *  # star import: brings the shared BDD steps into this module
-from .shared_steps import choice_code, session_for
 
 pytestmark = pytest.mark.django_db
 

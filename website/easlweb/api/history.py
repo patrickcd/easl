@@ -47,7 +47,6 @@ CASENOTE_HIDDEN_FIELDS = {
 TASKRECORD_HIDDEN_FIELDS = {
     "id",
     "sqid",
-    "polymorphic_ctype",
 }
 
 

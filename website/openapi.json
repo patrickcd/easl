@@ -2681,7 +2681,7 @@
         "title": "TaskRecordIn",
         "type": "object"
       },
-      "CaseNoteDiffLine": {
+      "TaskRecordDiffLine": {
         "description": "One row of the line-aware diff carried by long text field changes.",
         "properties": {
           "type": {
@@ -2703,7 +2703,7 @@
         "required": [
           "type"
         ],
-        "title": "CaseNoteDiffLine",
+        "title": "TaskRecordDiffLine",
         "type": "object"
       },
       "TaskRecordHistoryChange": {
@@ -2739,7 +2739,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/CaseNoteDiffLine"
+                  "$ref": "#/components/schemas/TaskRecordDiffLine"
                 },
                 "type": "array"
               },
@@ -2992,6 +2992,31 @@
           "content"
         ],
         "title": "CaseNoteIn",
+        "type": "object"
+      },
+      "CaseNoteDiffLine": {
+        "description": "One row of the line-aware diff carried by long text field changes.",
+        "properties": {
+          "type": {
+            "enum": [
+              "add",
+              "remove",
+              "context",
+              "ellipsis"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "text": {
+            "default": "",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "CaseNoteDiffLine",
         "type": "object"
       },
       "CaseNoteHistoryChange": {
