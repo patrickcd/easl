@@ -45,7 +45,9 @@ def test_cannot_patch_other_users_task_record(user, task_record):
         content_type="application/json",
     )
 
-    assert response.status_code == 404
+    # 403, not 404: the record is readable via the detail endpoint, so
+    # a disallowed edit must not pretend it does not exist.
+    assert response.status_code == 403
     task_record.refresh_from_db()
     assert task_record.details != "tampered"
 
