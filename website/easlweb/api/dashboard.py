@@ -440,7 +440,7 @@ def contracts_matrix(request, filters: Query[DashboardFilters]):
     for contract in contracts:
         # Targets at contract level: sum of project targets
         contract_target_total = 0.0
-        for project in contract.projects.all():
+        for project in contract.projects.all():  # ty: ignore[missing-attribute]  # reverse relation
             for target in project.targets.filter(
                 start_date__lte=end, end_date__gte=start
             ):
@@ -459,7 +459,7 @@ def contracts_matrix(request, filters: Query[DashboardFilters]):
 
         # Per-project rows
         project_rows = []
-        for project in contract.projects.all():
+        for project in contract.projects.all():  # ty: ignore[missing-attribute]  # reverse relation
             project_tasks = contract_tasks.filter(project=project)
             proj_sessions = sum(_session_value(t.sessions_taken) for t in project_tasks)
             proj_target = sum(

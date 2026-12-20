@@ -61,7 +61,7 @@ def generate_contract_report(
     contract: Contract, period_start: date, period_end: date
 ) -> BytesIO:
     """Create a Monitoring Report docx for a single contract."""
-    projects = list(contract.projects.all().order_by("name"))
+    projects = list(contract.projects.all().order_by("name"))  # ty: ignore[missing-attribute]  # reverse relation
     doc = Document()
 
     # --- Title ---

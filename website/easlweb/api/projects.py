@@ -39,7 +39,10 @@ def _project_to_dict(project: Project) -> dict:
         if project.lead_practitioner
         else None,
         "chain_borough_required": project.chain_borough_required,
-        "targets": [_target_to_dict(t) for t in project.targets.all()],
+        "targets": [
+            _target_to_dict(t)
+            for t in project.targets.all()  # ty: ignore[missing-attribute]  # reverse relation
+        ],
     }
 
 

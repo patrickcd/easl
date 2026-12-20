@@ -19,7 +19,7 @@ router = Router()
 def _contract_to_dict(contract: Contract) -> dict:
     # .all()/sorted() reuse the prefetch_related cache; .count()/.order_by()
     # on the manager would issue a query per contract.
-    projects = sorted(contract.projects.all(), key=lambda p: p.name)
+    projects = sorted(contract.projects.all(), key=lambda p: p.name)  # ty: ignore[missing-attribute]  # reverse relation
     return {
         "id": contract.id,
         "name": contract.name,
@@ -80,6 +80,8 @@ def contract_target_progress(
         "period_start": period_start,
         "period_end": period_end,
         "rows": target_progress_rows(
-            contract.projects.order_by("name"), period_start, period_end
+            contract.projects.order_by("name"),  # ty: ignore[missing-attribute]  # reverse relation
+            period_start,
+            period_end,
         ),
     }

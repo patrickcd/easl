@@ -37,26 +37,19 @@ exclude = [
 "website/easlweb/api/schemas.py" = ["RUF012"]
 
 [tool.ty]
-# Django creates attributes dynamically that static analysis cannot see.
-# ty has no Django plugin, so these light up as missing-attribute errors:
+# Django creates attributes dynamically that static analysis cannot see;
+# ty has no Django plugin, so these light up as missing-attribute errors.
 #
-# * reverse relations declared on the *related* model (e.g. Project.contract
-#   provides Contract.projects; User.assigned_projects provides Project.staff;
-#   CaseNoteAttachment provides CaseNote.attachments; Target provides
-#   Project.targets);
-# * ad-hoc attributes attached to admin methods for the changelist display
-#   (`.short_description`).
+# The admin module leans on this throughout (`.short_description` on
+# changelist methods, `admin.sites.NotRegistered`), so the rule is disabled
+# for it wholesale. Everywhere else, Django reverse relations
+# (`Contract.projects`, `CaseNote.attachments`, `Project.targets`,
+# `Project.staff`, … — declared via related_name on the *related* model)
+# carry a targeted `# ty: ignore[missing-attribute]` comment at the point
+# of use instead, so typo detection stays active for every other
+# attribute access in those modules.
 [[tool.ty.overrides]]
-include = [
-  "website/easlweb/admin.py",
-  "website/easlweb/api/contracts.py",
-  "website/easlweb/api/dashboard.py",
-  "website/easlweb/api/notes.py",
-  "website/easlweb/api/projects.py",
-  "website/easlweb/management/commands/populate_data.py",
-  "website/easlweb/reports/casenote_report.py",
-  "website/easlweb/reports/contract_report.py",
-]
+include = ["website/easlweb/admin.py"]
 rules = { missing-attribute = "ignore" }
 
 # The task-record history schemas deliberately narrow inherited Pydantic

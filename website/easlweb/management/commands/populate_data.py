@@ -205,7 +205,9 @@ class Command(BaseCommand):
             projects.append(p)
 
         for p in projects:
-            p.staff.add(*random.sample(users, k=min(len(users), random.randint(1, 3))))
+            p.staff.add(  # ty: ignore[missing-attribute]  # reverse relation
+                *random.sample(users, k=min(len(users), random.randint(1, 3)))
+            )
 
         self.stdout.write(f"Created {len(projects)} projects.")
         return projects

@@ -500,7 +500,7 @@ def generate_casenote_document(case_note: CaseNote) -> BytesIO:
     for run in heading.runs:
         run.font.color.rgb = RGBColor(0x20, 0x1F, 0x1E)
 
-    attachments = case_note.attachments.all()
+    attachments = case_note.attachments.all()  # ty: ignore[missing-attribute]  # reverse relation
     if attachments:
         table = doc.add_table(rows=1, cols=4)
         table.style = "Table Grid"
