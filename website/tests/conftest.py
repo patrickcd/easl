@@ -32,6 +32,20 @@ def media_root(tmp_path):
         yield media_dir
 
 
+@pytest.fixture(autouse=True, scope="session")
+def fast_password_hasher():
+    """Hash passwords with MD5 during tests.
+
+    Login flows in tests use force_login (no hashing), but any test-created
+    user WITH a password pays PBKDF2 (~0.35s per hash) — e.g. the seeded
+    users in populate_data. Hash strength is irrelevant under test.
+    """
+    with override_settings(
+        PASSWORD_HASHERS=["django.contrib.auth.hashers.MD5PasswordHasher"]
+    ):
+        yield
+
+
 @pytest.fixture(autouse=True)
 def plain_static_storage():
     """Use plain static storage in tests.
