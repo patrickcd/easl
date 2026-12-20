@@ -324,7 +324,7 @@ function saveAll() {
   <!-- Per-client note cards -->
   <template v-if="selectedClients.length">
     <h3 class="mb-3 text-lg font-medium">
-      Notes per client
+      Client Notes
     </h3>
 
     <el-row :gutter="16">
@@ -338,18 +338,7 @@ function saveAll() {
       >
         <el-card shadow="never" :header="client.display_name">
           <el-form label-position="top">
-            <el-form-item label="Category">
-              <el-select v-model="noteFor(client.id).category" class="w-full">
-                <el-option
-                  v-for="category in NOTE_CATEGORIES"
-                  :key="category.value"
-                  :label="category.label"
-                  :value="category.value"
-                />
-              </el-select>
-            </el-form-item>
-
-            <el-form-item label="Note content">
+            <el-form-item>
               <el-input
                 v-model="noteFor(client.id).content"
                 type="textarea"
