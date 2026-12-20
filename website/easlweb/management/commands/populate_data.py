@@ -143,7 +143,7 @@ class Command(BaseCommand):
         users = []
         admin_user = User.objects.create_superuser(
             username="admin",
-            email_address="admin@easl.org.uk",
+            email="admin@easl.org.uk",
             password="password123",
             first_name="Admin",
             last_name="User",
@@ -205,7 +205,9 @@ class Command(BaseCommand):
             projects.append(p)
 
         for p in projects:
-            p.staff.add(*random.sample(users, k=min(len(users), random.randint(1, 3))))
+            p.staff.add(  # ty: ignore[missing-attribute]  # reverse relation
+                *random.sample(users, k=min(len(users), random.randint(1, 3)))
+            )
 
         self.stdout.write(f"Created {len(projects)} projects.")
         return projects

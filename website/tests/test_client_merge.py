@@ -4,6 +4,7 @@ import datetime
 
 import pytest
 from auditlog.models import LogEntry as AuditLogEntry
+from django import forms
 from django.contrib.admin.models import CHANGE, DELETION
 from django.contrib.admin.models import LogEntry as AdminLogEntry
 from django.contrib.contenttypes.models import ContentType
@@ -269,15 +270,21 @@ def test_form_only_offers_conflicting_fields():
         "field_alias",
         "field_dob",
     }
+    alias_field = form.fields["field_alias"]
+    dob_field = form.fields["field_dob"]
+    assert isinstance(alias_field, forms.ChoiceField)
+    assert isinstance(dob_field, forms.ChoiceField)
     # Radio labels are the bare values (record identity comes from the
-    # table column header in the intermediate page).
-    assert [label for _, label in form.fields["field_alias"].choices] == ["A", "B"]
-    assert [label for _, label in form.fields["field_dob"].choices] == [
+    # table column header in the intermediate page). The Django stubs type
+    # `choices` as list | mapping | callable, but the merge form always
+    # sets a plain list of (value, label) tuples.
+    assert [label for _, label in alias_field.choices] == ["A", "B"]  # ty: ignore[not-iterable]
+    assert [label for _, label in dob_field.choices] == [  # ty: ignore[not-iterable]
         "\u2014",
         "1990-01-02",
     ]
     # Default source for a conflicting field: the first record with a value.
-    assert form.fields["field_dob"].initial == b.pk
+    assert dob_field.initial == b.pk
 
 
 def test_form_rejects_invalid_choices():

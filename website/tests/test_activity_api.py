@@ -76,6 +76,7 @@ def test_edited_note_bubbles_up_by_last_updated(user, task_record, case_note):
     assert [i["type"] for i in items] == ["task", "note"]
     # DB storage truncates microseconds — compare at second precision.
     stored = parse_datetime(items[1]["timestamp"])
+    assert stored is not None
     assert abs((stored - edited_at).total_seconds()) < 1
 
 

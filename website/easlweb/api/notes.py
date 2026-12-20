@@ -73,7 +73,7 @@ def _note_to_dict(note: CaseNote) -> dict:
                 "size_bytes": att.size_bytes,
                 "uploaded_at": att.uploaded_at,
             }
-            for att in note.attachments.all()
+            for att in note.attachments.all()  # ty: ignore[missing-attribute]  # reverse relation
         ],
     }
 

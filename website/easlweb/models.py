@@ -40,13 +40,12 @@ class UserManager(DjangoUserManager):
     flags derived in User.save() grant full admin access.
     """
 
-    def create_superuser(
-        self, username, email_address=None, password=None, **extra_fields
-    ):
+    # Signature matches Django's UserManager.create_superuser (parameter
+    # named `email`) so it stays a valid override; the value flows to the
+    # inherited AbstractUser.email field, as before.
+    def create_superuser(self, username, email=None, password=None, **extra_fields):
         extra_fields.setdefault("user_type", User.UserType.MANAGEMENT)
-        return super().create_superuser(
-            username, email_address, password, **extra_fields
-        )
+        return super().create_superuser(username, email, password, **extra_fields)
 
 
 class User(AbstractUser):
