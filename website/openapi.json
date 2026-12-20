@@ -591,6 +591,45 @@
         ]
       }
     },
+    "/api/task-records/{task_id}/history/": {
+      "get": {
+        "operationId": "easlweb_api_tasks_task_history",
+        "summary": "Task History",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TaskRecordHistoryEntry"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "Change history for a task record, newest first.\n\nRead access matches the task detail endpoint: any authenticated user\nmay view the history of any task record.",
+        "security": [
+          {
+            "EasyAuth": []
+          }
+        ]
+      }
+    },
     "/api/case-notes/{note_id}/": {
       "get": {
         "operationId": "easlweb_api_notes_get_note",
@@ -2642,6 +2681,135 @@
         "title": "TaskRecordIn",
         "type": "object"
       },
+      "TaskRecordDiffLine": {
+        "description": "One row of the line-aware diff carried by long text field changes.",
+        "properties": {
+          "type": {
+            "enum": [
+              "add",
+              "remove",
+              "context",
+              "ellipsis"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "text": {
+            "default": "",
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "TaskRecordDiffLine",
+        "type": "object"
+      },
+      "TaskRecordHistoryChange": {
+        "description": "A single field change within a task record history entry.",
+        "properties": {
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "old": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Old"
+          },
+          "new": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New"
+          },
+          "diff": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TaskRecordDiffLine"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diff"
+          }
+        },
+        "required": [
+          "field"
+        ],
+        "title": "TaskRecordHistoryChange",
+        "type": "object"
+      },
+      "TaskRecordHistoryEntry": {
+        "description": "One change history entry for a task record, newest first.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "actor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "remote_addr": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remote Addr"
+          },
+          "changes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/TaskRecordHistoryChange"
+            },
+            "title": "Changes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "timestamp",
+          "action"
+        ],
+        "title": "TaskRecordHistoryEntry",
+        "type": "object"
+      },
       "AttachmentOut": {
         "properties": {
           "id": {
@@ -2743,6 +2911,28 @@
             },
             "title": "Attachments",
             "type": "array"
+          },
+          "last_updated_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last_updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Updated At"
           }
         },
         "required": [

@@ -188,6 +188,8 @@ class CaseNoteOut(Schema):
     category: str
     content: str
     attachments: list[AttachmentOut] = []
+    last_updated_by: UserRef | None = None
+    last_updated_at: datetime | None = None
 
 
 class CaseNoteIn(Schema):
@@ -230,3 +232,26 @@ class CaseNoteHistoryEntry(Schema):
     actor: UserRef | None = None
     remote_addr: str | None = None
     changes: list[CaseNoteHistoryChange] = []
+
+
+# --- TaskRecord change history (django-auditlog) ---
+# Same auditlog rendering as case notes, under task-specific schema names
+# so the generated client exposes them separately.
+
+
+class TaskRecordDiffLine(CaseNoteDiffLine):
+    """One row of the line-aware diff carried by long text field changes."""
+
+
+class TaskRecordHistoryChange(CaseNoteHistoryChange):
+    """A single field change within a task record history entry."""
+
+    # Override so the generated OpenAPI references TaskRecordDiffLine
+    # rather than the case-note schema.
+    diff: list[TaskRecordDiffLine] | None = None
+
+
+class TaskRecordHistoryEntry(CaseNoteHistoryEntry):
+    """One change history entry for a task record, newest first."""
+
+    changes: list[TaskRecordHistoryChange] = []
