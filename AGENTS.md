@@ -12,6 +12,12 @@ Python / ruff conventions (./website/):
  - The backend runs Python 3.14, so `except A, B, C:` without parentheses (PEP 758) is valid — do NOT "fix" it by adding parentheses; the code is not broken.
  - This style is enforced: `ruff format` removes parentheses from such except clauses. Always run `uv run ruff check` and `uv run ruff format` from `./website/` before finishing.
 
+Static type checking (./website/):
+
+ - `ty` is a QA gate: run `uv run ty check` from `./website/` before committing and treat any real diagnostics as blockers, just like test failures.
+ - It is also enforced in CI, so a clean local `ty check` is required for a green build.
+ - Some Django dynamics (reverse relations, admin decorators, migrations) are invisible to `ty`; existing suppressions are documented in `pyproject.toml` or with inline `# ty: ignore[...]` comments. Prefer fixing genuine type errors to adding new suppressions; if a suppression is unavoidable, keep it as narrow as possible and explain why.
+
 BDD contract suite — guardrails, not a functional spec:
 
  - The contracts the system enforces (permission boundaries, ownership rules, audit trails) live as Gherkin feature files in `website/tests/features/`, with step definitions in `website/tests/step_defs/`. They are deliberately guardrails: the rules a human wants enforced, not an exhaustive description of functionality.
