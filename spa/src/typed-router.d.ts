@@ -87,6 +87,13 @@ declare module 'vue-router/auto-routes' {
       { sqid: ParamValue<false> },
       | never
     >,
+    '/notes/meeting': RouteRecordInfo<
+      '/notes/meeting',
+      '/notes/meeting',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/notes/new': RouteRecordInfo<
       '/notes/new',
       '/notes/new',
@@ -194,6 +201,14 @@ declare module 'vue-router/auto-routes' {
     'src/pages/notes/[sqid]/edit.vue': {
       routes:
         | '/notes/[sqid]/edit'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/notes/meeting.vue': {
+      routes:
+        | '/notes/meeting'
       views:
         | never
       pathParamNames:
