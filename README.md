@@ -76,6 +76,22 @@ Note: the deploy job executes `deploy.sh` as it already exists on the VPS — th
 
 ---
 
+## BDD Contract Suite (Guardrails)
+
+The system's key behavioural contracts — permission boundaries, ownership rules, audit trails — are defined as **executable Gherkin specifications**. These are deliberately guardrails, not an exhaustive functional description: scenarios pin the rules the system must enforce and stay small enough for humans to audit in full, while the implementation remains free to evolve behind them.
+
+This is the backbone of safe human–LLM cooperation: an LLM-driven change is acceptable when it keeps the contract green, and the contract itself can be audited by reading the feature files and step definitions rather than the whole codebase.
+
+- **Feature files** (the contract): `website/tests/features/*.feature`
+- **Step definitions** (human-audited glue): `website/tests/step_defs/`
+- Run with the normal suite: `uv run pytest` from `./website/`
+
+Step definitions operate at the API boundary — WSGI requests in, JSON assertions out — and follow rules stated in `website/tests/step_defs/shared_steps.py`: `Given` steps may arrange state via the ORM; `When`/`Then` steps go through HTTP only and assert on JSON responses; public IDs (`sqid`s) are taken from API responses, never the database.
+
+When the system gains a rule it must enforce, the rule starts as a scenario. If a change conflicts with an existing scenario, that is a contract conversation for a human — the scenario is not edited to fit the code.
+
+---
+
 ## High-Level Architecture
 
 - **Data Model**: A person-centric model centered around `Clients`, linked to `TaskRecords` and `CaseNotes`. These encounters are contextualized within `Projects` and `Contracts`. Primary keys (`id`) are never exposed in URLs or the API — instead, each entity has a `sqid` (encoded via the `django-sqids` library) used for public-facing URLs and API parameters, keeping numeric IDs hidden.
@@ -88,5 +104,5 @@ Note: the deploy job executes `deploy.sh` as it already exists on the VPS — th
 
 - `./docs/proposal.md` — Original Power Apps proposal
 - `./docs/gdpr.md` — Compliance comparison
-- `./docs/scenarios.md` — Functional specs & BDD scenarios
 - `./docs/django-app.md` — Django architecture notes
+- `./website/tests/features/` — executable BDD contract scenarios (see *BDD Contract Suite* above)
