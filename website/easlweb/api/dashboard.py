@@ -298,7 +298,10 @@ def sessions_by_contract(request, filters: Query[DashboardFilters]):
             "contract"
         )
         for project in projects:
-            target_by_contract[project.contract.name] += project_targets[project.id]
+            # Project.contract is nullable (SET_NULL); a target whose project
+            # has no contract can only contribute to per-project rows.
+            if project.contract is not None:
+                target_by_contract[project.contract.name] += project_targets[project.id]
 
     items = sorted(
         [

@@ -74,7 +74,9 @@ def test_linked_notes_follow_their_task_record():
     """A note linked to a task should be timestamped after that task's
     date, never before it."""
     for note in CaseNote.objects.filter(task_record__isnull=False):
-        assert note.timestamp >= note.task_record.date
+        task = note.task_record
+        assert task is not None
+        assert note.timestamp >= task.date
 
 
 def test_recent_activity_interleaves_tasks_and_notes():

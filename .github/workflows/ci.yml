@@ -59,6 +59,8 @@ jobs:
           # when it is missing; create it so the test run stays warning-clean.
           mkdir -p website/staticfiles
           uv run pytest
+      - name: Type-check Python (ty)
+        run: uv run ty check
       - name: Fail if OpenAPI spec is stale (run ./sync-api.sh)
         run: |
           cd website

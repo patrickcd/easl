@@ -253,7 +253,8 @@ def _relink_to_primary(primary: Client, duplicates: Sequence[Client]) -> dict[st
         if isinstance(rel, ManyToManyRel):
             moved = _move_m2m_links(primary, duplicates, rel)
             if moved:
-                relinked[rel.related_model._meta.verbose_name_plural] = moved
+                # str(): verbose_name_plural may be a lazy translation proxy.
+                relinked[str(rel.related_model._meta.verbose_name_plural)] = moved
         elif isinstance(rel, OneToOneRel):
             raise TypeError(
                 f"Cannot merge clients: {rel.related_model.__name__} has a "

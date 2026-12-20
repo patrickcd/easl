@@ -143,7 +143,7 @@ class Command(BaseCommand):
         users = []
         admin_user = User.objects.create_superuser(
             username="admin",
-            email_address="admin@easl.org.uk",
+            email="admin@easl.org.uk",
             password="password123",
             first_name="Admin",
             last_name="User",

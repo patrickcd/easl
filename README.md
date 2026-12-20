@@ -53,7 +53,7 @@ Whenever you modify the backend API, run this command from the project root to r
 
 Deployment to the demo VPS is automated via GitHub Actions (`.github/workflows/ci.yml`):
 
-1.  **Pull requests** run CI: the Django test suite (`uv run pytest`) plus a type-checked production build of the web client.
+1.  **Pull requests** run CI: the Django test suite (`uv run pytest`), a backend static type check (`uv run ty check`), plus a type-checked production build of the web client.
 2.  **Merges to `main`** additionally trigger the deploy job: the VPS runs `deploy.sh <sha>` over SSH, which checks out exactly the commit CI validated, then migrates, syncs the API client, builds the web app, collects static files, and restarts gunicorn. Build output is appended to `~/easl-deploy.log` on the VPS.
 3.  **Branch protection**: `main` only accepts changes via pull requests with all status checks passing — direct and force pushes are rejected.
 

@@ -17,7 +17,7 @@ from django.db.models.functions import Coalesce
 if TYPE_CHECKING:
     from django.contrib.auth.models import User
 
-    from easlweb.models import Client, Contract, Project
+    from easlweb.models import CaseNote, Client, Contract, Project, TaskRecord
 
 
 @dataclass
@@ -25,7 +25,7 @@ class NormalizedActivity:
     """A unified representation of any activity type."""
 
     type: str  # 'task' or 'note'
-    instance: object  # TaskRecord or CaseNote
+    instance: TaskRecord | CaseNote
     timestamp: datetime
     summary: str
     actor: str = ""  # display name of staff/author

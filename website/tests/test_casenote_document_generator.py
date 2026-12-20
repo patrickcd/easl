@@ -144,7 +144,8 @@ def test_html_to_docx_heading_h1():
     _html_to_docx_paragraphs(doc, html)
 
     assert len(doc.paragraphs) >= 1
-    assert doc.paragraphs[0].style.name == "Heading 1"
+    style = doc.paragraphs[0].style
+    assert style is not None and style.name == "Heading 1"
 
 
 def test_html_to_docx_heading_h2():
@@ -154,7 +155,8 @@ def test_html_to_docx_heading_h2():
     _html_to_docx_paragraphs(doc, html)
 
     assert len(doc.paragraphs) >= 1
-    assert doc.paragraphs[0].style.name == "Heading 2"
+    style = doc.paragraphs[0].style
+    assert style is not None and style.name == "Heading 2"
 
 
 def test_html_to_docx_bold_text():
@@ -303,7 +305,11 @@ The patient presented with **anxiety** and *depressive symptoms*.
     # Should have multiple paragraphs
     assert len(doc.paragraphs) >= 9
     # Check for heading styles
-    heading_paras = [p for p in doc.paragraphs if p.style.name.startswith("Heading")]
+    heading_paras = [
+        p
+        for p in doc.paragraphs
+        if p.style is not None and p.style.name.startswith("Heading")
+    ]
     assert len(heading_paras) >= 2
     # Check for bold text
     bold_paras = [p for p in doc.paragraphs if "anxiety" in p.text]

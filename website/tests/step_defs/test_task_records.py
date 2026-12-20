@@ -24,7 +24,7 @@ pytestmark = pytest.mark.django_db
 
 FEATURES_DIR = Path(__file__).resolve().parent.parent / "features"
 
-scenarios(FEATURES_DIR / "task_records.feature")
+scenarios(str(FEATURES_DIR / "task_records.feature"))
 
 
 def _task_payload(ctx, **overrides):
