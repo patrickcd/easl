@@ -32,6 +32,15 @@ class Command(BaseCommand):
             action="store_true",
             help="When clearing, preserve the User and Session tables so logins survive.",
         )
+        parser.add_argument(
+            "--small",
+            action="store_true",
+            help=(
+                "Seed a minimal dataset instead of full demo volume. Same code "
+                "path, a few dozen rows — used by the test suite so the seeding "
+                "regression tests don't pay for full-volume seeding."
+            ),
+        )
 
     def handle(self, *args, **options):
         # Seeding is fixture data, not user activity: don't flood the audit
@@ -44,14 +53,46 @@ class Command(BaseCommand):
 
             self.stdout.write("Generating dummy data... This may take a moment.")
 
-            boroughs = self._create_boroughs(fake)
-            contracts = self._create_contracts(fake)
-            users = self._create_users(fake)
-            projects = self._create_projects(fake, contracts, users)
+            if options["small"]:
+                counts = {
+                    "boroughs": 3,
+                    "contracts": 2,
+                    "users": 1,
+                    "projects": 2,
+                    "clients": 6,
+                    "tasks": 12,
+                    "standalone_notes": 6,
+                }
+            else:
+                counts = {
+                    "boroughs": 5,
+                    "contracts": 3,
+                    "users": 10,
+                    "projects": 5,
+                    "clients": 20,
+                    "tasks": 400,
+                    "standalone_notes": 40,
+                }
+
+            boroughs = self._create_boroughs(fake, count=counts["boroughs"])
+            contracts = self._create_contracts(fake, count=counts["contracts"])
+            users = self._create_users(fake, count=counts["users"])
+            projects = self._create_projects(
+                fake, contracts, users, count=counts["projects"]
+            )
             self._create_targets(fake, projects)
-            clients = self._create_clients(fake, boroughs)
-            task_records = self._create_task_records(fake, clients, projects, users)
-            self._create_case_notes(fake, task_records, clients, users, projects)
+            clients = self._create_clients(fake, boroughs, count=counts["clients"])
+            task_records = self._create_task_records(
+                fake, clients, projects, users, count=counts["tasks"]
+            )
+            self._create_case_notes(
+                fake,
+                task_records,
+                clients,
+                users,
+                projects,
+                standalone_count=counts["standalone_notes"],
+            )
 
             self.stdout.write(
                 self.style.SUCCESS("Successfully populated database with dummy data.")
@@ -271,7 +312,9 @@ class Command(BaseCommand):
         """
         CaseNote.objects.filter(pk=note.pk).update(timestamp=when)
 
-    def _create_case_notes(self, fake, task_records, clients, users, projects):
+    def _create_case_notes(
+        self, fake, task_records, clients, users, projects, standalone_count=40
+    ):
         note_categories = [n[0] for n in CaseNote.NoteCategory.choices]
         linked_count = 0
         now = timezone.now()
@@ -308,7 +351,6 @@ class Command(BaseCommand):
 
         # Create standalone Case Notes (not linked to any Task Record),
         # spread over the same 18-month span as the task records.
-        standalone_count = 40
         for _ in range(standalone_count):
             cn = CaseNote.objects.create(
                 project=random.choice(projects),

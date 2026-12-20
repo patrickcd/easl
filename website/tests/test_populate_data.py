@@ -19,9 +19,14 @@ pytestmark = pytest.mark.django_db
 
 @pytest.fixture(scope="module", autouse=True)
 def populated_data(django_db_setup, django_db_blocker):
-    """Seed the dummy data once for this module."""
+    """Seed the dummy data once for this module.
+
+    Uses ``--small``: the tests exercise the seeding logic, not its volume,
+    and full-volume seeding costs ~8s (mostly password hashing on user
+    creation and ~600 individual inserts) for no extra coverage.
+    """
     with django_db_blocker.unblock():
-        call_command("populate_data")
+        call_command("populate_data", "--small")
 
 
 def test_no_note_is_stamped_in_the_future():
