@@ -2,7 +2,6 @@
 import { ElMessage } from 'element-plus'
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { NOTE_CATEGORIES } from '~/lib/activity'
 
 /**
  * UI-only mockup for a meeting-centric case notes editor.
@@ -31,20 +30,10 @@ interface MockClient {
   display_name: string
 }
 
-interface MockTask {
-  id: number
-  label: string
-}
-
 const MOCK_PROJECTS: MockProject[] = [
   { id: 1, name: 'Street Outreach Service' },
   { id: 2, name: 'Housing Navigator Pilot' },
   { id: 3, name: 'Clinical Drop-in' },
-]
-
-const MOCK_TASKS: MockTask[] = [
-  { id: 101, label: 'Reflective Practice — 12 Mar 2025, 09:30' },
-  { id: 102, label: 'F2F Outreach — 12 Mar 2025, 14:00' },
 ]
 
 const MOCK_CLIENTS = ref<MockClient[]>([
@@ -61,8 +50,6 @@ const MOCK_CLIENTS = ref<MockClient[]>([
 const meeting = reactive({
   projectId: null as number | null,
   date: new Date().toISOString().slice(0, 16),
-  category: 'GENERAL',
-  taskRecordId: null as number | null,
 })
 
 const sharedMinutes = ref('')
@@ -130,16 +117,12 @@ function createClient() {
 // ---------------------------------------------------------------------------
 
 interface ClientNoteDraft {
-  category: string
   content: string
 }
 
 function noteFor(clientId: number): ClientNoteDraft {
   if (!perClientNotes[clientId]) {
-    perClientNotes[clientId] = {
-      category: meeting.category,
-      content: '',
-    }
+    perClientNotes[clientId] = { content: '' }
   }
   return perClientNotes[clientId]
 }
@@ -166,9 +149,8 @@ const payloadPreview = computed(() =>
   selectedClients.value.map(client => ({
     project_id: meeting.projectId,
     date: meeting.date,
-    task_record_id: meeting.taskRecordId,
     client_id: client.id,
-    category: noteFor(client.id).category,
+    category: 'GENERAL',
     content: noteFor(client.id).content,
   })),
 )
@@ -198,7 +180,7 @@ function saveAll() {
     :closable="false"
     class="mb-4"
     title="Design concept"
-    description="This screen lets you capture one meeting and then write a separate case note for each client discussed. The shared context (project, date, linked task) is entered once; each client's note can be tailored individually."
+    description="This screen lets you capture one meeting and then write a separate case note for each client discussed. The shared context (project, date) is entered once; each client's note can be tailored individually."
   />
 
   <!-- Meeting context -->
@@ -228,34 +210,26 @@ function saveAll() {
           </el-form-item>
         </el-col>
       </el-row>
-
-      <el-row :gutter="16">
-        <el-col :xs="24" :md="12">
-          <el-form-item label="Default category">
-            <el-select v-model="meeting.category" class="w-full">
-              <el-option
-                v-for="category in NOTE_CATEGORIES"
-                :key="category.value"
-                :label="category.label"
-                :value="category.value"
-              />
-            </el-select>
-          </el-form-item>
-        </el-col>
-        <el-col :xs="24" :md="12">
-          <el-form-item label="Linked task">
-            <el-select v-model="meeting.taskRecordId" placeholder="Optional linked task" clearable filterable class="w-full">
-              <el-option
-                v-for="task in MOCK_TASKS"
-                :key="task.id"
-                :label="task.label"
-                :value="task.id"
-              />
-            </el-select>
-          </el-form-item>
-        </el-col>
-      </el-row>
     </el-form>
+
+    <el-collapse class="mt-2">
+      <el-collapse-item name="shared-minutes">
+        <template #title>
+          <span class="font-medium">Shared minutes (optional)</span>
+        </template>
+        <el-input
+          v-model="sharedMinutes"
+          type="textarea"
+          :rows="4"
+          placeholder="Points that apply to everyone in the meeting — e.g. location, attendees, overall outcomes."
+        />
+        <div class="mt-2">
+          <el-button :disabled="!sharedMinutes.trim() || !selectedClientIds.length" @click="applySharedToAll">
+            Insert into every client note
+          </el-button>
+        </div>
+      </el-collapse-item>
+    </el-collapse>
   </el-card>
 
   <!-- Clients -->
@@ -304,21 +278,6 @@ function saveAll() {
     </el-card>
 
     <el-alert v-if="!selectedClientIds.length" type="warning" :closable="false" class="mt-4" title="Select at least one client to write notes." />
-  </el-card>
-
-  <!-- Shared minutes -->
-  <el-card shadow="never" header="Shared minutes (optional)" class="mb-4">
-    <el-input
-      v-model="sharedMinutes"
-      type="textarea"
-      :rows="4"
-      placeholder="Points that apply to everyone in the meeting — e.g. location, attendees, overall outcomes."
-    />
-    <div class="mt-2">
-      <el-button :disabled="!sharedMinutes.trim() || !selectedClientIds.length" @click="applySharedToAll">
-        Insert into every client note
-      </el-button>
-    </div>
   </el-card>
 
   <!-- Per-client note cards -->
