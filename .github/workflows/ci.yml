@@ -55,6 +55,9 @@ jobs:
       - name: Run Django tests
         run: |
           uv sync --frozen
+          # The staticfiles dir is gitignored and Django's WSGI handler warns
+          # when it is missing; create it so the test run stays warning-clean.
+          mkdir -p website/staticfiles
           uv run pytest
       - name: Fail if OpenAPI spec is stale (run ./sync-api.sh)
         run: |
