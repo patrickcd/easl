@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { computed, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
@@ -88,9 +88,22 @@ function addClient(id: number) {
 
 const perClientNotes = reactive<Record<number, ClientNoteDraft>>({})
 
-function removeClient(id: number) {
-  selectedClientIds.value = selectedClientIds.value.filter(cid => cid !== id)
-  delete perClientNotes[id]
+async function confirmRemoveClient(client: MockClient) {
+  const note = noteFor(client.id)
+  if (note.content.trim()) {
+    try {
+      await ElMessageBox.confirm(
+        `Remove ${client.display_name} and discard their note?`,
+        'Remove client',
+        { confirmButtonText: 'Remove', cancelButtonText: 'Cancel', type: 'warning' },
+      )
+    }
+    catch {
+      return
+    }
+  }
+  selectedClientIds.value = selectedClientIds.value.filter(cid => cid !== client.id)
+  delete perClientNotes[client.id]
 }
 
 function openCreateClient() {
@@ -232,20 +245,8 @@ function saveAll() {
     </el-collapse>
   </el-card>
 
-  <!-- Clients -->
-  <el-card shadow="never" header="Clients discussed" class="mb-4">
-    <div class="mb-4 flex flex-wrap items-center gap-2">
-      <el-tag
-        v-for="client in selectedClients"
-        :key="client.id"
-        closable
-        type="primary"
-        @close="removeClient(client.id)"
-      >
-        {{ client.display_name }}
-      </el-tag>
-    </div>
-
+  <!-- Add clients -->
+  <el-card shadow="never" header="Add clients" class="mb-4">
     <div class="flex items-center gap-2">
       <el-input
         v-model="clientQuery"
@@ -277,13 +278,13 @@ function saveAll() {
       </div>
     </el-card>
 
-    <el-alert v-if="!selectedClientIds.length" type="warning" :closable="false" class="mt-4" title="Select at least one client to write notes." />
+    <el-alert v-if="!selectedClientIds.length" type="warning" :closable="false" class="mt-4" title="Add at least one client to write notes." />
   </el-card>
 
-  <!-- Per-client note cards -->
+  <!-- Client notes -->
   <template v-if="selectedClients.length">
     <h3 class="mb-3 text-lg font-medium">
-      Client Notes
+      Client notes
     </h3>
 
     <el-row :gutter="16">
@@ -295,7 +296,21 @@ function saveAll() {
         :lg="8"
         class="mb-4"
       >
-        <el-card shadow="never" :header="client.display_name">
+        <el-card shadow="never">
+          <template #header>
+            <div class="flex items-center justify-between">
+              <span class="font-medium">{{ client.display_name }}</span>
+              <el-button
+                link
+                type="danger"
+                size="small"
+                @click="confirmRemoveClient(client)"
+              >
+                Remove
+              </el-button>
+            </div>
+          </template>
+
           <el-form label-position="top">
             <el-form-item>
               <el-input
