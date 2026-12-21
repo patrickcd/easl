@@ -12,7 +12,7 @@ import { extractErrorMessage } from '~/lib/api'
 import { renderMarkdown } from '~/lib/markdown'
 import { useProjectsStore } from '~/stores/projects'
 
-const route = useRoute('/notes/[sqid]/edit')
+const route = useRoute('/notes/ref/[sqid]/edit')
 const router = useRouter()
 const noteSqid = route.params.sqid
 
@@ -199,7 +199,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
   <el-page-header
     :content="`Update Case Note ${noteSqid}`"
     class="mb-4"
-    @back="router.push(`/notes/${noteSqid}`)"
+    @back="router.push(`/notes/ref/${noteSqid}`)"
   />
 
   <el-alert v-if="error" type="error" :title="error" :closable="false" />

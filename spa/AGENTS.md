@@ -51,16 +51,22 @@ change, or CI typecheck fails on a clean checkout.
 
 - `src/pages/**` → routes. No manual route array; params typed via
   `typed-router.d.ts`.
-- **Typed params:** inside a page use `useRoute('/notes/[sqid]/edit')` — the
+- **Typed params:** inside a page use `useRoute('/notes/ref/[sqid]/edit')` — the
   bare `useRoute()` returns a union of every page's params.
-- **Gotcha — accidental nesting:** `notes/[sqid].vue` + `notes/[sqid]/edit.vue`
-  makes the first file a _parent layout_ whose child renders in its
-  `<RouterView>` (silently invisible if it has none). Use the folder-index
-  pattern instead: `notes/[sqid]/index.vue` + `notes/[sqid]/edit.vue` are flat
-  siblings.
-- Folder-index routes get a **trailing-slash name**: `/notes/[sqid]/` (path is
-  still `/notes/:sqid`). Pass that exact string to `useRoute()`.
+- **Gotcha — accidental nesting:** `notes/ref/[sqid].vue` +
+  `notes/ref/[sqid]/edit.vue` makes the first file a _parent layout_ whose
+  child renders in its `<RouterView>` (silently invisible if it has none). Use
+  the folder-index pattern instead: `notes/ref/[sqid]/index.vue` +
+  `notes/ref/[sqid]/edit.vue` are flat siblings.
+- Folder-index routes get a **trailing-slash name**: `/notes/ref/[sqid]/`
+  (path is still `/notes/ref/:sqid`). Pass that exact string to `useRoute()`.
 - Static beats dynamic: `notes/new.vue` wins over `[sqid]` for `/notes/new`.
+- **`/ref/` prefix (issue #58):** every dynamic sqid segment lives under a
+  static `ref` segment (`/notes/ref/:sqid`, `/tasks/ref/:sqid`,
+  `/clients/ref/:sqid`) so a short sqid can never collide with a static route
+  segment (`new`, `meeting`, …). Page files mirror it:
+  `notes/ref/[sqid]/index.vue`, etc. Keep new dynamic routes in the same
+  scheme instead of maintaining a reserved-word blocklist.
 
 ## API layer (`src/client/`, hey-api)
 
@@ -94,9 +100,10 @@ return result.data
 
 ## URLs, ids, and the Django boundary
 
-- Entity ids in URLs are **sqids** (`/tasks/:sqid`, `/notes/:sqid`,
-  `/clients/:sqid`) — never numeric PKs. Exception: projects use numeric ids
-  (`/projects/:id`), matching Django.
+- Entity ids in URLs are **sqids** (`/tasks/ref/:sqid`, `/notes/ref/:sqid`,
+  `/clients/ref/:sqid` — see the `/ref/` prefix note under Routing) — never
+  numeric PKs. Exception: projects use numeric ids (`/projects/:id`), matching
+  Django.
 - SPA-internal paths have **no trailing slash**; Django-served URLs keep it.
 - The SPA's `[...all].vue` catch-all is the client-side 404 page — and it
   bounces slash-less Django URLs (`/easldb`, `/api/…`) to their slashed

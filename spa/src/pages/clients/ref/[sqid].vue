@@ -8,7 +8,7 @@ import { useActivityFeed } from '~/composables/useActivityFeed'
 import { useDetail } from '~/composables/useDetail'
 import { formatDate, identityStatusTag } from '~/lib/activity'
 
-const route = useRoute('/clients/[sqid]')
+const route = useRoute('/clients/ref/[sqid]')
 const router = useRouter()
 
 const { data: client, loading, error, reload } = useDetail(async () => {
