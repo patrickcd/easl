@@ -58,7 +58,6 @@ export function useActivityFeed(scope?: MaybeRefOrGetter<ActivityFeedScope>) {
         // Type-conditional filters are only meaningful for their record type.
         task_type: filters.type === 'task' && filters.taskType ? filters.taskType : undefined,
         interaction_type: filters.type === 'task' && filters.interactionType ? filters.interactionType : undefined,
-        note_category: filters.type === 'note' && filters.noteCategory ? filters.noteCategory : undefined,
         date_from: filters.dateFrom || undefined,
         date_to: filters.dateTo || undefined,
       },

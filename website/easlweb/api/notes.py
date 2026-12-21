@@ -63,7 +63,6 @@ def _note_to_dict(note: CaseNote) -> dict:
         "last_updated_at": note.last_updated_at,
         "task_record": _task_to_dict(note.task_record) if note.task_record else None,
         "timestamp": note.timestamp,
-        "category": note.category,
         "content": note.content,
         "attachments": [
             {

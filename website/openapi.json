@@ -979,22 +979,6 @@
           },
           {
             "in": "query",
-            "name": "note_category",
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Note Category"
-            },
-            "required": false
-          },
-          {
-            "in": "query",
             "name": "date_from",
             "schema": {
               "anyOf": [
@@ -2896,10 +2880,6 @@
             "title": "Timestamp",
             "type": "string"
           },
-          "category": {
-            "title": "Category",
-            "type": "string"
-          },
           "content": {
             "title": "Content",
             "type": "string"
@@ -2940,7 +2920,6 @@
           "sqid",
           "author",
           "timestamp",
-          "category",
           "content"
         ],
         "title": "CaseNoteOut",
@@ -2978,17 +2957,12 @@
             ],
             "title": "Task Record Id"
           },
-          "category": {
-            "title": "Category",
-            "type": "string"
-          },
           "content": {
             "title": "Content",
             "type": "string"
           }
         },
         "required": [
-          "category",
           "content"
         ],
         "title": "CaseNoteIn",
@@ -3217,17 +3191,6 @@
               }
             ],
             "title": "Interaction Type"
-          },
-          "note_category": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Note Category"
           },
           "date_from": {
             "anyOf": [

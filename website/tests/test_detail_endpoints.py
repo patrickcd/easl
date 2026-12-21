@@ -137,7 +137,6 @@ def _note_payload(case_note) -> dict:
         "project_id": case_note.project_id,
         "client_ids": list(case_note.clients.values_list("id", flat=True)),
         "task_record_id": case_note.task_record_id,
-        "category": case_note.category,
         "content": case_note.content,
     }
 

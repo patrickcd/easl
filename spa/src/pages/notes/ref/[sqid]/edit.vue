@@ -7,7 +7,7 @@ import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { easlwebApiNotesGetNote, easlwebApiNotesUpdateNote, easlwebApiNotesUpdateNoteContent, easlwebApiTasksListTasks } from '~/client'
 import ClientPicker from '~/components/clients/ClientPicker.vue'
 import { useDetail } from '~/composables/useDetail'
-import { formatDateTime, NOTE_CATEGORIES, taskTypeLabel } from '~/lib/activity'
+import { formatDateTime, taskTypeLabel } from '~/lib/activity'
 import { extractErrorMessage } from '~/lib/api'
 import { renderMarkdown } from '~/lib/markdown'
 import { useProjectsStore } from '~/stores/projects'
@@ -36,7 +36,6 @@ const { data: note, loading, error } = useDetail(async () => {
 const form = reactive({
   projectId: null as number | null,
   taskRecordId: null as number | null,
-  category: '',
   content: '',
 })
 const clientIds = ref<number[]>([])
@@ -53,7 +52,6 @@ function snapshot() {
   return {
     project_id: form.projectId,
     task_record_id: form.taskRecordId,
-    category: form.category,
     content: form.content,
     client_ids: [...clientIds.value],
   }
@@ -66,7 +64,6 @@ watch(note, (loaded) => {
     return
   form.projectId = loaded.project?.id ?? null
   form.taskRecordId = loaded.task_record?.id ?? null
-  form.category = loaded.category
   form.content = loaded.content
   clientIds.value = (loaded.clients ?? []).map(client => client.id)
   clientNames.value = Object.fromEntries(
@@ -81,7 +78,6 @@ watch(note, (loaded) => {
 }, { once: true })
 
 const rules: FormRules = {
-  category: [{ required: true, message: 'Please choose a category', trigger: 'change' }],
   content: [{ required: true, message: 'Content is required', trigger: 'blur' }],
 }
 
@@ -92,7 +88,6 @@ function sameIds(a: number[], b: number[]) {
 function sameDetails(a: ReturnType<typeof snapshot>, b: ReturnType<typeof snapshot>) {
   return a.project_id === b.project_id
     && a.task_record_id === b.task_record_id
-    && a.category === b.category
     && sameIds(a.client_ids, b.client_ids)
 }
 
@@ -147,7 +142,7 @@ function persistChanges(keepalive = false): Promise<boolean> {
 
 const saveChanges = useDebounceFn(persistChanges, AUTO_SAVE_MS)
 
-watch([() => form.projectId, () => form.taskRecordId, () => form.category, () => form.content, clientIds], () => {
+watch([() => form.projectId, () => form.taskRecordId, () => form.content, clientIds], () => {
   if (hydrated.value && hasUnsavedChanges.value)
     void saveChanges()
 }, { deep: true })
@@ -322,17 +317,6 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
             :initial-clients="initialClients"
             @named="onClientsNamed"
           />
-        </el-form-item>
-
-        <el-form-item label="Category" prop="category">
-          <el-select v-model="form.category" class="w-full">
-            <el-option
-              v-for="category in NOTE_CATEGORIES"
-              :key="category.value"
-              :label="category.label"
-              :value="category.value"
-            />
-          </el-select>
         </el-form-item>
 
         <el-form-item label="Linked Task">

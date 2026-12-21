@@ -85,7 +85,6 @@ def test_limit_truncates_feed(user, project, client, case_note):
         CaseNote.objects.create(
             project=project,
             author=user,
-            category=CaseNote.NoteCategory.GENERAL,
             content=f"note {i}",
         )
     notes = list(CaseNote.objects.exclude(pk=case_note.pk).order_by("pk"))
@@ -101,7 +100,9 @@ def test_limit_truncates_feed(user, project, client, case_note):
     items = _get(user, "?limit=2").json()
 
     assert len(items) == 2
-    assert items[0]["summary"] == CaseNote.NoteCategory.GENERAL.label
+    # Note feed summaries are a whitespace-collapsed excerpt of the content.
+    # "note 0" was back-dated the least, so it is newest and comes first.
+    assert items[0]["summary"] == "note 0"
 
 
 # ---------------------------------------------------------------------------
@@ -114,7 +115,6 @@ def test_mine_excludes_colleague_activity(user, project, client):
     CaseNote.objects.create(
         project=project,
         author=colleague,
-        category=CaseNote.NoteCategory.GENERAL,
         content="Not the user's business",
     )
 
@@ -132,7 +132,6 @@ def test_all_mode_available_to_any_authenticated_user(project, client):
     CaseNote.objects.create(
         project=project,
         author=colleague,
-        category=CaseNote.NoteCategory.CLINICAL,
         content="Joint assessment",
     )
     external = User.objects.create(
@@ -151,7 +150,6 @@ def test_contributed_note_counts_as_mine(user, project, client):
     note = CaseNote.objects.create(
         project=project,
         author=_colleague(),
-        category=CaseNote.NoteCategory.CLINICAL,
         content="A joint assessment note",
     )
     note.contributors.add(user)
@@ -190,7 +188,6 @@ def test_search_matches_client_names_and_aliases(
     collaborative_note = CaseNote.objects.create(
         project=project,
         author=_colleague(),
-        category=CaseNote.NoteCategory.GENERAL,
         content="Collaborative note",
     )
     collaborative_note.clients.add(client, duplicate_match)
@@ -198,7 +195,6 @@ def test_search_matches_client_names_and_aliases(
     unrelated_note = CaseNote.objects.create(
         project=project,
         author=user,
-        category=CaseNote.NoteCategory.GENERAL,
         content="Unrelated note",
     )
 
@@ -225,14 +221,11 @@ def test_type_filter(user, task_record, case_note):
     assert [i["sqid"] for i in notes_only] == [case_note.sqid]
 
 
-def test_task_and_note_category_filters(user, task_record, case_note):
+def test_task_type_filter(user, task_record):
     assert _get(user, "?type=task&task_type=OTHER").json() == []
     assert [
         i["sqid"] for i in _get(user, "?type=task&task_type=REFLECTIVE").json()
     ] == [task_record.sqid]
-    assert [
-        i["sqid"] for i in _get(user, "?type=note&note_category=CLINICAL").json()
-    ] == [case_note.sqid]
 
 
 def test_project_filter(user, project, contract, task_record):
@@ -354,7 +347,6 @@ def test_note_patch_stamps_last_updated_at(user, case_note):
         "project_id": case_note.project_id,
         "client_ids": list(case_note.clients.values_list("id", flat=True)),
         "task_record_id": None,
-        "category": case_note.category,
         "content": "Edited content",
     }
 

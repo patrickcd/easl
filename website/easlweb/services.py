@@ -20,6 +20,12 @@ if TYPE_CHECKING:
     from easlweb.models import CaseNote, Client, Contract, Project, TaskRecord
 
 
+def _note_feed_summary(content: str) -> str:
+    """Feed summary for a case note: its content, collapsed and truncated."""
+    collapsed = " ".join(content.split())
+    return collapsed if len(collapsed) <= 100 else collapsed[:99] + "…"
+
+
 @dataclass
 class NormalizedActivity:
     """A unified representation of any activity type."""
@@ -49,7 +55,6 @@ class ActivityService:
         activity_type: str = "",
         task_type: str = "",
         interaction_type: str = "",
-        note_category: str = "",
         date_from: date | None = None,
         date_to: date | None = None,
     ) -> list[NormalizedActivity]:
@@ -66,7 +71,6 @@ class ActivityService:
                     activity_type,
                     task_type,
                     interaction_type,
-                    note_category,
                     date_from,
                     date_to,
                 )
@@ -81,7 +85,6 @@ class ActivityService:
                     activity_type,
                     task_type,
                     interaction_type,
-                    note_category,
                     date_from,
                     date_to,
                 )
@@ -127,7 +130,6 @@ class ActivityService:
         activity_type: str,
         task_type: str,
         interaction_type: str,
-        note_category: str,
         date_from: date | None,
         date_to: date | None,
     ) -> list[NormalizedActivity]:
@@ -188,7 +190,6 @@ class ActivityService:
             activity_type=activity_type,
             task_type=task_type,
             interaction_type=interaction_type,
-            note_category=note_category,
             date_from=date_from,
             date_to=date_to,
         )
@@ -226,7 +227,7 @@ class ActivityService:
                     instance=note,
                     # Effective update time: edits bump the note up the feed.
                     timestamp=note.last_updated_at or note.timestamp,
-                    summary=note.get_category_display(),
+                    summary=_note_feed_summary(note.content),
                     related_items=related_items,
                     actor=note.author.get_full_name() or note.author.username,
                 )
@@ -246,7 +247,7 @@ class ActivityService:
                     instance=note,
                     # Effective update time: edits bump the note up the feed.
                     timestamp=note.last_updated_at or note.timestamp,
-                    summary=note.get_category_display(),
+                    summary=_note_feed_summary(note.content),
                     related_items=related_items,
                     actor=note.author.get_full_name() or note.author.username,
                 )
@@ -264,7 +265,6 @@ class ActivityService:
         activity_type: str,
         task_type: str,
         interaction_type: str,
-        note_category: str,
         date_from: date | None,
         date_to: date | None,
     ) -> list[NormalizedActivity]:
@@ -295,7 +295,6 @@ class ActivityService:
             activity_type=activity_type,
             task_type=task_type,
             interaction_type=interaction_type,
-            note_category=note_category,
             date_from=date_from,
             date_to=date_to,
         )
@@ -335,7 +334,7 @@ class ActivityService:
                     instance=note,
                     # Effective update time: edits bump the note up the feed.
                     timestamp=note.last_updated_at or note.timestamp,
-                    summary=note.get_category_display(),
+                    summary=_note_feed_summary(note.content),
                     related_items=related_items,
                     actor=note.author.get_full_name() or note.author.username,
                 )
@@ -353,7 +352,6 @@ class ActivityService:
         activity_type: str,
         task_type: str,
         interaction_type: str,
-        note_category: str,
         date_from: date | None,
         date_to: date | None,
     ):
@@ -380,9 +378,6 @@ class ActivityService:
             task_qs = task_qs.filter(task_type=task_type)
         if interaction_type:
             task_qs = task_qs.filter(interaction_type=interaction_type)
-        if note_category:
-            note_qs = note_qs.filter(category=note_category)
-            collaborative_note_qs = collaborative_note_qs.filter(category=note_category)
         if date_from or date_to:
             # Date filters match the effective update time so that they agree
             # with the feed ordering (edited notes count as recent activity).

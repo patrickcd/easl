@@ -88,9 +88,10 @@ def test_whitespace_plus_real_change_logged(user, case_note):
 
 
 def test_field_change_logged_despite_whitespace_only_content(user, case_note):
-    """A category change is substantive even if content only gained spaces."""
+    """A tracked field change (project) is substantive even if content only
+    gained spaces."""
     before = _entry_count(case_note)
-    case_note.category = CaseNote.NoteCategory.GENERAL
+    case_note.project = None
     case_note.content = f"  {case_note.content}  "
     case_note.save()
 
@@ -99,7 +100,7 @@ def test_field_change_logged_despite_whitespace_only_content(user, case_note):
         content_type=ContentType.objects.get_for_model(CaseNote),
         object_id=case_note.pk,
     ).latest("id")
-    assert "category" in entry.changes
+    assert "project" in entry.changes
 
 
 def test_m2m_link_change_still_logged(user, case_note):

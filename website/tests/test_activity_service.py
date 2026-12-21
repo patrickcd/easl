@@ -74,25 +74,22 @@ def test_task_filters_apply_only_relevant_fields(
     assert case_note not in [activity.instance for activity in activities]
 
 
-def test_case_note_filters_include_dates_and_category(case_note):
+def test_case_note_filters_include_dates(case_note):
     CaseNote.objects.filter(pk=case_note.pk).update(
         timestamp=datetime(2025, 3, 15, 12, tzinfo=UTC)
     )
-    other_note = CaseNote.objects.create(
+    CaseNote.objects.create(
         author=case_note.author,
-        category=CaseNote.NoteCategory.GENERAL,
         content="A different note",
     )
 
     activities = ActivityService.get_recent_activities(
         activity_type="note",
-        note_category=CaseNote.NoteCategory.CLINICAL,
         date_from=date(2025, 3, 1),
         date_to=date(2025, 3, 31),
     )
 
     assert [activity.instance for activity in activities] == [case_note]
-    assert other_note not in [activity.instance for activity in activities]
 
 
 def _colleague() -> User:
@@ -110,7 +107,6 @@ def test_my_activity_includes_contributed_notes(user, project, client):
     note = CaseNote.objects.create(
         project=project,
         author=_colleague(),
-        category=CaseNote.NoteCategory.CLINICAL,
         content="A joint assessment note",
     )
     note.clients.add(client)
@@ -128,7 +124,6 @@ def test_my_activity_does_not_duplicate_notes(user, project, client, task_record
         project=project,
         author=_colleague(),
         task_record=task_record,
-        category=CaseNote.NoteCategory.GENERAL,
         content="A collaborative note on a shared task",
     )
     note.clients.add(client)
@@ -146,7 +141,6 @@ def test_my_activity_excludes_unrelated_notes(user, project, client):
     note = CaseNote.objects.create(
         project=project,
         author=_colleague(),
-        category=CaseNote.NoteCategory.GENERAL,
         content="Nothing to do with the user",
     )
     note.clients.add(client)

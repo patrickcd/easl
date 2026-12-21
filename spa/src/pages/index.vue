@@ -12,7 +12,6 @@ import {
   filtersEqual,
   filtersToQuery,
   INTERACTION_TYPES,
-  NOTE_CATEGORIES,
   queryToFilters,
   searchPanelOpen,
   TASK_TYPES,
@@ -63,8 +62,6 @@ function setType(value: string | number | boolean | undefined) {
     filters.taskType = ''
     filters.interactionType = ''
   }
-  if (type !== 'note')
-    filters.noteCategory = ''
   void applyFilters()
 }
 
@@ -227,17 +224,6 @@ async function cancelFilters() {
                   </el-select>
                 </el-form-item>
               </template>
-              <el-form-item v-else-if="filters.type === 'note'" label="Case note category">
-                <el-select v-model="filters.noteCategory" class="w-full">
-                  <el-option label="All note categories" value="" />
-                  <el-option
-                    v-for="category in NOTE_CATEGORIES"
-                    :key="category.value"
-                    :label="category.label"
-                    :value="category.value"
-                  />
-                </el-select>
-              </el-form-item>
             </div>
             <el-button type="primary" size="small" native-type="submit">
               Apply filters

@@ -21,12 +21,6 @@ export const INTERACTION_TYPES = [
   { value: 'ONL', label: 'Online' },
 ] as const
 
-export const NOTE_CATEGORIES = [
-  { value: 'CLINICAL', label: 'Clinical / Psychiatric' },
-  { value: 'HOUSING', label: 'Housing' },
-  { value: 'GENERAL', label: 'General Social Care' },
-] as const
-
 /** TaskRecord.SessionCount choices (legacy session lengths). */
 export const SESSION_COUNTS = [
   { value: '0', label: '0 (0 mins)' },
@@ -42,8 +36,8 @@ export type ActivityType = '' | 'task' | 'note'
 /**
  * Activity feed filter state. The URL encoding mirrors the Django home
  * view's query params (q, type, mode, project, task_type, interaction_type,
- * note_category, date_from, date_to) so links and bookmarks survive the
- * switch from the server-rendered page to this SPA.
+ * date_from, date_to) so links and bookmarks survive the switch from the
+ * server-rendered page to this SPA.
  */
 export interface ActivityFilters {
   q: string
@@ -53,7 +47,6 @@ export interface ActivityFilters {
   project: number | null
   taskType: string
   interactionType: string
-  noteCategory: string
   dateFrom: string
   dateTo: string
 }
@@ -65,7 +58,6 @@ export const DEFAULT_ACTIVITY_FILTERS: ActivityFilters = {
   project: null,
   taskType: '',
   interactionType: '',
-  noteCategory: '',
   dateFrom: '',
   dateTo: '',
 }
@@ -91,7 +83,6 @@ export function queryToFilters(query: LocationQuery): ActivityFilters {
     project: /^\d+$/.test(project) ? Number(project) : null,
     taskType: firstValue(query, 'task_type'),
     interactionType: firstValue(query, 'interaction_type'),
-    noteCategory: firstValue(query, 'note_category'),
     dateFrom: DATE_RE.test(dateFrom) ? dateFrom : '',
     dateTo: DATE_RE.test(dateTo) ? dateTo : '',
   }
@@ -115,8 +106,6 @@ export function filtersToQuery(filters: ActivityFilters): Record<string, string>
     if (filters.interactionType)
       query.interaction_type = filters.interactionType
   }
-  if (filters.type === 'note' && filters.noteCategory)
-    query.note_category = filters.noteCategory
   if (filters.dateFrom)
     query.date_from = filters.dateFrom
   if (filters.dateTo)
@@ -131,13 +120,12 @@ export function filtersEqual(a: ActivityFilters, b: ActivityFilters): boolean {
     && a.project === b.project
     && a.taskType === b.taskType
     && a.interactionType === b.interactionType
-    && a.noteCategory === b.noteCategory
     && a.dateFrom === b.dateFrom
     && a.dateTo === b.dateTo
 }
 
 function anyFilterValue(query: LocationQuery): boolean {
-  return ['project', 'task_type', 'interaction_type', 'note_category', 'date_from', 'date_to']
+  return ['project', 'task_type', 'interaction_type', 'date_from', 'date_to']
     .some(name => firstValue(query, name) !== '')
 }
 
@@ -165,13 +153,6 @@ export function taskTypeLabel(value: string): string {
 
 export function interactionTypeLabel(value: string): string {
   return INTERACTION_TYPES.find(t => t.value === value)?.label ?? value
-}
-
-export function noteCategoryLabel(value: string): string {
-  // Stage-1 (setup) notes are saved with an empty category.
-  if (!value)
-    return 'Uncategorised'
-  return NOTE_CATEGORIES.find(c => c.value === value)?.label ?? value
 }
 
 /**
@@ -266,9 +247,9 @@ export function activityDetailUrl(activity: { type: string, sqid: string }): str
   return activity.type === 'task' ? `/tasks/ref/${activity.sqid}` : `/notes/ref/${activity.sqid}`
 }
 
-/** Server-side feed summaries are empty for notes without a category. */
+/** Feed summary; the server may send an empty string for blank notes. */
 export function activitySummary(activity: { type: string, summary: string }): string {
-  return activity.summary || 'Uncategorised'
+  return activity.summary || 'Case note'
 }
 
 /** Client profile page. */

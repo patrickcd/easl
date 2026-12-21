@@ -23,7 +23,6 @@ class ActivityFilter(Schema):
     contract_id: int | None = None
     task_type: str | None = None
     interaction_type: str | None = None
-    note_category: str | None = None
     date_from: date | None = None
     date_to: date | None = None
     limit: int = Field(default=50, ge=1, le=100)
@@ -94,7 +93,6 @@ def list_activities(request, filters: Query[ActivityFilter]):
         activity_type=filters.type or "",
         task_type=filters.task_type or "",
         interaction_type=filters.interaction_type or "",
-        note_category=filters.note_category or "",
         date_from=filters.date_from,
         date_to=filters.date_to,
     )

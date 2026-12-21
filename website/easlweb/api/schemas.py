@@ -185,7 +185,6 @@ class CaseNoteOut(Schema):
     author: UserRef
     task_record: TaskRecordOut | None = None
     timestamp: datetime
-    category: str
     content: str
     attachments: list[AttachmentOut] = []
     last_updated_by: UserRef | None = None
@@ -196,7 +195,6 @@ class CaseNoteIn(Schema):
     project_id: int | None = None
     client_ids: list[int] = []
     task_record_id: int | None = None
-    category: str
     content: str
 
 
