@@ -261,7 +261,9 @@ export function formatBytes(bytes: number | null | undefined): string {
 
 /** Detail page for a task record or case note. */
 export function activityDetailUrl(activity: { type: string, sqid: string }): string {
-  return activity.type === 'task' ? `/tasks/${activity.sqid}` : `/notes/${activity.sqid}`
+  // Dynamic sqid segments live under a static /ref/ prefix so a short sqid
+  // (e.g. "new") can never collide with a static route segment (issue #58).
+  return activity.type === 'task' ? `/tasks/ref/${activity.sqid}` : `/notes/ref/${activity.sqid}`
 }
 
 /** Server-side feed summaries are empty for notes without a category. */
@@ -271,7 +273,7 @@ export function activitySummary(activity: { type: string, summary: string }): st
 
 /** Client profile page. */
 export function clientUrl(sqid: string): string {
-  return `/clients/${sqid}`
+  return `/clients/ref/${sqid}`
 }
 
 /** Project profile page. */

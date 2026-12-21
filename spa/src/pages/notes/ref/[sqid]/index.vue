@@ -17,7 +17,7 @@ import {
 import { renderMarkdown } from '~/lib/markdown'
 import { useProjectsStore } from '~/stores/projects'
 
-const route = useRoute('/notes/[sqid]/')
+const route = useRoute('/notes/ref/[sqid]/')
 const router = useRouter()
 
 const { data: note, loading, error } = useDetail(async () => {
@@ -58,7 +58,7 @@ const showHistory = ref(false)
       >
         Word Document
       </el-button>
-      <el-button @click="router.push(`/notes/${route.params.sqid}/edit`)">
+      <el-button @click="router.push(`/notes/ref/${route.params.sqid}/edit`)">
         Edit
       </el-button>
       <!-- Icon-only keeps the header row within phone widths. -->
@@ -148,7 +148,7 @@ const showHistory = ref(false)
 
       <el-descriptions :column="1" border>
         <el-descriptions-item label="Ref">
-          <RouterLink :to="`/tasks/${note.task_record.sqid}`">
+          <RouterLink :to="`/tasks/ref/${note.task_record.sqid}`">
             {{ note.task_record.sqid }}
           </RouterLink>
         </el-descriptions-item>

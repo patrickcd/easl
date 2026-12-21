@@ -44,19 +44,22 @@ the client redirects to `/login/?next=…` automatically.
 | :------------------ | :----------------------------------------------------------------- |
 | `/`                 | Activity stream (merged task/note feed with search & filters)      |
 | `/dashboard`        | Monitoring dashboard (full-width: KPIs, charts, contracts matrix)  |
-| `/notes/new`        | Case note setup (stage 1: project, clients, linked task)           |
-| `/notes/:sqid`      | Case note detail (markdown render, attachments, docx export)       |
-| `/notes/:sqid/edit` | Case note editor (stage 2, with content auto-save)                 |
-| `/tasks/new`        | Log Task form (project/client preselect via `?project_id`/`?sqid`) |
-| `/tasks/:sqid`      | Task record detail                                                 |
-| `/clients/:sqid`    | Client profile + recent activity                                   |
+| `/notes/new`            | Case note setup (stage 1: project, clients, linked task)           |
+| `/notes/ref/:sqid`      | Case note detail (markdown render, attachments, docx export)       |
+| `/notes/ref/:sqid/edit` | Case note editor (stage 2, with content auto-save)                 |
+| `/tasks/new`            | Log Task form (project/client preselect via `?project_id`/`?sqid`) |
+| `/tasks/ref/:sqid`      | Task record detail                                                 |
+| `/clients/ref/:sqid`    | Client profile + recent activity                                   |
 | `/projects/:id`     | Project profile + recent activity                                  |
 | `/contracts`        | Contract list                                                      |
 | `/contracts/:id`    | Contract profile + Word report download                            |
 | _(anything else)_   | 404 page — also bounces slash-less Django URLs to Django           |
 
 Entity ids in URLs are **sqids**, never numeric primary keys (projects and
-contracts are the exception: Django exposes their numeric id). Still
+contracts are the exception: Django exposes their numeric id). Every dynamic
+sqid segment sits under a static `/ref/` prefix (e.g. `/notes/ref/:sqid`) so a
+short sqid (`new`, `edit`, `ref`, …) can never collide with a static route
+segment (issue #58). Still
 Django-served: login/logout, the admin site, attachment downloads, and the
 SPA shell itself (every unmatched URL returns the SPA's index.html).
 

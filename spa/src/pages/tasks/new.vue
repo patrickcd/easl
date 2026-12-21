@@ -40,7 +40,7 @@ else {
 async function save(body: TaskRecordIn) {
   const { data: task } = await easlwebApiTasksCreateTask<true>({ body })
   ElMessage.success('Task saved')
-  void router.push(`/tasks/${task.sqid}`)
+  void router.push(`/tasks/ref/${task.sqid}`)
 }
 </script>
 
