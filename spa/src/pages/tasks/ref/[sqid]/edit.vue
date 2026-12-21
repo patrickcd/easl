@@ -7,7 +7,7 @@ import { easlwebApiTasksGetTask, easlwebApiTasksUpdateTask } from '~/client'
 import TaskForm from '~/components/tasks/TaskForm.vue'
 import { useDetail } from '~/composables/useDetail'
 
-const route = useRoute('/tasks/[sqid]/edit')
+const route = useRoute('/tasks/ref/[sqid]/edit')
 const router = useRouter()
 const taskSqid = route.params.sqid
 
@@ -30,7 +30,7 @@ const taskClients = computed(() =>
 async function save(body: TaskRecordIn) {
   await easlwebApiTasksUpdateTask<true>({ path: { task_id: taskSqid }, body })
   ElMessage.success('Task updated')
-  void router.push(`/tasks/${taskSqid}`)
+  void router.push(`/tasks/ref/${taskSqid}`)
 }
 </script>
 
@@ -38,7 +38,7 @@ async function save(body: TaskRecordIn) {
   <el-page-header
     :content="`Update Task ${taskSqid}`"
     class="mb-4"
-    @back="router.push(`/tasks/${taskSqid}`)"
+    @back="router.push(`/tasks/ref/${taskSqid}`)"
   />
 
   <el-alert v-if="error" type="error" :title="error" :closable="false" />
@@ -57,6 +57,6 @@ async function save(body: TaskRecordIn) {
     :clients="taskClients"
     submit-label="Save Changes"
     :save="save"
-    @cancel="router.push(`/tasks/${taskSqid}`)"
+    @cancel="router.push(`/tasks/ref/${taskSqid}`)"
   />
 </template>

@@ -45,9 +45,9 @@ declare module 'vue-router/auto-routes' {
       { all: ParamValue<false> },
       | never
     >,
-    '/clients/[sqid]': RouteRecordInfo<
-      '/clients/[sqid]',
-      '/clients/:sqid',
+    '/clients/ref/[sqid]': RouteRecordInfo<
+      '/clients/ref/[sqid]',
+      '/clients/ref/:sqid',
       { sqid: ParamValue<true> },
       { sqid: ParamValue<false> },
       | never
@@ -73,20 +73,6 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
-    '/notes/[sqid]/': RouteRecordInfo<
-      '/notes/[sqid]/',
-      '/notes/:sqid',
-      { sqid: ParamValue<true> },
-      { sqid: ParamValue<false> },
-      | never
-    >,
-    '/notes/[sqid]/edit': RouteRecordInfo<
-      '/notes/[sqid]/edit',
-      '/notes/:sqid/edit',
-      { sqid: ParamValue<true> },
-      { sqid: ParamValue<false> },
-      | never
-    >,
     '/notes/meeting': RouteRecordInfo<
       '/notes/meeting',
       '/notes/meeting',
@@ -101,6 +87,20 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/notes/ref/[sqid]/': RouteRecordInfo<
+      '/notes/ref/[sqid]/',
+      '/notes/ref/:sqid',
+      { sqid: ParamValue<true> },
+      { sqid: ParamValue<false> },
+      | never
+    >,
+    '/notes/ref/[sqid]/edit': RouteRecordInfo<
+      '/notes/ref/[sqid]/edit',
+      '/notes/ref/:sqid/edit',
+      { sqid: ParamValue<true> },
+      { sqid: ParamValue<false> },
+      | never
+    >,
     '/projects/[id]': RouteRecordInfo<
       '/projects/[id]',
       '/projects/:id',
@@ -108,25 +108,25 @@ declare module 'vue-router/auto-routes' {
       { id: ParamValue<false> },
       | never
     >,
-    '/tasks/[sqid]/': RouteRecordInfo<
-      '/tasks/[sqid]/',
-      '/tasks/:sqid',
-      { sqid: ParamValue<true> },
-      { sqid: ParamValue<false> },
-      | never
-    >,
-    '/tasks/[sqid]/edit': RouteRecordInfo<
-      '/tasks/[sqid]/edit',
-      '/tasks/:sqid/edit',
-      { sqid: ParamValue<true> },
-      { sqid: ParamValue<false> },
-      | never
-    >,
     '/tasks/new': RouteRecordInfo<
       '/tasks/new',
       '/tasks/new',
       Record<never, never>,
       Record<never, never>,
+      | never
+    >,
+    '/tasks/ref/[sqid]/': RouteRecordInfo<
+      '/tasks/ref/[sqid]/',
+      '/tasks/ref/:sqid',
+      { sqid: ParamValue<true> },
+      { sqid: ParamValue<false> },
+      | never
+    >,
+    '/tasks/ref/[sqid]/edit': RouteRecordInfo<
+      '/tasks/ref/[sqid]/edit',
+      '/tasks/ref/:sqid/edit',
+      { sqid: ParamValue<true> },
+      { sqid: ParamValue<false> },
       | never
     >,
   }
@@ -158,9 +158,9 @@ declare module 'vue-router/auto-routes' {
       pathParamNames:
         | 'all'
     }
-    'src/pages/clients/[sqid].vue': {
+    'src/pages/clients/ref/[sqid].vue': {
       routes:
-        | '/clients/[sqid]'
+        | '/clients/ref/[sqid]'
       views:
         | never
       pathParamNames:
@@ -190,22 +190,6 @@ declare module 'vue-router/auto-routes' {
       pathParamNames:
         | never
     }
-    'src/pages/notes/[sqid]/index.vue': {
-      routes:
-        | '/notes/[sqid]/'
-      views:
-        | never
-      pathParamNames:
-        | never
-    }
-    'src/pages/notes/[sqid]/edit.vue': {
-      routes:
-        | '/notes/[sqid]/edit'
-      views:
-        | never
-      pathParamNames:
-        | never
-    }
     'src/pages/notes/meeting.vue': {
       routes:
         | '/notes/meeting'
@@ -222,6 +206,22 @@ declare module 'vue-router/auto-routes' {
       pathParamNames:
         | never
     }
+    'src/pages/notes/ref/[sqid]/index.vue': {
+      routes:
+        | '/notes/ref/[sqid]/'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/notes/ref/[sqid]/edit.vue': {
+      routes:
+        | '/notes/ref/[sqid]/edit'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
     'src/pages/projects/[id].vue': {
       routes:
         | '/projects/[id]'
@@ -230,25 +230,25 @@ declare module 'vue-router/auto-routes' {
       pathParamNames:
         | 'id'
     }
-    'src/pages/tasks/[sqid]/index.vue': {
-      routes:
-        | '/tasks/[sqid]/'
-      views:
-        | never
-      pathParamNames:
-        | never
-    }
-    'src/pages/tasks/[sqid]/edit.vue': {
-      routes:
-        | '/tasks/[sqid]/edit'
-      views:
-        | never
-      pathParamNames:
-        | never
-    }
     'src/pages/tasks/new.vue': {
       routes:
         | '/tasks/new'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/tasks/ref/[sqid]/index.vue': {
+      routes:
+        | '/tasks/ref/[sqid]/'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/tasks/ref/[sqid]/edit.vue': {
+      routes:
+        | '/tasks/ref/[sqid]/edit'
       views:
         | never
       pathParamNames:

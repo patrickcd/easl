@@ -9,7 +9,7 @@ import { useProjectsStore } from '~/stores/projects'
 
 /**
  * Shared create/edit form for task records (used by /tasks/new and
- * /tasks/[sqid]/edit). Owns the field state, validation, submit mechanics
+ * /tasks/ref/[sqid]/edit). Owns the field state, validation, submit mechanics
  * and mobile-friendly styling; the embedding page supplies the initial
  * values, the preselected clients and the actual save (create vs update).
  */

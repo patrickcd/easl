@@ -57,7 +57,7 @@ async function submit() {
         content: '',
       },
     })
-    void router.push(`/notes/${note.sqid}/edit`)
+    void router.push(`/notes/ref/${note.sqid}/edit`)
   }
   catch (err) {
     submitError.value = extractErrorMessage(err)

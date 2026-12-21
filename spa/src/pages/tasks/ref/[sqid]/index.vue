@@ -14,7 +14,7 @@ import {
 import { useProjectsStore } from '~/stores/projects'
 import { useUserStore } from '~/stores/user'
 
-const route = useRoute('/tasks/[sqid]/')
+const route = useRoute('/tasks/ref/[sqid]/')
 const router = useRouter()
 
 const { data: task, loading, error } = useDetail(async () => {
@@ -49,7 +49,7 @@ const projectInfo = computed(() =>
       </span>
     </template>
     <template #extra>
-      <el-button v-if="canEdit" @click="router.push(`/tasks/${route.params.sqid}/edit`)">
+      <el-button v-if="canEdit" @click="router.push(`/tasks/ref/${route.params.sqid}/edit`)">
         Edit
       </el-button>
     </template>
