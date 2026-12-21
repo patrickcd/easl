@@ -396,7 +396,6 @@ def test_generate_document_with_task_record(task_record, user, project):
         project=project,
         author=user,
         task_record=task_record,
-        category=CaseNote.NoteCategory.GENERAL,
         content="Test content",
     )
     buf = generate_casenote_document(cn)
@@ -439,7 +438,6 @@ def test_generate_document_empty_content():
     )
     cn = CaseNote.objects.create(
         author=user,
-        category=CaseNote.NoteCategory.GENERAL,
         content="",
     )
 

@@ -9,7 +9,6 @@ import {
   formatBytes,
   formatDateTime,
   interactionTypeLabel,
-  noteCategoryLabel,
   projectUrl,
   sessionLabel,
   taskTypeLabel,
@@ -89,11 +88,6 @@ const showHistory = ref(false)
       </el-descriptions-item>
       <el-descriptions-item label="Ref">
         {{ note.sqid }}
-      </el-descriptions-item>
-      <el-descriptions-item label="Category">
-        <el-tag type="warning" size="small">
-          {{ noteCategoryLabel(note.category) }}
-        </el-tag>
       </el-descriptions-item>
     </el-descriptions>
 

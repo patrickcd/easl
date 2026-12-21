@@ -322,8 +322,8 @@ class TaskRecordAdmin(AuditlogHistoryAdminMixin, admin.ModelAdmin):
 @admin.register(CaseNote)
 class CaseNoteAdmin(AuditlogHistoryAdminMixin, admin.ModelAdmin):
     show_auditlog_history_link = True
-    list_display = ("timestamp", "client_list", "project", "author", "category")
-    list_filter = ("category", "timestamp", "project")
+    list_display = ("timestamp", "client_list", "project", "author")
+    list_filter = ("timestamp", "project")
     search_fields = (
         "sqid__exact",
         "content",

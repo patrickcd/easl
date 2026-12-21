@@ -231,11 +231,6 @@ class CaseNote(models.Model):
         alphabet=shuffle_alphabet(seed="easl-note-salt"),
     )
 
-    class NoteCategory(models.TextChoices):
-        CLINICAL = "CLINICAL", "Clinical / Psychiatric"
-        HOUSING = "HOUSING", "Housing"
-        GENERAL = "GENERAL", "General Social Care"
-
     project = models.ForeignKey(
         Project,
         on_delete=models.CASCADE,
@@ -260,7 +255,6 @@ class CaseNote(models.Model):
     )
 
     timestamp = models.DateTimeField(auto_now_add=True)
-    category = models.CharField(max_length=20, choices=NoteCategory.choices)
     content = models.TextField()
 
     # Collaborative editing fields
@@ -333,7 +327,7 @@ class CaseNoteAttachment(models.Model):
 # produces a history entry.
 auditlog.register(
     CaseNote,
-    include_fields=["author", "category", "content", "project", "task_record"],
+    include_fields=["author", "content", "project", "task_record"],
     m2m_fields=["clients", "contributors"],
 )
 auditlog.register(CaseNoteAttachment)
@@ -373,8 +367,7 @@ def _note_update_is_substantive(instance) -> bool:
     if old is None:
         return True
     return (
-        old.category != instance.category
-        or old.author_id != instance.author_id
+        old.author_id != instance.author_id
         or old.project_id != instance.project_id
         or old.task_record_id != instance.task_record_id
         or old.content.strip() != instance.content.strip()

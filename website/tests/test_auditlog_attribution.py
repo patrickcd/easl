@@ -19,7 +19,7 @@ API = "/api/case-notes/"
 
 
 def _post_note(client, **extra):
-    payload = {"category": "GENERAL", "content": "Logged with attribution"}
+    payload = {"content": "Logged with attribution"}
     return client.post(
         API,
         data=json.dumps(payload),

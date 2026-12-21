@@ -59,7 +59,6 @@ def test_creation_entry_lists_initial_values(user, project, case_note):
     assert len(created) == 1
 
     changes = {c["field"]: c for c in created[0]["changes"]}
-    assert changes["Category"]["new"] == "Clinical / Psychiatric"
     assert changes["Content"]["new"].startswith("# Assessment")
     assert changes["Project"]["new"] == "Street Outreach Service"
     assert changes["Author"]["new"] == str(user)
@@ -274,7 +273,6 @@ def test_m2m_add_and_remove_logged(user, case_note):
         user,
         case_note.sqid,
         {
-            "category": "GENERAL",
             "content": case_note.content,
             "client_ids": [jane.id],
         },

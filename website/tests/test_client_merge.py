@@ -78,7 +78,6 @@ def test_merge_moves_related_records_to_survivor(project, user, admin_user, boro
 
     note = CaseNote.objects.create(
         author=user,
-        category=CaseNote.NoteCategory.GENERAL,
         content="Merged note",
     )
     note.clients.add(duplicate)
@@ -180,7 +179,6 @@ def test_merge_logs_client_changes_in_auditlog(admin_user, user, project):
     duplicate_sqid = duplicate.sqid
     note = CaseNote.objects.create(
         author=user,
-        category=CaseNote.NoteCategory.GENERAL,
         content="Note linked to the duplicate",
     )
     note.clients.add(duplicate)
@@ -388,7 +386,6 @@ def _merged_pair(admin_user):
     duplicate = Client.objects.create(alias="Beta")
     note = CaseNote.objects.create(
         author=admin_user,
-        category=CaseNote.NoteCategory.GENERAL,
         content="Note linked to the duplicate",
     )
     note.clients.add(duplicate)

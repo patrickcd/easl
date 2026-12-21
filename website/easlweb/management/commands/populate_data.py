@@ -317,7 +317,6 @@ class Command(BaseCommand):
     def _create_case_notes(
         self, fake, task_records, clients, users, projects, standalone_count=40
     ):
-        note_categories = [n[0] for n in CaseNote.NoteCategory.choices]
         linked_count = 0
         now = timezone.now()
 
@@ -334,7 +333,6 @@ class Command(BaseCommand):
                     project=tr.project,
                     author=tr.staff,
                     task_record=tr,
-                    category=random.choice(note_categories),
                     content=fake.paragraph(nb_sentences=5),
                 )
                 self._backdate_timestamp(
@@ -358,7 +356,6 @@ class Command(BaseCommand):
                 project=random.choice(projects),
                 author=random.choice(users),
                 task_record=None,
-                category=random.choice(note_categories),
                 content=fake.paragraph(nb_sentences=5),
             )
             self._backdate_timestamp(

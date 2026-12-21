@@ -167,7 +167,6 @@ def case_note(user, project, client):
     cn = CaseNote.objects.create(
         project=project,
         author=user,
-        category=CaseNote.NoteCategory.CLINICAL,
         content='# Assessment\n\nThe patient presented with **anxiety** and *depressive symptoms*.\n\n- Session 1: Initial intake\n- Session 2: CBT\n\n> "I feel much better now."\n\n1. First step\n2. Second step',
     )
     cn.clients.add(client)

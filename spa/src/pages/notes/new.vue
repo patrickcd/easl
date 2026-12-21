@@ -6,7 +6,7 @@ import { useRouter } from 'vue-router'
 import { easlwebApiNotesCreateNote, easlwebApiTasksListTasks } from '~/client'
 import ClientPicker from '~/components/clients/ClientPicker.vue'
 import { useDetail } from '~/composables/useDetail'
-import { formatDateTime, NOTE_CATEGORIES, taskTypeLabel } from '~/lib/activity'
+import { formatDateTime, taskTypeLabel } from '~/lib/activity'
 import { extractErrorMessage } from '~/lib/api'
 import { useProjectsStore } from '~/stores/projects'
 
@@ -26,12 +26,9 @@ const formRef = ref<FormInstance>()
 const form = reactive({
   projectId: null as number | null,
   taskRecordId: null as number | null,
-  category: '',
 })
 
-const rules: FormRules = {
-  category: [{ required: true, message: 'Please choose a category', trigger: 'change' }],
-}
+const rules: FormRules = {}
 const clientIds = ref<number[]>([])
 const submitting = ref(false)
 const submitError = ref('')
@@ -53,7 +50,6 @@ async function submit() {
         project_id: form.projectId,
         client_ids: clientIds.value,
         task_record_id: form.taskRecordId,
-        category: form.category,
         content: '',
       },
     })
@@ -98,17 +94,6 @@ async function submit() {
 
       <el-form-item label="Clients">
         <ClientPicker v-model="clientIds" />
-      </el-form-item>
-
-      <el-form-item label="Category" prop="category">
-        <el-select v-model="form.category" placeholder="Choose a category">
-          <el-option
-            v-for="category in NOTE_CATEGORIES"
-            :key="category.value"
-            :label="category.label"
-            :value="category.value"
-          />
-        </el-select>
       </el-form-item>
 
       <el-form-item label="Linked Task">

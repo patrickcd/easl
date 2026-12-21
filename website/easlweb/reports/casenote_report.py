@@ -423,7 +423,6 @@ def generate_casenote_document(case_note: CaseNote) -> BytesIO:
     # --- Collect extended metadata ---
     metadata = [
         ("Note ID", case_note.sqid),
-        ("Category", case_note.get_category_display()),
     ]
 
     clients = case_note.clients.all()
