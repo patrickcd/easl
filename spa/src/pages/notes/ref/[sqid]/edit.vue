@@ -1,191 +1,116 @@
 <script setup lang="ts">
-import type { FormRules, TabPaneName } from 'element-plus'
-import { useDebounceFn, useTimeAgo } from '@vueuse/core'
-import { storeToRefs } from 'pinia'
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import type { ComponentPublicInstance } from 'vue'
+import type { ClientEntry } from '~/composables/useSessionNotes'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
-import { easlwebApiNotesGetNote, easlwebApiNotesUpdateNote, easlwebApiNotesUpdateNoteContent, easlwebApiTasksListTasks } from '~/client'
+import { easlwebApiTasksListTasks } from '~/client'
 import ClientPicker from '~/components/clients/ClientPicker.vue'
+import EditableNoteField from '~/components/notes/EditableNoteField.vue'
 import { useDetail } from '~/composables/useDetail'
-import { formatDateTime, NOTE_CATEGORIES, taskTypeLabel } from '~/lib/activity'
-import { extractErrorMessage } from '~/lib/api'
-import { renderMarkdown } from '~/lib/markdown'
-import { useProjectsStore } from '~/stores/projects'
+import { useSessionNotes } from '~/composables/useSessionNotes'
+import { formatDateTime, NOTE_CATEGORIES, projectUrl, taskTypeLabel } from '~/lib/activity'
+
+/**
+ * Client-focussed session note editor (issue #59): a high-density,
+ * single-column editable structured document. The session header (meta row
+ * + client pill scroll nav) sticks to the top of the viewport while the
+ * global navigation scrolls away naturally; each client is a compact
+ * margin-header row with click-to-edit markdown.
+ */
 
 const route = useRoute('/notes/ref/[sqid]/edit')
 const router = useRouter()
 const noteSqid = route.params.sqid
 
-// Project options come from the shared, session-cached store.
-const projectsStore = useProjectsStore()
-const { projects } = storeToRefs(projectsStore)
-void projectsStore.fetchProjects()
+const {
+  loading,
+  error,
+  sessionMeta,
+  generalContent,
+  clientEntries,
+  hasUnsavedChanges,
+  saveStatus,
+  saveError,
+  save,
+  applyClientNames,
+  setClients,
+} = useSessionNotes(noteSqid)
 
-// Linked task options: the user's own recent tasks, like the Django form.
+// Linked task options for the Details popover: the user's own recent tasks.
 const { data: myTasks, loading: tasksLoading } = useDetail(async () =>
   (await easlwebApiTasksListTasks<true>({ query: { mine: true, limit: 20 } })).data,
 )
 
-const { data: note, loading, error } = useDetail(async () => {
-  const result = await easlwebApiNotesGetNote<true>({
-    path: { note_id: noteSqid },
-  })
-  return result.data
+// --- Client pills & scroll nav -------------------------------------------
+
+/** Which note is being edited (client id) — dark pill highlight. */
+const activeId = ref<number | null>(null)
+
+const clientIds = computed({
+  get: () => clientEntries.value.map(entry => entry.clientId),
+  set: ids => setClients(ids),
 })
 
-const form = reactive({
-  projectId: null as number | null,
-  taskRecordId: null as number | null,
-  category: '',
-  content: '',
-})
-const clientIds = ref<number[]>([])
-const clientNames = ref<Record<number, string>>({})
-const initialClients = ref<Array<{ id: number, display_name: string }>>([])
-const hydrated = ref(false)
+const initialClients = computed(() =>
+  clientEntries.value.map(entry => ({ id: entry.clientId, display_name: entry.label })),
+)
 
-const AUTO_SAVE_MS = 2000
-const saveStatus = ref<'' | 'saving' | 'saved' | 'error'>('')
-const lastSavedAt = ref(new Date())
-const lastSavedAgo = useTimeAgo(lastSavedAt)
+function onClientsNamed(clients: Array<{ id: number, display_name: string }>) {
+  applyClientNames(Object.fromEntries(clients.map(client => [client.id, client.display_name])))
+}
 
-function snapshot() {
-  return {
-    project_id: form.projectId,
-    task_record_id: form.taskRecordId,
-    category: form.category,
-    content: form.content,
-    client_ids: [...clientIds.value],
+// Programmatic handles for each client row's editable field, so a pill
+// click can scroll to the row and immediately enter edit mode.
+type EditableNoteFieldInstance = ComponentPublicInstance & { beginEdit: () => Promise<void> }
+const noteFields = new Map<number, EditableNoteFieldInstance>()
+
+function setFieldRef(clientId: number) {
+  return (el: Element | ComponentPublicInstance | null): void => {
+    if (el && '$el' in el)
+      noteFields.set(clientId, el as EditableNoteFieldInstance)
+    else
+      noteFields.delete(clientId)
   }
 }
 
-const lastSaved = ref<ReturnType<typeof snapshot> | null>(null)
-
-watch(note, (loaded) => {
-  if (!loaded)
-    return
-  form.projectId = loaded.project?.id ?? null
-  form.taskRecordId = loaded.task_record?.id ?? null
-  form.category = loaded.category
-  form.content = loaded.content
-  clientIds.value = (loaded.clients ?? []).map(client => client.id)
-  clientNames.value = Object.fromEntries(
-    (loaded.clients ?? []).map(client => [client.id, client.display_name]),
-  )
-  initialClients.value = (loaded.clients ?? []).map(client => ({
-    id: client.id,
-    display_name: client.display_name,
-  }))
-  lastSaved.value = snapshot()
-  hydrated.value = true
-}, { once: true })
-
-const rules: FormRules = {
-  category: [{ required: true, message: 'Please choose a category', trigger: 'change' }],
-  content: [{ required: true, message: 'Content is required', trigger: 'blur' }],
+function focusEntry(entry: ClientEntry): void {
+  activeId.value = entry.clientId
+  document.getElementById(`client-${entry.clientId}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  void noteFields.get(entry.clientId)?.beginEdit()
 }
 
-function sameIds(a: number[], b: number[]) {
-  return a.length === b.length && b.every(id => a.includes(id))
+function onEditEnd(): void {
+  activeId.value = null
+  void save()
 }
 
-function sameDetails(a: ReturnType<typeof snapshot>, b: ReturnType<typeof snapshot>) {
-  return a.project_id === b.project_id
-    && a.task_record_id === b.task_record_id
-    && a.category === b.category
-    && sameIds(a.client_ids, b.client_ids)
-}
+// --- Sticky header measurement -------------------------------------------
+// Rows carry a scroll-margin-top so a jumped-to row is never obscured by
+// the sticky session header, whatever height it currently wraps to.
 
-const hasUnsavedChanges = computed(() => {
-  const saved = lastSaved.value
-  return !!saved && (form.content !== saved.content || !sameDetails(snapshot(), saved))
-})
-const saveError = ref('')
-let saveInFlight: Promise<boolean> | null = null
+const headerEl = ref<HTMLElement>()
+const headerHeight = ref(0)
+let headerObserver: ResizeObserver | undefined
 
-function persistChanges(keepalive = false): Promise<boolean> {
-  if (saveInFlight)
-    return saveInFlight
-  saveInFlight = (async () => {
-    while (hasUnsavedChanges.value && lastSaved.value) {
-      const current = snapshot()
-      saveStatus.value = 'saving'
-      saveError.value = ''
-      try {
-        if (sameDetails(current, lastSaved.value)) {
-          await easlwebApiNotesUpdateNoteContent<true>({
-            path: { note_id: noteSqid },
-            body: { content: current.content },
-            keepalive,
-            throwOnError: true,
-          })
-        }
-        else {
-          await easlwebApiNotesUpdateNote<true>({
-            path: { note_id: noteSqid },
-            body: current,
-            keepalive,
-            throwOnError: true,
-          })
-        }
-        lastSaved.value = current
-        lastSavedAt.value = new Date()
-        saveStatus.value = 'saved'
-      }
-      catch (err) {
-        saveStatus.value = 'error'
-        saveError.value = extractErrorMessage(err)
-        return false
-      }
-    }
-    return true
-  })().finally(() => {
-    saveInFlight = null
+onMounted(() => {
+  headerObserver = new ResizeObserver(() => {
+    headerHeight.value = headerEl.value?.offsetHeight ?? 0
   })
-  return saveInFlight
-}
-
-const saveChanges = useDebounceFn(persistChanges, AUTO_SAVE_MS)
-
-watch([() => form.projectId, () => form.taskRecordId, () => form.category, () => form.content, clientIds], () => {
-  if (hydrated.value && hasUnsavedChanges.value)
-    void saveChanges()
-}, { deep: true })
-
-const previewContent = computed(() => renderMarkdown(form.content))
-
-// Read-only context shown above the editor: these fields identify the note
-// and must stay visible even when the Details controls are collapsed.
-// Computed from live form state so it reflects unsaved Project/Clients edits
-// made in the Details section (picked clients are named via ClientPicker's
-// `named` event, which also covers quick-created clients).
-function onClientsNamed(clients: Array<{ id: number, display_name: string }>) {
-  for (const client of clients)
-    clientNames.value[client.id] = client.display_name
-}
-
-const contextClients = computed(() =>
-  clientIds.value.map(id => clientNames.value[id] ?? `Client #${id}`).join(', ') || '—',
-)
-const contextProject = computed(() => {
-  if (form.projectId == null)
-    return '—'
-  // The loaded note always names its own project; the store covers others.
-  if (form.projectId === note.value?.project?.id)
-    return note.value.project?.name ?? '—'
-  return projects.value.find(project => project.id === form.projectId)?.name ?? '—'
+  if (headerEl.value)
+    headerObserver.observe(headerEl.value)
 })
 
-function onTabChange(name: TabPaneName) {
-  if (name === 'preview')
-    void persistChanges()
-}
+onBeforeUnmount(() => headerObserver?.disconnect())
 
-onBeforeRouteLeave(async () => await persistChanges())
+const exportUrl = computed(() => `/api/case-notes/${noteSqid}/export/`)
+
+// --- Saving on exit --------------------------------------------------------
+
+onBeforeRouteLeave(async () => await save())
 
 function onBeforeUnload(event: BeforeUnloadEvent) {
-  if (hasUnsavedChanges.value || saveInFlight) {
-    void persistChanges(true)
+  if (hasUnsavedChanges.value) {
+    void save(true)
     event.preventDefault()
     event.returnValue = ''
   }
@@ -193,166 +118,223 @@ function onBeforeUnload(event: BeforeUnloadEvent) {
 
 onMounted(() => window.addEventListener('beforeunload', onBeforeUnload))
 onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload))
+
+// Keep the client picker's label source of truth in sync with loaded
+// clients even if the picker's own `named` event has not fired yet.
+watch(initialClients, (clients) => {
+  applyClientNames(Object.fromEntries(clients.map(client => [client.id, client.display_name])))
+})
 </script>
 
 <template>
-  <el-page-header
-    :content="`Update Case Note ${noteSqid}`"
-    class="mb-4"
-    @back="router.push(`/notes/ref/${noteSqid}`)"
-  />
-
   <el-alert v-if="error" type="error" :title="error" :closable="false" />
-  <el-skeleton v-else-if="loading" :rows="6" animated />
+  <el-skeleton v-else-if="loading" :rows="8" animated />
 
-  <el-form
-    v-else-if="note"
-    label-position="top"
-    :model="form"
-    :rules="rules"
-    @submit.prevent
-  >
-    <el-descriptions :column="2" border size="small" class="mb-4">
-      <el-descriptions-item label="Project">
-        {{ contextProject }}
-      </el-descriptions-item>
-      <el-descriptions-item label="Clients">
-        {{ contextClients }}
-      </el-descriptions-item>
-    </el-descriptions>
+  <div v-else>
+    <!-- Sticky session header: meta row + client pill scroll nav. The
+         global navigation above scrolls out of view naturally. -->
+    <div
+      ref="headerEl"
+      class="sticky top-0 z-10 border-b border-[var(--ep-border-color-light)] bg-[var(--ep-bg-color)] px-2 pb-2 pt-3 -mx-2 md:px-4 md:-mx-4"
+    >
+      <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <el-button
+          link
+          size="small"
+          aria-label="Back to note"
+          title="Back to note"
+          @click="router.push(`/notes/ref/${noteSqid}`)"
+        >
+          <AppIcon name="ArrowLeft" />
+        </el-button>
 
-    <h3>
-      Content
-      <el-popover placement="right" width="360" trigger="click">
-        <template #reference>
-          <el-button link aria-label="Formatting tips" title="Formatting tips">
-            <AppIcon name="QuestionFilled" />
-          </el-button>
-        </template>
-        <p class="m-0">
-          <strong>Writing tips</strong>
-        </p>
-        <p class="m-0">
-          Notes support some simple formatting. Type:
-        </p>
-        <ul class="mb-1 mt-1 pl-4">
-          <li><code># My heading</code> — a large heading</li>
-          <li><code>## My section</code> — a smaller heading</li>
-          <li><code>**important**</code> — <strong>important</strong></li>
-          <li><code>*noted*</code> — <em>noted</em></li>
-          <li><code>- point one</code> — bullet lists</li>
-          <li><code>1. first</code> — numbered lists</li>
-        </ul>
+        <RouterLink
+          v-if="sessionMeta.projectId != null"
+          :to="projectUrl(sessionMeta.projectId)"
+          class="text-base font-semibold"
+        >
+          {{ sessionMeta.projectName }}
+        </RouterLink>
+        <span v-else class="text-base font-semibold">Session note</span>
+
         <el-text size="small" type="info">
-          Leave a blank line between paragraphs. Anything else is kept as
-          plain text in the Word export.
+          {{ formatDateTime(sessionMeta.timestamp) }}
         </el-text>
-      </el-popover>
-    </h3>
 
-    <el-form-item prop="content">
-      <el-tabs style="width: 100%" default-value="edit" @tab-change="onTabChange">
-        <el-tab-pane label="Edit" name="edit">
-          <!-- Pale warm background makes the note text read as user-contributed -->
-          <el-input
-            v-model="form.content"
-            type="textarea"
-            :autosize="{ minRows: 10, maxRows: 40 }"
-            style="--ep-input-bg-color: var(--ep-color-warning-light-9)"
-          />
-        </el-tab-pane>
-        <el-tab-pane label="Preview" name="preview">
-          <!-- Content is sanitized markdown (see lib/markdown.ts). Rendered
-               exactly like the detail page, warm background to match. -->
-          <!-- eslint-disable vue/no-v-html -->
-          <div
-            v-if="previewContent"
-            style="min-height: 14rem; padding: 0.5rem 1rem; border-radius: 4px; background-color: var(--ep-color-warning-light-9)"
-            v-html="previewContent"
-          />
-          <!-- eslint-enable vue/no-v-html -->
-          <el-text v-else type="info">
-            (no content)
+        <el-text v-if="saveStatus === 'saving'" size="small" type="info">
+          Saving…
+        </el-text>
+        <el-text v-else-if="saveStatus === 'error'" size="small" type="danger">
+          Save failed: {{ saveError }}
+        </el-text>
+        <el-text v-else-if="hasUnsavedChanges" size="small" type="info">
+          Unsaved changes…
+        </el-text>
+        <el-text v-else size="small" type="info">
+          All changes saved
+        </el-text>
+
+        <div class="flex-grow" />
+
+        <!-- Formatting help lives here once, not per client. -->
+        <el-popover placement="bottom-end" width="360" trigger="click">
+          <template #reference>
+            <el-button link size="small" aria-label="Formatting tips" title="Formatting tips">
+              <AppIcon name="QuestionFilled" />
+            </el-button>
+          </template>
+          <p class="m-0">
+            <strong>Writing tips</strong>
+          </p>
+          <p class="m-0">
+            Notes support some simple formatting. Type:
+          </p>
+          <ul class="mb-1 mt-1 pl-4">
+            <li><code># My heading</code> — a large heading</li>
+            <li><code>## My section</code> — a smaller heading</li>
+            <li><code>**important**</code> — <strong>important</strong></li>
+            <li><code>*noted*</code> — <em>noted</em></li>
+            <li><code>- point one</code> — bullet lists</li>
+            <li><code>1. first</code> — numbered lists</li>
+          </ul>
+          <el-text size="small" type="info">
+            Leave a blank line between paragraphs. Anything else is kept as
+            plain text in the Word export.
           </el-text>
-        </el-tab-pane>
-      </el-tabs>
-    </el-form-item>
+        </el-popover>
 
-    <el-text v-if="saveStatus === 'saving'" size="small" type="info">
-      Saving…
-    </el-text>
-    <el-text v-else-if="saveStatus === 'saved' && !hasUnsavedChanges" size="small" type="info">
-      Last saved {{ lastSavedAgo }}
-    </el-text>
-    <el-alert
-      v-if="saveStatus === 'error'"
-      type="error"
-      :title="`Could not save changes: ${saveError}`"
-      :closable="false"
-    />
-
-    <el-collapse class="mt-4">
-      <el-collapse-item name="details">
-        <template #title>
-          <h3 class="m-0">
-            Details
-          </h3>
-        </template>
-
-        <el-form-item label="Project">
-          <el-select
-            v-model="form.projectId"
-            placeholder="No project"
-            clearable
-            filterable
-            class="w-full"
-          >
-            <el-option
-              v-for="project in projects"
-              :key="project.id"
-              :label="project.name"
-              :value="project.id"
-            />
-          </el-select>
-        </el-form-item>
-
-        <el-form-item label="Clients">
+        <el-popover placement="bottom-end" width="360" trigger="click">
+          <template #reference>
+            <el-button link size="small">
+              <AppIcon name="User" class="mr-1" />
+              Clients ({{ clientEntries.length }})
+            </el-button>
+          </template>
           <ClientPicker
             v-model="clientIds"
             :initial-clients="initialClients"
             @named="onClientsNamed"
           />
-        </el-form-item>
+        </el-popover>
 
-        <el-form-item label="Category" prop="category">
-          <el-select v-model="form.category" class="w-full">
-            <el-option
-              v-for="category in NOTE_CATEGORIES"
-              :key="category.value"
-              :label="category.label"
-              :value="category.value"
-            />
-          </el-select>
-        </el-form-item>
+        <el-popover placement="bottom-end" width="320" trigger="click">
+          <template #reference>
+            <el-button link size="small">
+              Details
+            </el-button>
+          </template>
+          <el-form label-position="top" size="small" @submit.prevent>
+            <el-form-item label="Category">
+              <el-select v-model="sessionMeta.category" class="w-full">
+                <el-option
+                  v-for="category in NOTE_CATEGORIES"
+                  :key="category.value"
+                  :label="category.label"
+                  :value="category.value"
+                />
+              </el-select>
+            </el-form-item>
+            <el-form-item label="Linked Task">
+              <el-select
+                v-model="sessionMeta.taskRecordId"
+                placeholder="No linked task"
+                clearable
+                filterable
+                :loading="tasksLoading"
+                class="w-full"
+              >
+                <el-option
+                  v-for="task in myTasks ?? []"
+                  :key="task.id"
+                  :label="`${taskTypeLabel(task.task_type)} — ${formatDateTime(task.date)}`"
+                  :value="task.id"
+                />
+              </el-select>
+            </el-form-item>
+          </el-form>
+        </el-popover>
+      </div>
 
-        <el-form-item label="Linked Task">
-          <el-select
-            v-model="form.taskRecordId"
-            placeholder="No linked task"
-            clearable
-            filterable
-            :loading="tasksLoading"
-            class="w-full"
+      <!-- Client scroll nav: notes written (green) vs untouched (grey),
+           active client highlighted dark. -->
+      <div class="mt-2 flex flex-wrap gap-1">
+        <el-tag
+          v-for="entry in clientEntries"
+          :key="entry.clientId"
+          size="small"
+          class="cursor-pointer"
+          :type="entry.content.trim() ? 'success' : 'info'"
+          :effect="entry.clientId === activeId ? 'dark' : 'plain'"
+          @click="focusEntry(entry)"
+        >
+          {{ entry.label }}
+        </el-tag>
+        <el-text v-if="!clientEntries.length" size="small" type="info">
+          No clients linked yet — use “Clients” above.
+        </el-text>
+      </div>
+    </div>
+
+    <!-- Editable document column, constrained to a comfortable width
+         inside the existing page shell. -->
+    <div class="mx-auto max-w-3xl">
+      <!-- General Session Notes: meeting-wide context; the legacy shared
+           blob hydrates here until per-client notes exist. -->
+      <section class="flex items-baseline gap-4 border-b border-[var(--ep-border-color-lighter)] py-2">
+        <div class="w-36 shrink-0 text-right">
+          <el-text size="small" type="info" class="font-semibold uppercase">
+            General Notes
+          </el-text>
+        </div>
+        <div class="min-w-0 flex-1">
+          <EditableNoteField
+            v-model="generalContent"
+            label="General session notes"
+            placeholder="Click to add session-wide notes…"
+            @edit-start="activeId = null"
+            @edit-end="onEditEnd"
+          />
+        </div>
+      </section>
+
+      <!-- One margin-header row per client in the session. -->
+      <section
+        v-for="entry in clientEntries"
+        :id="`client-${entry.clientId}`"
+        :key="entry.clientId"
+        :style="{ scrollMarginTop: `${headerHeight + 12}px` }"
+        class="flex items-baseline gap-4 border-b border-[var(--ep-border-color-lighter)] py-2"
+      >
+        <div class="w-36 shrink-0 text-right text-sm font-semibold leading-snug">
+          <span>{{ entry.label }}</span>
+          <!-- Per-client Word reports arrive with the ClientNote[] API;
+               the existing session export stands in for now. -->
+          <a
+            :href="exportUrl"
+            class="ml-1 inline-block align-middle opacity-40 hover:opacity-100"
+            :aria-label="`Download Word report for ${entry.label}`"
+            title="Download Word report"
           >
-            <el-option
-              v-for="task in myTasks ?? []"
-              :key="task.id"
-              :label="`${taskTypeLabel(task.task_type)} — ${formatDateTime(task.date)}`"
-              :value="task.id"
-            />
-          </el-select>
-        </el-form-item>
-      </el-collapse-item>
-    </el-collapse>
-  </el-form>
+            <AppIcon name="Download" :size="13" />
+          </a>
+          <div v-if="!entry.content.trim()">
+            <el-text size="small" type="info">
+              no notes yet
+            </el-text>
+          </div>
+        </div>
+
+        <div class="min-w-0 flex-1">
+          <EditableNoteField
+            :ref="setFieldRef(entry.clientId)"
+            :model-value="entry.content"
+            :label="entry.label"
+            @update:model-value="entry.content = $event"
+            @edit-start="activeId = entry.clientId"
+            @edit-end="onEditEnd"
+          />
+        </div>
+      </section>
+    </div>
+  </div>
 </template>
