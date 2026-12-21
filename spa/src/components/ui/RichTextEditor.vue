@@ -1,0 +1,282 @@
+<script setup lang="ts">
+// Minimal WYSIWYG rich text editor for note content (issue #64).
+//
+// The component's contract is a plain markdown string via v-model: the
+// backend keeps storing markdown in CaseNote.content, and both consumers
+// of that field (marked + DOMPurify in the spa, cmarkgfm in the Word
+// export) parse CommonMark — which is what tiptap-markdown emits. Staff
+// never see or type markdown syntax; the toolbar offers exactly the
+// constructs the Word export understands (headings, bold, italic,
+// lists, links).
+import type { Editor } from '@tiptap/core'
+import type { MarkdownStorage } from 'tiptap-markdown'
+import Link from '@tiptap/extension-link'
+import Placeholder from '@tiptap/extension-placeholder'
+import StarterKit from '@tiptap/starter-kit'
+import { EditorContent, useEditor } from '@tiptap/vue-3'
+import { Markdown } from 'tiptap-markdown'
+import { reactive, ref, watch } from 'vue'
+import AppIcon from '~/components/ui/AppIcon.vue'
+
+interface Props {
+  modelValue: string
+  placeholder?: string
+  /** Focus at the end of the content on mount (e.g. a freshly created note). */
+  autofocus?: boolean
+}
+
+const props = defineProps<Props>()
+const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
+
+function getMarkdown(ed: Editor): string {
+  return (ed.storage as { markdown?: MarkdownStorage }).markdown?.getMarkdown() ?? ''
+}
+
+const editor = useEditor({
+  content: props.modelValue,
+  autofocus: props.autofocus ? 'end' : false,
+  extensions: [
+    StarterKit.configure({
+      heading: { levels: [1, 2, 3] },
+    }),
+    Link.configure({
+      openOnClick: false,
+      autolink: true,
+      linkOnPaste: true,
+      defaultProtocol: 'https',
+    }),
+    Placeholder.configure({ placeholder: props.placeholder ?? '' }),
+    Markdown.configure({
+      // Raw HTML in the source is never interpreted — content stays in the
+      // markdown subset shared by the spa renderer and the Word export.
+      html: false,
+      linkify: true,
+      transformPastedText: true,
+    }),
+  ],
+  onUpdate: ({ editor: ed }) => emit('update:modelValue', getMarkdown(ed)),
+  onSelectionUpdate: refreshToolbar,
+  onTransaction: refreshToolbar,
+})
+
+// ---- v-model: sync inbound value into the editor -------------------------
+// The parent echoes back what this component emitted (autosave loop), so a
+// simple inequality check prevents needless cursor resets.
+watch(() => props.modelValue, (value) => {
+  const ed = editor.value
+  if (!ed)
+    return
+  if (value !== getMarkdown(ed))
+    ed.commands.setContent(value, false)
+})
+
+// ---- toolbar state -------------------------------------------------------
+const tb = reactive({
+  bold: false,
+  italic: false,
+  h1: false,
+  h2: false,
+  h3: false,
+  bulletList: false,
+  orderedList: false,
+  link: false,
+  canUndo: false,
+  canRedo: false,
+})
+
+function refreshToolbar() {
+  const ed = editor.value
+  if (!ed)
+    return
+  tb.bold = ed.isActive('bold')
+  tb.italic = ed.isActive('italic')
+  tb.h1 = ed.isActive('heading', { level: 1 })
+  tb.h2 = ed.isActive('heading', { level: 2 })
+  tb.h3 = ed.isActive('heading', { level: 3 })
+  tb.bulletList = ed.isActive('bulletList')
+  tb.orderedList = ed.isActive('orderedList')
+  tb.link = ed.isActive('link')
+  tb.canUndo = ed.can().undo()
+  tb.canRedo = ed.can().redo()
+}
+
+function run(fn: (ed: Editor) => void) {
+  if (editor.value)
+    fn(editor.value)
+}
+
+// ---- link popover --------------------------------------------------------
+const linkVisible = ref(false)
+const linkUrl = ref('')
+
+function onLinkPopoverShow() {
+  linkUrl.value = (editor.value?.getAttributes('link').href as string | undefined) ?? ''
+}
+
+function applyLink() {
+  const url = linkUrl.value.trim()
+  run((ed) => {
+    const chain = ed.chain().focus().extendMarkRange('link')
+    if (url)
+      chain.setLink({ href: url }).run()
+    else
+      chain.unsetLink().run()
+  })
+  linkVisible.value = false
+}
+
+function removeLink() {
+  run(ed => ed.chain().focus().extendMarkRange('link').unsetLink().run())
+  linkVisible.value = false
+}
+</script>
+
+<template>
+  <div class="rte">
+    <div v-if="editor" class="rte-toolbar">
+      <button type="button" class="rte-btn" :class="{ 'is-active': tb.bold }" title="Bold" aria-label="Bold" @click="run(ed => ed.chain().focus().toggleBold().run())">
+        <span class="rte-bold">B</span>
+      </button>
+      <button type="button" class="rte-btn" :class="{ 'is-active': tb.italic }" title="Italic" aria-label="Italic" @click="run(ed => ed.chain().focus().toggleItalic().run())">
+        <span class="rte-italic">I</span>
+      </button>
+      <button type="button" class="rte-btn" :class="{ 'is-active': tb.h1 }" title="Heading 1" aria-label="Heading 1" @click="run(ed => ed.chain().focus().toggleHeading({ level: 1 }).run())">
+        H1
+      </button>
+      <button type="button" class="rte-btn" :class="{ 'is-active': tb.h2 }" title="Heading 2" aria-label="Heading 2" @click="run(ed => ed.chain().focus().toggleHeading({ level: 2 }).run())">
+        H2
+      </button>
+      <button type="button" class="rte-btn" :class="{ 'is-active': tb.h3 }" title="Heading 3" aria-label="Heading 3" @click="run(ed => ed.chain().focus().toggleHeading({ level: 3 }).run())">
+        H3
+      </button>
+      <button type="button" class="rte-btn" :class="{ 'is-active': tb.bulletList }" title="Bulleted list" aria-label="Bulleted list" @click="run(ed => ed.chain().focus().toggleBulletList().run())">
+        • List
+      </button>
+      <button type="button" class="rte-btn" :class="{ 'is-active': tb.orderedList }" title="Numbered list" aria-label="Numbered list" @click="run(ed => ed.chain().focus().toggleOrderedList().run())">
+        1. List
+      </button>
+      <el-popover :width="300" trigger="click" @show="onLinkPopoverShow">
+        <template #reference>
+          <button type="button" class="rte-btn" :class="{ 'is-active': tb.link }" title="Link" aria-label="Link">
+            <AppIcon name="Link" />
+          </button>
+        </template>
+        <el-input
+          v-model="linkUrl"
+          size="small"
+          placeholder="https://…"
+          aria-label="Link URL"
+          @keyup.enter="applyLink"
+        />
+        <div class="rte-link-actions">
+          <el-button size="small" @click="removeLink">
+            Remove
+          </el-button>
+          <el-button size="small" type="primary" @click="applyLink">
+            Apply
+          </el-button>
+        </div>
+      </el-popover>
+      <span class="rte-spring" />
+      <button type="button" class="rte-btn" :disabled="!tb.canUndo" title="Undo" aria-label="Undo" @click="run(ed => ed.chain().focus().undo().run())">
+        <AppIcon name="RefreshLeft" />
+      </button>
+      <button type="button" class="rte-btn" :disabled="!tb.canRedo" title="Redo" aria-label="Redo" @click="run(ed => ed.chain().focus().redo().run())">
+        <AppIcon name="RefreshRight" />
+      </button>
+    </div>
+    <EditorContent :editor="editor" class="rte-body" />
+  </div>
+</template>
+
+<!-- Exception to the "Element Plus styling only" convention: a ProseMirror
+     contenteditable renders its own document nodes (h1/h2/p/ul/ol), which
+     cannot be reached with component props or inline styles. Kept to the
+     minimum needed for the editor internals. -->
+<style scoped>
+.rte {
+  width: 100%;
+  border: 1px solid var(--ep-border-color);
+  border-radius: var(--ep-border-radius-base);
+  background: var(--ep-input-bg-color, var(--ep-fill-color-blank));
+}
+
+.rte-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--ep-border-color);
+}
+
+.rte-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 28px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ep-text-color-regular);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.rte-btn:hover {
+  background: var(--ep-fill-color);
+  color: var(--ep-text-color-primary);
+}
+
+.rte-btn.is-active {
+  background: var(--ep-color-primary-light-9);
+  color: var(--ep-color-primary);
+}
+
+.rte-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+  background: transparent;
+}
+
+.rte-bold {
+  font-weight: 700;
+}
+
+.rte-italic {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-style: italic;
+}
+
+.rte-spring {
+  flex: 1;
+}
+
+.rte-link-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.rte-body :deep(.ProseMirror) {
+  outline: none;
+  min-height: 12rem;
+  padding: 8px 16px 16px;
+  font-size: 14px;
+  line-height: 1.7;
+  word-break: break-word;
+}
+
+/* Placeholder (from @tiptap/extension-placeholder) */
+.rte-body :deep(.ProseMirror p.is-editor-empty:first-child)::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--ep-text-color-placeholder);
+  pointer-events: none;
+}
+</style>
