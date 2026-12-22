@@ -2,20 +2,18 @@
 
 from datetime import date
 
-from django.db.models import F, Window
-from django.db.models.functions import Coalesce, RowNumber
+from django.db.models import Max
 from django.shortcuts import get_object_or_404
 from ninja import Router
 from ninja.errors import HttpError
 
-from easlweb.models import CaseNote, Project, Target, User
-from easlweb.services import _note_feed_summary
+from easlweb.models import Client, Project, Target, User
 
-from .schemas import NotePreviewOut, ProjectClientOut, ProjectOut, TargetProgressOut
+from .schemas import ProjectClientOut, ProjectOut, TargetProgressOut
 from .target_progress import target_progress_rows
 
-# Case notes shown per client on the project page's client list (issue #35).
-RECENT_NOTES_PER_CLIENT = 3
+# Clients listed on the project page's client grid (issue #72).
+CLIENTS_PER_PROJECT_PAGE = 12
 
 router = Router()
 
@@ -80,65 +78,32 @@ def get_project(request, project_id: int):
 
 @router.get("/{project_id}/clients/", response=list[ProjectClientOut])
 def project_clients(request, project_id: int):
-    """Clients with recent case notes in this project, most recent first.
+    """Clients with case notes in this project, newest note first.
 
-    Supports the staff navigation flow (issue #35): home -> project ->
-    client. Same visibility rule as get_project: external clinicians only
-    reach projects they are assigned to (404 otherwise, no information
-    leak). Notes are previewed, not returned in full — content stays
-    behind the note detail endpoint.
+    Powers the project page's client grid (issue #72): plain client
+    entries — no note payload, the notes stay behind their own endpoints
+    — capped at 12, ordered by the created date of each client's most
+    recent note. Same visibility rule as get_project: external clinicians
+    only reach projects they are assigned to (404 otherwise, no
+    information leak).
     """
     project = get_object_or_404(_visible_projects(request.auth), pk=project_id)
-    # Two-step top-N-per-client (issue #71 review): the ranking query reads
-    # only id + row number — never the (potentially large) note content —
-    # then full rows are fetched just for the kept few per client.
-    effective_at = Coalesce("last_updated_at", "timestamp")
-    ranked = (
-        project.case_notes.filter(client__isnull=False)
-        .annotate(effective_at=effective_at)
-        .annotate(
-            recency=Window(
-                RowNumber(),
-                partition_by=F("client_id"),
-                order_by=F("effective_at").desc(),
-            )
+    # The filter restricts the join to this project's notes, so the Max
+    # annotation is each client's most recent note created date within it.
+    clients = (
+        Client.objects.filter(case_notes__project=project)
+        .annotate(last_note_at=Max("case_notes__timestamp"))
+        .order_by("-last_note_at")[:CLIENTS_PER_PROJECT_PAGE]
+    )
+    return [
+        ProjectClientOut(
+            id=c.id,
+            sqid=c.sqid,
+            display_name=c.display_name,
+            identity_status=c.identity_status,
         )
-        .values("id", "recency")
-    )
-    recent_ids = [
-        row["id"] for row in ranked if row["recency"] <= RECENT_NOTES_PER_CLIENT
+        for c in clients
     ]
-    notes = (
-        CaseNote.objects.filter(project=project, id__in=recent_ids)
-        .annotate(effective_at=effective_at)
-        .select_related("client", "author")
-        .order_by("-effective_at")
-    )
-    grouped: dict[int, ProjectClientOut] = {}
-    for note in notes:
-        client = note.client
-        if client is None:  # unreachable: the query excludes unattached notes
-            continue
-        entry = grouped.get(client.id)
-        if entry is None:
-            entry = ProjectClientOut(
-                id=client.id,
-                sqid=client.sqid,
-                display_name=client.display_name,
-                identity_status=client.identity_status,
-                recent_notes=[],
-            )
-            grouped[client.id] = entry
-        if len(entry.recent_notes) < RECENT_NOTES_PER_CLIENT:
-            entry.recent_notes.append(
-                NotePreviewOut(
-                    sqid=note.sqid,
-                    timestamp=note.effective_at,  # ty: ignore[missing-attribute]  # query annotation
-                    author=note.author.get_full_name() or note.author.username,
-                    summary=_note_feed_summary(note.content),
-                )
-            )
-    return list(grouped.values())
 
 
 @router.get("/{project_id}/target-progress/", response=TargetProgressOut)

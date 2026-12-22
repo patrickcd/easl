@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { computed, watch, watchEffect } from 'vue'
+import type { MemoOut } from '~/client'
+import { computed, ref, shallowRef, watch, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { easlwebApiProjectsGetProject, easlwebApiProjectsProjectClients } from '~/client'
-import ActivityList from '~/components/activity/ActivityList.vue'
-import TargetProgressCard from '~/components/targets/TargetProgressCard.vue'
-import { useActivityFeed } from '~/composables/useActivityFeed'
+import { easlwebApiMemosListMemos, easlwebApiProjectsGetProject, easlwebApiProjectsProjectClients } from '~/client'
 import { useDetail } from '~/composables/useDetail'
+import { formatDateTime } from '~/lib/activity'
+import { extractErrorMessage } from '~/lib/api'
 
 const route = useRoute('/projects/[id]')
 const router = useRouter()
@@ -19,7 +19,7 @@ const { data: project, loading, error, reload } = useDetail(async () => {
   return result.data
 })
 
-// Clients with recent case notes in this project (issue #35): the second
+// Clients with case notes in this project (issue #72): the second
 // navigation step home -> project -> client. Each client links to their
 // page with the project in the query so it can scope the notes shown.
 const {
@@ -34,22 +34,45 @@ const {
   return result.data
 })
 
-const {
-  activities,
-  loading: feedLoading,
-  error: feedError,
-  fetchActivities,
-} = useActivityFeed(() => ({ projectId: projectId.value, limit: 10 }))
+// Project memos (issue #72) replace the activity feed on this page. The
+// fetch waits until the project is confirmed to exist, and a sequence
+// guard drops stale responses across rapid project-to-project navigation.
+const memos = shallowRef<MemoOut[]>()
+const memosLoading = ref(false)
+const memosError = ref('')
+let memosRequestId = 0
+
+async function fetchMemos(): Promise<void> {
+  const requestId = ++memosRequestId
+  memosLoading.value = true
+  memosError.value = ''
+  try {
+    const result = await easlwebApiMemosListMemos<true>({
+      query: { project_id: projectId.value },
+    })
+    if (requestId === memosRequestId)
+      memos.value = result.data
+  }
+  catch (err) {
+    if (requestId === memosRequestId)
+      memosError.value = extractErrorMessage(err)
+  }
+  finally {
+    if (requestId === memosRequestId)
+      memosLoading.value = false
+  }
+}
 
 watchEffect(() => {
-  // Wait until the project is confirmed to exist before querying its feed.
+  // Wait until the project is confirmed to exist before querying its memos.
   if (project.value)
-    void fetchActivities()
+    void fetchMemos()
 })
 
 // vue-router reuses this component across /projects/:id navigations, so the
 // mount-time fetches must be re-run on param change (same guard as the
-// client detail page).
+// client detail page). Memos refetch via the watchEffect above, once the
+// reloaded project confirms the new id exists.
 watch(() => route.params.id, (id, old) => {
   if (id !== old) {
     void reload()
@@ -97,67 +120,93 @@ watch(() => route.params.id, (id, old) => {
       </el-descriptions>
     </el-card>
 
-    <TargetProgressCard :project-id="projectId" />
-
-    <el-card shadow="never" header="Clients with recent case notes" class="mb-4">
+    <el-card shadow="never" header="Clients" class="mb-4">
       <el-alert v-if="clientsError" type="error" :title="clientsError" :closable="false" />
       <el-skeleton v-else-if="clientsLoading" :rows="3" animated />
       <el-empty
         v-else-if="!projectClients?.length"
         description="No clients with case notes in this project yet"
       />
-      <template v-else>
-        <div
+      <el-row v-else :gutter="16">
+        <el-col
           v-for="entry in projectClients"
           :key="entry.sqid"
-          class="client-entry"
+          :span="8"
+          :xs="24"
+          class="mb-4"
         >
+          <!-- A real link, not a click handler: middle-click / new tab and
+               keyboard navigation keep working. -->
           <RouterLink
-            class="client-entry__name"
+            class="client-card-link"
             :to="`/clients/ref/${entry.sqid}?project=${projectId}`"
           >
-            {{ entry.display_name }}
+            <el-card shadow="hover" class="client-card">
+              {{ entry.display_name }}
+            </el-card>
           </RouterLink>
-          <ul class="client-entry__notes">
-            <li v-for="note in entry.recent_notes" :key="note.sqid">
-              <RouterLink :to="`/notes/ref/${note.sqid}`">
-                {{ note.summary }}
-              </RouterLink>
-              <span class="client-entry__note-meta">— {{ note.author }}</span>
-            </li>
-          </ul>
-        </div>
-      </template>
+        </el-col>
+      </el-row>
     </el-card>
 
-    <ActivityList
-      :activities="activities"
-      :loading="feedLoading"
-      :error="feedError"
-    />
+    <el-card shadow="never" header="Project Memos" class="mb-4">
+      <el-alert v-if="memosError" type="error" :title="memosError" :closable="false" />
+      <el-skeleton v-else-if="memosLoading" :rows="3" animated />
+      <el-empty
+        v-else-if="!memos?.length"
+        description="No memos recorded for this project yet"
+      />
+      <template v-else>
+        <article v-for="memo in memos" :key="memo.sqid" class="memo">
+          <h3 class="memo__title">
+            {{ memo.title }}
+          </h3>
+          <p class="memo__meta">
+            {{ memo.created_by.full_name }} · {{ formatDateTime(memo.created_at) }}
+          </p>
+          <p class="memo__content">
+            {{ memo.content }}
+          </p>
+        </article>
+      </template>
+    </el-card>
   </template>
 </template>
 
 <style scoped>
-.client-entry + .client-entry {
-  margin-top: 1rem;
+/* The card link fills the column; strip the anchor chrome so the el-card
+   styling reads through (same pattern as the home page's project cards). */
+.client-card-link {
+  display: block;
+  height: 100%;
+  color: inherit;
+  text-decoration: none;
 }
 
-.client-entry__name {
+.client-card {
+  height: 100%;
+}
+
+.memo + .memo {
+  margin-top: 1.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--ep-border-color);
+}
+
+.memo__title {
+  margin: 0;
+  font-size: 1rem;
   font-weight: 600;
 }
 
-.client-entry__notes {
-  margin: 0.35rem 0 0;
-  padding-left: 1.25rem;
-}
-
-.client-entry__notes li {
-  margin-bottom: 0.25rem;
-}
-
-.client-entry__note-meta {
-  color: var(--ep-text-color-secondary);
+.memo__meta {
+  margin: 0.25rem 0 0.5rem;
   font-size: 0.85rem;
+  color: var(--ep-text-color-secondary);
+}
+
+.memo__content {
+  margin: 0;
+  white-space: pre-wrap;
 }
 </style>
