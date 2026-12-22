@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, watchEffect } from 'vue'
+import { computed, watch, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { easlwebApiProjectsGetProject } from '~/client'
+import { easlwebApiProjectsGetProject, easlwebApiProjectsProjectClients } from '~/client'
 import ActivityList from '~/components/activity/ActivityList.vue'
 import TargetProgressCard from '~/components/targets/TargetProgressCard.vue'
 import { useActivityFeed } from '~/composables/useActivityFeed'
@@ -12,8 +12,23 @@ const router = useRouter()
 
 const projectId = computed(() => Number(route.params.id))
 
-const { data: project, loading, error } = useDetail(async () => {
+const { data: project, loading, error, reload } = useDetail(async () => {
   const result = await easlwebApiProjectsGetProject<true>({
+    path: { project_id: projectId.value },
+  })
+  return result.data
+})
+
+// Clients with recent case notes in this project (issue #35): the second
+// navigation step home -> project -> client. Each client links to their
+// page with the project in the query so it can scope the notes shown.
+const {
+  data: projectClients,
+  loading: clientsLoading,
+  error: clientsError,
+  reload: reloadClients,
+} = useDetail(async () => {
+  const result = await easlwebApiProjectsProjectClients<true>({
     path: { project_id: projectId.value },
   })
   return result.data
@@ -30,6 +45,16 @@ watchEffect(() => {
   // Wait until the project is confirmed to exist before querying its feed.
   if (project.value)
     void fetchActivities()
+})
+
+// vue-router reuses this component across /projects/:id navigations, so the
+// mount-time fetches must be re-run on param change (same guard as the
+// client detail page).
+watch(() => route.params.id, (id, old) => {
+  if (id !== old) {
+    void reload()
+    void reloadClients()
+  }
 })
 </script>
 
@@ -74,6 +99,37 @@ watchEffect(() => {
 
     <TargetProgressCard :project-id="projectId" />
 
+    <el-card shadow="never" header="Clients with recent case notes" class="mb-4">
+      <el-alert v-if="clientsError" type="error" :title="clientsError" :closable="false" />
+      <el-skeleton v-else-if="clientsLoading" :rows="3" animated />
+      <el-empty
+        v-else-if="!projectClients?.length"
+        description="No clients with case notes in this project yet"
+      />
+      <template v-else>
+        <div
+          v-for="entry in projectClients"
+          :key="entry.sqid"
+          class="client-entry"
+        >
+          <RouterLink
+            class="client-entry__name"
+            :to="`/clients/ref/${entry.sqid}?project=${projectId}`"
+          >
+            {{ entry.display_name }}
+          </RouterLink>
+          <ul class="client-entry__notes">
+            <li v-for="note in entry.recent_notes" :key="note.sqid">
+              <RouterLink :to="`/notes/ref/${note.sqid}`">
+                {{ note.summary }}
+              </RouterLink>
+              <span class="client-entry__note-meta">— {{ note.author }}</span>
+            </li>
+          </ul>
+        </div>
+      </template>
+    </el-card>
+
     <ActivityList
       :activities="activities"
       :loading="feedLoading"
@@ -81,3 +137,27 @@ watchEffect(() => {
     />
   </template>
 </template>
+
+<style scoped>
+.client-entry + .client-entry {
+  margin-top: 1rem;
+}
+
+.client-entry__name {
+  font-weight: 600;
+}
+
+.client-entry__notes {
+  margin: 0.35rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.client-entry__notes li {
+  margin-bottom: 0.25rem;
+}
+
+.client-entry__note-meta {
+  color: var(--ep-text-color-secondary);
+  font-size: 0.85rem;
+}
+</style>

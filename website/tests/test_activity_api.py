@@ -321,6 +321,75 @@ def test_note_date_filter_uses_effective_update_time(user, case_note):
 # ---------------------------------------------------------------------------
 
 
+# ---------------------------------------------------------------------------
+# Project visibility of scoped feeds (issue #71 review)
+# ---------------------------------------------------------------------------
+
+
+def _external_user() -> User:
+    return User.objects.create(
+        username="ext-visibility@example.com",
+        email_address="ext-visibility@example.com",
+        user_type=User.UserType.EXTERNAL,
+    )
+
+
+def test_project_feed_hidden_from_unassigned_external(project, client):
+    """Scoping the feed to a project requires project visibility: an
+    external clinician gets 404 for unassigned projects, like the project
+    detail endpoints (no information leak). The global feed keeps the
+    everyone-sees-all policy (see test_all_mode_available_to_any...)."""
+    CaseNote.objects.create(
+        project=project,
+        author=_colleague(),
+        content="Internal note",
+    )
+    external = _external_user()
+
+    assert _get(external, f"?project_id={project.id}&mine=false").status_code == 404
+
+    project.staff.add(external)
+    response = _get(external, f"?project_id={project.id}&mine=false")
+    assert response.status_code == 200
+    assert len(response.json()) == 1
+
+
+def test_contract_feed_scoped_to_assigned_projects_for_external(user, contract):
+    """A contract-scoped feed is intersected with the caller's visible
+    projects, so an external clinician only sees activity from projects
+    they are assigned to within that contract."""
+    assigned = Project.objects.create(
+        name="Assigned Project", contract=contract, lead_practitioner=user
+    )
+    unassigned = Project.objects.create(
+        name="Unassigned Project", contract=contract, lead_practitioner=user
+    )
+    for target, colleague in ((assigned, _colleague(1)), (unassigned, _colleague(2))):
+        CaseNote.objects.create(
+            project=target,
+            author=colleague,
+            content=f"Note in {target.name}",
+        )
+    external = _external_user()
+    assigned.staff.add(external)  # ty: ignore[missing-attribute]  # reverse relation
+
+    items = _get(external, f"?contract_id={contract.id}&mine=false").json()
+
+    assert [i["summary"] for i in items] == ["Note in Assigned Project"]
+
+    # Staff still see the whole contract's activity (existing behaviour).
+    staff_items = _get(user, f"?contract_id={contract.id}&mine=false").json()
+    assert {i["summary"] for i in staff_items} == {
+        "Note in Assigned Project",
+        "Note in Unassigned Project",
+    }
+
+
+# ---------------------------------------------------------------------------
+# Payload shape
+# ---------------------------------------------------------------------------
+
+
 def test_related_items_expose_client_sqids_only(user, task_record, client):
     items = _get(user).json()
 

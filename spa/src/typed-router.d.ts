@@ -122,6 +122,13 @@ declare module 'vue-router/auto-routes' {
       { sqid: ParamValue<false> },
       | never
     >,
+    '/timeline': RouteRecordInfo<
+      '/timeline',
+      '/timeline',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
   }
 
   /**
@@ -234,6 +241,14 @@ declare module 'vue-router/auto-routes' {
     'src/pages/tasks/ref/[sqid]/edit.vue': {
       routes:
         | '/tasks/ref/[sqid]/edit'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/timeline.vue': {
+      routes:
+        | '/timeline'
       views:
         | never
       pathParamNames:

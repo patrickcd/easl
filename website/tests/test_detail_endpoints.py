@@ -1,8 +1,11 @@
 """Tests for the SPA detail endpoints (client, project, task, note, export)."""
 
+from datetime import timedelta
+
 import pytest
 from django.test import Client as DjangoClient
-from easlweb.models import User
+from django.utils import timezone
+from easlweb.models import CaseNote, Client, Project, User
 
 pytestmark = pytest.mark.django_db
 
@@ -77,6 +80,132 @@ def test_external_user_sees_only_assigned_projects(external_user, project):
 def test_project_detail_unknown_id(user):
     response = _client_for(user).get("/api/projects/999999/")
     assert response.status_code == 404
+
+
+def test_projects_list_ordered_by_name(project):
+    """The home page's project cards must render in a deterministic order."""
+    contract = project.contract
+    Project.objects.create(name="Zebra Outreach", contract=contract)
+    Project.objects.create(name="Aardvark Outreach", contract=contract)
+
+    response = _client_for(_staff_user()).get("/api/projects/")
+
+    names = [p["name"] for p in response.json()]
+    assert names == sorted(names)
+
+
+# ---------------------------------------------------------------------------
+# Project clients (issue #35: home -> project -> client navigation)
+# ---------------------------------------------------------------------------
+
+
+def _make_client(n: int) -> Client:
+    return Client.objects.create(first_name=f"Case{n}", alias=f"C{n}")
+
+
+def _make_note(project, client, author, content, minutes_ago=0):
+    # timestamp is auto_now_add, so it is backdated via queryset update.
+    note = CaseNote.objects.create(
+        project=project,
+        client=client,
+        author=author,
+        content=content,
+    )
+    CaseNote.objects.filter(pk=note.pk).update(
+        timestamp=timezone.now() - timedelta(minutes=minutes_ago)
+    )
+    note.refresh_from_db()
+    return note
+
+
+def test_project_clients_requires_authentication(project):
+    response = _client_for().get(f"/api/projects/{project.id}/clients/")
+    assert response.status_code == 401
+
+
+def test_project_clients_unknown_id(user):
+    response = _client_for(user).get("/api/projects/999999/clients/")
+    assert response.status_code == 404
+
+
+def test_project_clients_lists_clients_with_note_previews(user, project, client):
+    other = _make_client(2)
+    _make_note(project, client, user, "First contact, outreach begun", minutes_ago=60)
+    _make_note(project, other, user, "X" * 150, minutes_ago=30)
+
+    response = _client_for(user).get(f"/api/projects/{project.id}/clients/")
+    assert response.status_code == 200
+    body = response.json()
+
+    # Clients ordered by their most recent note: 'other' (30 min) first.
+    assert [c["display_name"] for c in body] == [
+        other.display_name,
+        client.display_name,
+    ]
+    first = body[0]
+    assert first["sqid"] == other.sqid
+    assert first["identity_status"] == other.identity_status
+    # Previews are truncated and never the full content.
+    assert len(first["recent_notes"]) == 1
+    preview = first["recent_notes"][0]
+    assert preview["summary"].endswith("…")
+    assert "content" not in preview
+
+
+def test_project_clients_caps_recent_notes_per_client(user, project, client):
+    for i in range(5):
+        _make_note(project, client, user, f"Note {i}", minutes_ago=i)
+
+    response = _client_for(user).get(f"/api/projects/{project.id}/clients/")
+    body = response.json()
+    assert len(body) == 1
+    assert len(body[0]["recent_notes"]) == 3
+    # Newest first within the client.
+    assert body[0]["recent_notes"][0]["summary"] == "Note 0"
+
+
+def test_project_clients_orders_edited_note_by_last_update(user, project, client):
+    # An old note edited recently must rank as recent (last_updated_at wins).
+    old = _make_note(project, client, user, "Old note", minutes_ago=1000)
+    CaseNote.objects.filter(pk=old.pk).update(
+        last_updated_at=timezone.now(),
+    )
+    other = _make_client(3)
+    _make_note(project, other, user, "Middle note", minutes_ago=500)
+
+    response = _client_for(user).get(f"/api/projects/{project.id}/clients/")
+    body = response.json()
+    assert [c["sqid"] for c in body] == [client.sqid, other.sqid]
+
+
+def test_project_clients_skips_unattached_notes(user, project, client):
+    CaseNote.objects.create(
+        project=project,
+        client=None,
+        author=user,
+        content="Quick note before a client was picked",
+    )
+    _make_note(project, client, user, "Attached note")
+
+    response = _client_for(user).get(f"/api/projects/{project.id}/clients/")
+    body = response.json()
+    assert [c["sqid"] for c in body] == [client.sqid]
+
+
+def test_project_clients_external_user_sees_only_assigned(
+    external_user,
+    project,
+    client,
+):
+    _make_note(project, client, external_user, "External note")
+    response = _client_for(external_user).get(f"/api/projects/{project.id}/clients/")
+    assert response.status_code == 404
+
+    project.staff.add(external_user)
+    response = _client_for(external_user).get(f"/api/projects/{project.id}/clients/")
+    assert response.status_code == 200
+    body = response.json()
+    assert [c["sqid"] for c in body] == [client.sqid]
 
 
 # ---------------------------------------------------------------------------

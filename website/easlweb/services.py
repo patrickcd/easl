@@ -7,6 +7,7 @@ enabling the home page dashboard to show a consolidated feed.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import TYPE_CHECKING
@@ -64,6 +65,7 @@ class ActivityService:
         interaction_type: str = "",
         date_from: date | None = None,
         date_to: date | None = None,
+        project_ids: Iterable[int] | None = None,
     ) -> list[NormalizedActivity]:
         activities: list[NormalizedActivity] = []
 
@@ -80,6 +82,7 @@ class ActivityService:
                     interaction_type,
                     date_from,
                     date_to,
+                    project_ids,
                 )
             )
         else:
@@ -94,6 +97,7 @@ class ActivityService:
                     interaction_type,
                     date_from,
                     date_to,
+                    project_ids,
                 )
             )
 
@@ -111,6 +115,7 @@ class ActivityService:
         project: Project | None,
         contract: Contract | None,
         clients_field: str = "clients",
+        project_ids: Iterable[int] | None = None,
     ) -> Q | None:
         """Combine optional scope filters (ANDed) into a single Q, or None.
 
@@ -124,6 +129,8 @@ class ActivityService:
             filters.append(Q(project=project))
         if contract is not None:
             filters.append(Q(project__contract=contract))
+        if project_ids is not None:
+            filters.append(Q(project__in=project_ids))
         if not filters:
             return None
         combined: Q = filters[0]
@@ -144,6 +151,7 @@ class ActivityService:
         interaction_type: str,
         date_from: date | None,
         date_to: date | None,
+        project_ids: Iterable[int] | None = None,
     ) -> list[NormalizedActivity]:
         """Fetch activities relevant to a specific user."""
         from easlweb.models import CaseNote, TaskRecord
@@ -190,9 +198,11 @@ class ActivityService:
 
         results: list[NormalizedActivity] = []
 
-        combined_filter = cls._scope_filter(client, project, contract)
+        combined_filter = cls._scope_filter(
+            client, project, contract, project_ids=project_ids
+        )
         note_filter = cls._scope_filter(
-            client, project, contract, clients_field="client"
+            client, project, contract, clients_field="client", project_ids=project_ids
         )
         if combined_filter:
             user_tasks = user_tasks.filter(combined_filter)
@@ -270,6 +280,7 @@ class ActivityService:
         interaction_type: str,
         date_from: date | None,
         date_to: date | None,
+        project_ids: Iterable[int] | None = None,
     ) -> list[NormalizedActivity]:
         """Fetch all recent activities (no user filter)."""
         from easlweb.models import CaseNote, TaskRecord
@@ -286,11 +297,19 @@ class ActivityService:
             "task_record",
         ).prefetch_related("contributors")
 
-        combined_filter = cls._scope_filter(client, project, contract)
+        combined_filter = cls._scope_filter(
+            client, project, contract, project_ids=project_ids
+        )
         if combined_filter:
             task_qs = task_qs.filter(combined_filter)
             note_qs = note_qs.filter(
-                cls._scope_filter(client, project, contract, clients_field="client")
+                cls._scope_filter(
+                    client,
+                    project,
+                    contract,
+                    clients_field="client",
+                    project_ids=project_ids,
+                )
             )
 
         task_qs, note_qs, _ = cls._apply_activity_filters(

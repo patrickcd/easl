@@ -25,7 +25,7 @@ const { user } = storeToRefs(userStore)
 void userStore.fetchUser()
 
 /** Routes handled inside this SPA — everything else is Django-served. */
-const internalRoutes = new Set(['/', '/contracts', '/dashboard'])
+const internalRoutes = new Set(['/', '/timeline', '/contracts', '/dashboard'])
 
 function onSelect(index: string) {
   if (index === '/logout/') {
@@ -74,6 +74,9 @@ function getCsrfToken(): string {
         <template v-if="user">
           <el-menu-item index="/">
             Home
+          </el-menu-item>
+          <el-menu-item index="/timeline">
+            Timeline
           </el-menu-item>
           <el-menu-item index="/contracts">
             Contracts

@@ -87,6 +87,28 @@ class TargetProgressOut(Schema):
     rows: list[TargetProgressRow] = []
 
 
+# --- Project client navigation (issue #35) ---
+
+
+class NotePreviewOut(Schema):
+    """Compact case-note entry for the project / client navigation lists."""
+
+    sqid: str
+    timestamp: datetime
+    author: str
+    summary: str
+
+
+class ProjectClientOut(Schema):
+    """A client with their recent case notes inside one project."""
+
+    id: int
+    sqid: str
+    display_name: str
+    identity_status: str
+    recent_notes: list[NotePreviewOut] = []
+
+
 class ProjectOut(Schema):
     id: int
     name: str
