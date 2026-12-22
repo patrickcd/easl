@@ -2,12 +2,18 @@
 
 Memos record meetings/encounters on a project. Visibility follows the
 project rules (management/staff see all, external clinicians only their
-assigned projects), and only management/staff may write.
+assigned projects), and only management/staff may write. Issue #68 adds
+the user-set meeting_date (distinct from the audit dates) and the
+combined write-up Word export.
 """
+
+import datetime
 
 import pytest
 from django.test import Client as DjangoClient
+from docx import Document
 from easlweb.models import CaseNote, Memo, Project, User
+from easlweb.reports.writeup_report import generate_writeup_document
 
 pytestmark = pytest.mark.django_db
 
@@ -271,6 +277,196 @@ def test_case_note_can_link_to_memo(user, memo):
     memo_response = _client_for(user).get(f"/api/memos/{memo.sqid}/")
     note_refs = memo_response.json()["case_notes"]
     assert [n["sqid"] for n in note_refs] == [body["sqid"]]
+
+
+# ---------------------------------------------------------------------------
+# Meeting date (issue #68)
+# ---------------------------------------------------------------------------
+
+
+def test_create_memo_with_meeting_date(user, project):
+    response = _client_for(user).post(
+        "/api/memos/",
+        _memo_payload(project.id, meeting_date="2024-03-14"),
+        content_type="application/json",
+    )
+    assert response.status_code == 200
+    assert response.json()["meeting_date"] == "2024-03-14"
+
+
+def test_create_memo_defaults_to_null_meeting_date(user, project):
+    response = _client_for(user).post(
+        "/api/memos/", _memo_payload(project.id), content_type="application/json"
+    )
+    assert response.status_code == 200
+    assert response.json()["meeting_date"] is None
+
+
+def test_patch_meeting_date(user, memo):
+    response = _client_for(user).patch(
+        f"/api/memos/{memo.sqid}/",
+        {"title": memo.title, "content": memo.content, "meeting_date": "2024-03-14"},
+        content_type="application/json",
+    )
+    assert response.status_code == 200
+    assert response.json()["meeting_date"] == "2024-03-14"
+    memo.refresh_from_db()
+    assert memo.meeting_date is not None
+    # The write-up date (created_at) is never touched by meeting_date.
+    assert response.json()["created_at"] is not None
+
+
+def test_patch_without_meeting_date_leaves_it_unchanged(user, memo):
+    memo.meeting_date = datetime.date(2024, 3, 14)
+    memo.save()
+    response = _client_for(user).patch(
+        f"/api/memos/{memo.sqid}/",
+        {"title": memo.title, "content": memo.content},
+        content_type="application/json",
+    )
+    assert response.status_code == 200
+    assert response.json()["meeting_date"] == "2024-03-14"
+
+
+def test_patching_note_without_meeting_date_keeps_it(user, memo):
+    response = _client_for(user).post(
+        "/api/case-notes/",
+        {
+            "project_id": memo.project_id,
+            "memo_id": memo.id,
+            "meeting_date": "2024-03-14",
+            "content": "In-meeting note",
+        },
+        content_type="application/json",
+    )
+    sqid = response.json()["sqid"]
+
+    response = _client_for(user).patch(
+        f"/api/case-notes/{sqid}/",
+        {"project_id": memo.project_id, "memo_id": memo.id, "content": "Edited"},
+        content_type="application/json",
+    )
+    assert response.status_code == 200
+    assert response.json()["meeting_date"] == "2024-03-14"
+
+
+def test_case_note_accepts_meeting_date(user, memo):
+    response = _client_for(user).post(
+        "/api/case-notes/",
+        {
+            "project_id": memo.project_id,
+            "memo_id": memo.id,
+            "meeting_date": "2024-03-14",
+            "content": "In-meeting note",
+        },
+        content_type="application/json",
+    )
+    assert response.status_code == 200
+    assert response.json()["meeting_date"] == "2024-03-14"
+
+
+# ---------------------------------------------------------------------------
+# Write-up Word export (issue #68)
+# ---------------------------------------------------------------------------
+
+
+def test_export_memo_returns_docx_attachment(user, memo, case_note):
+    case_note.memo = memo
+    case_note.save()
+    response = _client_for(user).get(f"/api/memos/{memo.sqid}/export/")
+    assert response.status_code == 200
+    assert response["Content-Type"] == (
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    )
+    assert "attachment" in response["Content-Disposition"]
+    assert response["Content-Disposition"].endswith('.docx"')
+
+
+def test_export_memo_filename_uses_project_and_date(user, memo, case_note):
+    case_note.memo = memo
+    case_note.save()
+    memo.meeting_date = datetime.date(2024, 3, 14)
+    memo.save()
+    response = _client_for(user).get(f"/api/memos/{memo.sqid}/export/")
+    assert (
+        "WriteUp_street-outreach-service_2024-03-14.docx"
+        in response["Content-Disposition"]
+    )
+
+
+def test_export_memo_filename_falls_back_to_created_date(user, memo):
+    response = _client_for(user).get(f"/api/memos/{memo.sqid}/export/")
+    assert "WriteUp_street-outreach-service_" in response["Content-Disposition"]
+
+
+def test_export_memo_document_combines_memo_and_notes(user, memo, case_note):
+    case_note.memo = memo
+    case_note.save()
+    # Read via the generator (the response body is streamed and its
+    # attribute is invisible to static checks); the endpoint tests above
+    # pin the HTTP contract, this one pins the document content.
+    doc = Document(generate_writeup_document(memo))
+    text = "\n".join(p.text for p in doc.paragraphs)
+    assert memo.title in text
+    assert case_note.client.display_name in text
+    assert "Meeting:" in text
+    assert "Written up:" in text
+    # The note's markdown body rendered into document text (markers stripped).
+    assert "The patient presented with anxiety" in text
+
+
+def test_export_memo_excludes_notes_from_other_projects(user, memo, case_note, borough):
+    """The export inherits the memo's project-scoped visibility: a note
+    linked to the memo from another project (the note API does not force
+    memo/project consistency) must not leak into the document."""
+    case_note.memo = memo
+    case_note.save()
+
+    other_project = Project.objects.create(name="Other project")
+    other_note = CaseNote.objects.create(
+        project=other_project,
+        author=user,
+        memo=memo,
+        content="Cross-project secret",
+    )
+    unattached = CaseNote.objects.create(
+        author=user,
+        memo=memo,
+        content="No project at all",
+    )
+
+    doc = Document(generate_writeup_document(memo))
+    text = "\n".join(p.text for p in doc.paragraphs)
+    assert "The patient presented with anxiety" in text  # same-project note
+    assert "Cross-project secret" not in text
+    assert "No project at all" not in text
+    assert other_note.client is None
+    assert unattached.pk is not None  # both notes survive, just not exported
+
+
+def test_export_memo_requires_authentication(memo):
+    response = _client_for().get(f"/api/memos/{memo.sqid}/export/")
+    assert response.status_code == 401
+
+
+def test_export_memo_unknown_sqid(user, memo):
+    response = _client_for(user).get("/api/memos/nosuchsqid/export/")
+    assert response.status_code == 404
+
+
+def test_export_memo_external_assigned_user_can_download(
+    external_user, memo, case_note
+):
+    case_note.memo = memo
+    case_note.save()
+    external_user.assigned_projects.add(memo.project)
+    response = _client_for(external_user).get(f"/api/memos/{memo.sqid}/export/")
+    assert response.status_code == 200
+
+
+def test_export_memo_external_unassigned_user_gets_404(external_user, memo):
+    response = _client_for(external_user).get(f"/api/memos/{memo.sqid}/export/")
+    assert response.status_code == 404
 
 
 def test_patching_note_without_memo_id_clears_link(user, memo, case_note):

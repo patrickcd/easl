@@ -198,6 +198,7 @@ class MemoOut(Schema):
     project: ProjectRef
     title: str
     content: str
+    meeting_date: date | None = None
     created_by: UserRef
     created_at: datetime
     updated_by: UserRef | None = None
@@ -209,6 +210,7 @@ class MemoIn(Schema):
     project_id: int
     title: str = Field(max_length=150)
     content: str
+    meeting_date: date | None = None
 
 
 class MemoUpdate(Schema):
@@ -217,6 +219,7 @@ class MemoUpdate(Schema):
     project_id: int | None = None
     title: str = Field(max_length=150)
     content: str
+    meeting_date: date | None = None
 
 
 # --- Case Note schemas ---
@@ -243,6 +246,7 @@ class CaseNoteOut(Schema):
     task_record: TaskRecordOut | None = None
     memo: MemoRef | None = None
     timestamp: datetime
+    meeting_date: date | None = None
     content: str
     attachments: list[AttachmentOut] = []
     last_updated_by: UserRef | None = None
@@ -254,6 +258,7 @@ class CaseNoteIn(Schema):
     client_id: int | None = None
     task_record_id: int | None = None
     memo_id: int | None = None
+    meeting_date: date | None = None
     content: str
 
 

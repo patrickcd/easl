@@ -6,15 +6,20 @@ follows the project rules: management and staff see all memos, external
 clinicians only those of their assigned projects — and are read-only.
 """
 
+from django.http import FileResponse
 from django.shortcuts import get_object_or_404
+from django.utils.text import slugify
 from ninja import Router
 from ninja.errors import HttpError
 
 from easlweb.models import Memo, Project, User
+from easlweb.reports.writeup_report import generate_writeup_document
 
 from .schemas import MemoIn, MemoOut, MemoUpdate
 
 router = Router()
+
+DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 
 
 def _memo_to_dict(memo: Memo) -> dict:
@@ -29,6 +34,7 @@ def _memo_to_dict(memo: Memo) -> dict:
             "username": memo.created_by.username,
             "full_name": (memo.created_by.get_full_name() or memo.created_by.username),
         },
+        "meeting_date": memo.meeting_date,
         "created_at": memo.created_at,
         "updated_by": (
             {
@@ -99,6 +105,7 @@ def create_memo(request, payload: MemoIn):
         project=project,
         title=payload.title,
         content=payload.content,
+        meeting_date=payload.meeting_date,
         created_by=request.auth,
     )
     memo.save()
@@ -111,11 +118,34 @@ def update_memo(request, memo_id: str, payload: MemoUpdate):
     memo = _writable_memo(request, memo_id)
     memo.title = payload.title
     memo.content = payload.content
+    # meeting_date is only applied when provided (issue #68): it is set at
+    # creation and corrected by supplying a new date — a partial PATCH must
+    # never wipe it.
+    if payload.meeting_date is not None:
+        memo.meeting_date = payload.meeting_date
     if payload.project_id is not None and payload.project_id != memo.project_id:
         memo.project = get_object_or_404(Project, pk=payload.project_id)
     memo.save(updated_by=request.auth)
     memo.refresh_from_db()
     return _memo_to_dict(memo)
+
+
+@router.get("/{memo_id}/export/")
+def export_memo(request, memo_id: str):
+    """Download the meeting write-up as a Word document (docx attachment).
+
+    Read access matches the memo detail endpoint: management and staff see
+    all memos, external clinicians those of their assigned projects. The
+    combined document carries the memo plus every linked case note in full
+    (issue #68).
+    """
+    memo = get_object_or_404(_visible_memos(request.auth), sqid=memo_id)
+    buf = generate_writeup_document(memo)
+    date = memo.meeting_date or memo.created_at.date()
+    filename = f"WriteUp_{slugify(memo.project.name)}_{date.isoformat()}.docx"
+    return FileResponse(
+        buf, as_attachment=True, filename=filename, content_type=DOCX_MIME
+    )
 
 
 @router.delete("/{memo_id}/", response=MemoOut)
