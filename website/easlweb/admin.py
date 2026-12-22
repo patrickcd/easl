@@ -24,6 +24,7 @@ from .models import (
     CaseNoteAttachment,
     Client,
     Contract,
+    Memo,
     Project,
     Target,
     TaskRecord,
@@ -353,6 +354,25 @@ class CaseNoteAttachmentAdmin(AuditlogHistoryAdminMixin, admin.ModelAdmin):
         return "—"
 
     size_kb.short_description = "Size"
+
+
+@admin.register(Memo)
+class MemoAdmin(AuditlogHistoryAdminMixin, admin.ModelAdmin):
+    show_auditlog_history_link = True
+    list_display = ("title", "project", "created_by", "created_at", "updated_at")
+    list_filter = ("project", "created_by")
+    search_fields = ("sqid__exact", "title", "content")
+    date_hierarchy = "created_at"
+
+    def save_model(self, request, obj, form, change):
+        """Stamp attribution from the admin user: created_by on add,
+        updated_by on every change — mirroring the API behaviour."""
+        if not change and obj.created_by_id is None:
+            obj.created_by = request.user
+        if change:
+            obj.save(updated_by=request.user)
+        else:
+            super().save_model(request, obj, form, change)
 
 
 # --- Audit log admin -----------------------------------------------------

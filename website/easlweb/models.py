@@ -257,6 +257,15 @@ class CaseNote(models.Model):
         blank=True,
         related_name="case_notes",
     )
+    # Notes taken inside a project memo (issue #69). Nullable: most notes
+    # are not attached to a memo, and notes survive a memo's deletion.
+    memo = models.ForeignKey(
+        "Memo",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="case_notes",
+    )
 
     timestamp = models.DateTimeField(auto_now_add=True)
     content = models.TextField()
@@ -324,6 +333,53 @@ class CaseNoteAttachment(models.Model):
         return self.original_filename
 
 
+class Memo(models.Model):
+    """A record of a meeting or other encounter on a project (issue #69).
+
+    Case notes taken during the encounter link back via CaseNote.memo.
+    """
+
+    sqid = SqidsField(
+        real_field_name="id",
+        alphabet=shuffle_alphabet(seed="easl-memo-salt"),
+    )
+    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name="memos")
+    title = models.CharField(max_length=150)
+    content = models.TextField()
+
+    # Attribution mirrors CaseNote's collaborative-editing fields: set
+    # updated_* by passing save(updated_by=user), never by hand.
+    created_by = models.ForeignKey(
+        User, on_delete=models.PROTECT, related_name="created_memos"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="updated_memos",
+        help_text="Person responsible for the most recent change.",
+    )
+    updated_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="Most recent modification time.",
+    )
+
+    class Meta:
+        ordering = ("-created_at",)
+
+    def __str__(self):
+        return self.title
+
+    def save(self, *args, updated_by=None, **kwargs):
+        if updated_by is not None:
+            self.updated_by = updated_by
+            self.updated_at = timezone.now()
+        super().save(*args, **kwargs)
+
+
 # Track only the user-meaningful CaseNote fields: internal bookkeeping
 # (id, sqid, timestamp, last_updated_*) would otherwise show up in every
 # change record, duplicating what LogEntry.actor/timestamp already say.
@@ -331,8 +387,14 @@ class CaseNoteAttachment(models.Model):
 # normal field; only contributors remain an m2m-tracked relation.
 auditlog.register(
     CaseNote,
-    include_fields=["author", "content", "project", "task_record", "client"],
+    include_fields=["author", "content", "project", "task_record", "client", "memo"],
     m2m_fields=["contributors"],
+)
+auditlog.register(
+    Memo,
+    # created_at/updated_* are bookkeeping; auditlog's own actor/timestamp
+    # already say who did what when. created_by is user-meaningful.
+    include_fields=["title", "content", "project", "created_by"],
 )
 auditlog.register(CaseNoteAttachment)
 # Explicit m2m_fields: without them, link changes on tasks are invisible to
@@ -375,6 +437,7 @@ def _note_update_is_substantive(instance) -> bool:
         or old.project_id != instance.project_id
         or old.client_id != instance.client_id
         or old.task_record_id != instance.task_record_id
+        or old.memo_id != instance.memo_id
         or old.content.strip() != instance.content.strip()
     )
 

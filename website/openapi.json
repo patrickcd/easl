@@ -852,6 +852,192 @@
         ]
       }
     },
+    "/api/memos/": {
+      "get": {
+        "operationId": "easlweb_api_memos_list_memos",
+        "summary": "List Memos",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "project_id",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Project Id"
+            },
+            "required": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MemoOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "All visible memos, newest first; optionally scoped to one project.",
+        "security": [
+          {
+            "EasyAuth": []
+          }
+        ]
+      },
+      "post": {
+        "operationId": "easlweb_api_memos_create_memo",
+        "summary": "Create Memo",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoOut"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemoIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "EasyAuth": []
+          }
+        ]
+      }
+    },
+    "/api/memos/{memo_id}/": {
+      "get": {
+        "operationId": "easlweb_api_memos_get_memo",
+        "summary": "Get Memo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "memo_id",
+            "schema": {
+              "title": "Memo Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "EasyAuth": []
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "easlweb_api_memos_update_memo",
+        "summary": "Update Memo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "memo_id",
+            "schema": {
+              "title": "Memo Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoOut"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemoUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "EasyAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "easlweb_api_memos_delete_memo",
+        "summary": "Delete Memo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "memo_id",
+            "schema": {
+              "title": "Memo Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoOut"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "EasyAuth": []
+          }
+        ]
+      }
+    },
     "/api/activities/": {
       "get": {
         "operationId": "easlweb_api_activities_list_activities",
@@ -2877,6 +3063,16 @@
               }
             ]
           },
+          "memo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemoRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "timestamp": {
             "format": "date-time",
             "title": "Timestamp",
@@ -2927,6 +3123,29 @@
         "title": "CaseNoteOut",
         "type": "object"
       },
+      "MemoRef": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "sqid": {
+            "title": "Sqid",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "sqid",
+          "title"
+        ],
+        "title": "MemoRef",
+        "type": "object"
+      },
       "CaseNoteIn": {
         "properties": {
           "project_id": {
@@ -2961,6 +3180,17 @@
               }
             ],
             "title": "Task Record Id"
+          },
+          "memo_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Memo Id"
           },
           "content": {
             "title": "Content",
@@ -3112,6 +3342,158 @@
           "content"
         ],
         "title": "ContentUpdate",
+        "type": "object"
+      },
+      "CaseNoteRef": {
+        "description": "Lightweight backref entry: the case notes taken inside a memo.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "sqid": {
+            "title": "Sqid",
+            "type": "string"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "sqid",
+          "timestamp"
+        ],
+        "title": "CaseNoteRef",
+        "type": "object"
+      },
+      "MemoOut": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "sqid": {
+            "title": "Sqid",
+            "type": "string"
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectRef"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "created_by": {
+            "$ref": "#/components/schemas/UserRef"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "updated_by": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UserRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          },
+          "case_notes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CaseNoteRef"
+            },
+            "title": "Case Notes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "sqid",
+          "project",
+          "title",
+          "content",
+          "created_by",
+          "created_at"
+        ],
+        "title": "MemoOut",
+        "type": "object"
+      },
+      "MemoIn": {
+        "properties": {
+          "project_id": {
+            "title": "Project Id",
+            "type": "integer"
+          },
+          "title": {
+            "maxLength": 150,
+            "title": "Title",
+            "type": "string"
+          },
+          "content": {
+            "title": "Content",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "title",
+          "content"
+        ],
+        "title": "MemoIn",
+        "type": "object"
+      },
+      "MemoUpdate": {
+        "description": "PATCH payload: project_id is optional \u2014 omitted means keep.",
+        "properties": {
+          "project_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "title": {
+            "maxLength": 150,
+            "title": "Title",
+            "type": "string"
+          },
+          "content": {
+            "title": "Content",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "content"
+        ],
+        "title": "MemoUpdate",
         "type": "object"
       },
       "ActivityFilter": {

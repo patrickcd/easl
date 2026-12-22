@@ -10,6 +10,7 @@ from easlweb.models import (
     CaseNote,
     Client,
     Contract,
+    Memo,
     Project,
     Target,
     TaskRecord,
@@ -62,6 +63,7 @@ class Command(BaseCommand):
                     "clients": 6,
                     "tasks": 12,
                     "standalone_notes": 6,
+                    "memos": 2,
                 }
             else:
                 counts = {
@@ -72,6 +74,7 @@ class Command(BaseCommand):
                     "clients": 20,
                     "tasks": 400,
                     "standalone_notes": 40,
+                    "memos": 12,
                 }
 
             boroughs = self._create_boroughs(fake, count=counts["boroughs"])
@@ -93,6 +96,7 @@ class Command(BaseCommand):
                 projects,
                 standalone_count=counts["standalone_notes"],
             )
+            self._create_memos(fake, projects, users, count=counts["memos"])
 
             self.stdout.write(
                 self.style.SUCCESS("Successfully populated database with dummy data.")
@@ -102,6 +106,7 @@ class Command(BaseCommand):
         with transaction.atomic():
             self.stdout.write("Clearing existing data...")
             CaseNote.objects.all().delete()
+            Memo.objects.all().delete()
             TaskRecord.objects.all().delete()
             Target.objects.all().delete()
             Project.objects.all().delete()
@@ -367,3 +372,24 @@ class Command(BaseCommand):
             f"Created {total} case notes "
             f"({linked_count} linked to task records, {standalone_count} standalone)."
         )
+
+    def _create_memos(self, fake, projects, users, count=12):
+        """Project memos (issue #69), spread over the same 18-month span
+        as the other seeded activity."""
+        memos = []
+        for _ in range(count):
+            memo = Memo.objects.create(
+                project=random.choice(projects),
+                created_by=random.choice(users),
+                title=fake.sentence(nb_words=5).rstrip(".")[:150],
+                content=fake.paragraph(nb_sentences=8),
+            )
+            when = timezone.make_aware(
+                fake.date_time_between(start_date="-18M", end_date="now")
+            )
+            # created_at is auto_now_add: backdate explicitly like CaseNote
+            # timestamps so seeded memos interleave with real activity.
+            Memo.objects.filter(pk=memo.pk).update(created_at=when)
+            memos.append(memo)
+        self.stdout.write(f"Created {len(memos)} memos.")
+        return memos

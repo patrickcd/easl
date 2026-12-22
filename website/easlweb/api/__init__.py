@@ -8,6 +8,7 @@ from .clients import router as clients_router
 from .contracts import router as contracts_router
 from .dashboard import router as dashboard_router
 from .me import router as me_router
+from .memos import router as memos_router
 from .notes import router as notes_router
 from .projects import router as projects_router
 from .tasks import router as tasks_router
@@ -27,6 +28,7 @@ api.add_router("/contracts/", contracts_router)
 api.add_router("/clients/", clients_router)
 api.add_router("/task-records/", tasks_router)
 api.add_router("/case-notes/", notes_router)
+api.add_router("/memos/", memos_router)
 api.add_router("/activities/", activities_router)
 api.add_router("/dashboard/", dashboard_router)
 api.add_router("/version/", version_router)

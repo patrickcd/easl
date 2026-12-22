@@ -13,6 +13,7 @@ from easlweb.models import (
     CaseNoteAttachment,
     Client,
     Contract,
+    Memo,
     Project,
     TaskRecord,
     User,
@@ -171,6 +172,21 @@ def case_note(user, project, client):
         content='# Assessment\n\nThe patient presented with **anxiety** and *depressive symptoms*.\n\n- Session 1: Initial intake\n- Session 2: CBT\n\n> "I feel much better now."\n\n1. First step\n2. Second step',
     )
     return cn
+
+
+# ---------------------------------------------------------------------------
+# Project memo fixture (issue #69)
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def memo(project, user):
+    return Memo.objects.create(
+        project=project,
+        created_by=user,
+        title="Homeless outreach team meeting",
+        content="Met with the outreach team to review the case load.",
+    )
 
 
 # ---------------------------------------------------------------------------
