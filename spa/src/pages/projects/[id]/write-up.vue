@@ -985,6 +985,12 @@ async function load() {
   loadError.value = ''
   serverOffline.value = false
   const pid = projectId.value
+  // Bind the drafts store to the signed-in account before hydrating: until
+  // the user is known, persisted drafts may belong to a different user of
+  // this browser (the store also gates reads, this removes the race).
+  await userStore.fetchUser()
+  if (pid !== projectId.value)
+    return
   let serverAvailable = false
   let memoList: MemoOut[] = []
   try {
@@ -1134,8 +1140,10 @@ function startNewWriteUp() {
     drafts.clear(s.key)
   }
   sections.splice(0, sections.length)
-  addMemo()
+  // Reset the picker first: addMemo() stamps the new memo with it, and the
+  // new meeting must not inherit the previous write-up's date.
   meetingDate.value = todayISO()
+  addMemo()
 }
 
 async function waitForFlush(state: { flushing: boolean }) {
@@ -1204,10 +1212,15 @@ async function deleteSection(s: NoteSection) {
     // be deleted) instead of surviving its removed section as an orphan.
     await waitForFlush(s)
     if (s.serverSqid !== null || s.createFailed) {
-      // Saved, or a create whose outcome is uncertain (the record may exist).
+      // Saved, or a create whose outcome is uncertain (the record may exist
+      // even though the client never learned its id — without server-side
+      // idempotency keys it cannot be found and deleted from here).
+      const message = s.createFailed && s.serverSqid === null
+        ? `Delete the section for ${s.clientName}? It was never confirmed saved — if it reached the server despite the error, it will remain visible in the notes list.`
+        : `Delete the case note for ${s.clientName}? Any saved copy is permanently removed.`
       try {
         await ElMessageBox.confirm(
-          `Delete the case note for ${s.clientName}? Any saved copy is permanently removed.`,
+          message,
           'Delete section',
           { type: 'warning', confirmButtonText: 'Delete', cancelButtonText: 'Keep' },
         )
@@ -1252,11 +1265,14 @@ async function downloadReport() {
     catch {
       // Failures are surfaced per section; handled just below.
     }
-    const failed = memo.status === 'error' || sections.some(s => s.status === 'error')
+    // Unsaved work includes sections still offline or unverified after the
+    // flush attempt — their text is not on the server yet either.
+    const failed = memo.status === 'error' || memo.status === 'offline' || memo.needsVerification
+      || sections.some(s => s.status === 'error' || s.status === 'offline' || s.needsVerification)
     if (failed) {
       try {
         await ElMessageBox.confirm(
-          'Some sections could not be saved. The report may be missing the latest text.',
+          'Some sections are not saved on the server yet. The report may be missing the latest text.',
           'Report may be out of date',
           { type: 'warning', confirmButtonText: 'Download anyway', cancelButtonText: 'Go back' },
         )
@@ -1403,7 +1419,9 @@ watch(() => route.params.id, (id, old) => {
       <el-tag :type="online ? 'success' : 'info'" effect="plain" class="mr-2">
         {{ online ? 'Online' : 'Offline' }}
       </el-tag>
+      <!-- Staff-only, like the page itself: the API remains the backstop. -->
       <el-button
+        v-if="isStaff"
         :disabled="!reportUrl"
         :loading="downloadingReport"
         :icon="Download"

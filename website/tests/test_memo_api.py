@@ -415,6 +415,35 @@ def test_export_memo_document_combines_memo_and_notes(user, memo, case_note):
     assert "The patient presented with anxiety" in text
 
 
+def test_export_memo_excludes_notes_from_other_projects(user, memo, case_note, borough):
+    """The export inherits the memo's project-scoped visibility: a note
+    linked to the memo from another project (the note API does not force
+    memo/project consistency) must not leak into the document."""
+    case_note.memo = memo
+    case_note.save()
+
+    other_project = Project.objects.create(name="Other project")
+    other_note = CaseNote.objects.create(
+        project=other_project,
+        author=user,
+        memo=memo,
+        content="Cross-project secret",
+    )
+    unattached = CaseNote.objects.create(
+        author=user,
+        memo=memo,
+        content="No project at all",
+    )
+
+    doc = Document(generate_writeup_document(memo))
+    text = "\n".join(p.text for p in doc.paragraphs)
+    assert "The patient presented with anxiety" in text  # same-project note
+    assert "Cross-project secret" not in text
+    assert "No project at all" not in text
+    assert other_note.client is None
+    assert unattached.pk is not None  # both notes survive, just not exported
+
+
 def test_export_memo_requires_authentication(memo):
     response = _client_for().get(f"/api/memos/{memo.sqid}/export/")
     assert response.status_code == 401

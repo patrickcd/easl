@@ -106,13 +106,19 @@ export const useDraftsStore = defineStore('drafts', () => {
    * the current session.
    */
   const durable = ref(storageAccessible.value)
+  /** True once the drafts have been bound to the signed-in account. Until
+   * then every persisted entry may belong to a different user of this
+   * browser, so reads and writes are gated off entirely. */
+  const ownerReady = ref(false)
 
   // Drafts hold one account's unsent text, so they never cross accounts on a
   // shared browser: the first write stamps the owner, and a later sign-in as
   // a different user purges everything before it can be read.
   function bindOwner(username: string) {
-    if (storedOwner() === username)
+    if (storedOwner() === username) {
+      ownerReady.value = true
       return
+    }
     try {
       localStorage.removeItem(OWNER_KEY)
     }
@@ -134,6 +140,7 @@ export const useDraftsStore = defineStore('drafts', () => {
     catch {
       // Storage is failing anyway; `durable` will surface it on the next write.
     }
+    ownerReady.value = true
   }
 
   const userStore = useUserStore()
@@ -161,11 +168,19 @@ export const useDraftsStore = defineStore('drafts', () => {
    * as absent.
    */
   function read<T>(key: string): DraftEntry<T> | null {
+    // Nothing reads until the account is bound: a persisted entry may belong
+    // to a different user of this browser.
+    if (!ownerReady.value)
+      return null
     const entry = entries[key]
     return entry && entry.v === SCHEMA_VERSION ? (entry as DraftEntry<T>) : null
   }
 
   function write<T>(key: string, data: T): void {
+    // No writes before the account is bound: they could mix a previous
+    // user's stored drafts with the new user's text.
+    if (!ownerReady.value)
+      return
     const entry: DraftEntry<T> = {
       v: SCHEMA_VERSION,
       savedAt: new Date().toISOString(),
@@ -202,6 +217,9 @@ export const useDraftsStore = defineStore('drafts', () => {
    * "unfinished write-up" hint on the project detail page.
    */
   function writeUpKeys(projectId: number): string[] {
+    // Empty until the account is bound (same rule as read()).
+    if (!ownerReady.value)
+      return []
     const notePrefix = `writeup:note:${projectId}:`
     return Object.keys(entries).filter(
       key => key === draftKeys.writeupMemo(projectId) || key.startsWith(notePrefix),

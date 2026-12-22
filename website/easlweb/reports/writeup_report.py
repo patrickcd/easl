@@ -137,8 +137,14 @@ def generate_writeup_document(memo: Memo) -> BytesIO:
 
     # --- Linked case notes, in full ---
     _add_section_heading(doc, "Case notes")
+    # Only notes of the memo's own project: the API does not force
+    # memo/project consistency, and the export inherits the memo's
+    # project-scoped visibility — a cross-project (or unattached) link must
+    # not leak another project's content into a document meant for this
+    # project's contracting body.
     notes = list(
         memo.case_notes.all()  # ty: ignore[missing-attribute]  # reverse relation
+        .filter(project_id=memo.project_id)
         .select_related("client", "author")
         .order_by("timestamp", "id")
     )
