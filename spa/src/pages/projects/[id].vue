@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, watchEffect } from 'vue'
+import { computed, watch, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { easlwebApiProjectsGetProject, easlwebApiProjectsProjectClients } from '~/client'
 import ActivityList from '~/components/activity/ActivityList.vue'
@@ -12,7 +12,7 @@ const router = useRouter()
 
 const projectId = computed(() => Number(route.params.id))
 
-const { data: project, loading, error } = useDetail(async () => {
+const { data: project, loading, error, reload } = useDetail(async () => {
   const result = await easlwebApiProjectsGetProject<true>({
     path: { project_id: projectId.value },
   })
@@ -26,6 +26,7 @@ const {
   data: projectClients,
   loading: clientsLoading,
   error: clientsError,
+  reload: reloadClients,
 } = useDetail(async () => {
   const result = await easlwebApiProjectsProjectClients<true>({
     path: { project_id: projectId.value },
@@ -44,6 +45,16 @@ watchEffect(() => {
   // Wait until the project is confirmed to exist before querying its feed.
   if (project.value)
     void fetchActivities()
+})
+
+// vue-router reuses this component across /projects/:id navigations, so the
+// mount-time fetches must be re-run on param change (same guard as the
+// client detail page).
+watch(() => route.params.id, (id, old) => {
+  if (id !== old) {
+    void reload()
+    void reloadClients()
+  }
 })
 </script>
 

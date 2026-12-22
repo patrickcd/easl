@@ -244,7 +244,7 @@ async function cancelFilters() {
 </template>
 
 <style scoped>
-/* Small screens: the three quick-action buttons stack full-width. */
+/* Small screens: the quick-action buttons stack full-width. */
 @media (max-width: 767px) {
   .quick-actions .ep-col + .ep-col {
     margin-top: 8px;

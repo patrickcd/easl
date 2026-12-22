@@ -6,8 +6,10 @@ from typing import Literal
 from django.shortcuts import get_object_or_404
 from ninja import Field, Query, Router, Schema
 
-from easlweb.models import Client, Contract, Project
+from easlweb.models import Client, Contract, User
 from easlweb.services import ActivityService, NormalizedActivity
+
+from .projects import _visible_projects
 
 router = Router()
 
@@ -66,10 +68,17 @@ def list_activities(request, filters: Query[ActivityFilter]):
     (the default) narrows the feed to the caller's own tasks/notes plus
     collaborative notes they contributed to. Fetch detail for an item via
     `/task-records/{sqid}/` or `/case-notes/{sqid}/`.
+
+    Project visibility still applies when the feed is scoped: a `project_id`
+    filter 404s for projects the caller cannot see, and a `contract_id`
+    filter is intersected with the caller's visible projects (external
+    clinicians only reach projects they are assigned to). The unfiltered
+    global feed keeps the everyone-sees-all policy above.
     """
     user = request.auth if filters.mine else None
+    visible_projects = _visible_projects(request.auth)
     project = (
-        get_object_or_404(Project, pk=filters.project_id)
+        get_object_or_404(visible_projects, pk=filters.project_id)
         if filters.project_id is not None
         else None
     )
@@ -83,12 +92,18 @@ def list_activities(request, filters: Query[ActivityFilter]):
         if filters.contract_id is not None
         else None
     )
+    project_ids = None
+    if contract is not None and request.auth.user_type == User.UserType.EXTERNAL:
+        project_ids = visible_projects.filter(contract=contract).values_list(
+            "pk", flat=True
+        )
     activities = ActivityService.get_recent_activities(
         user=user,
         client=client,
         project=project,
         contract=contract,
         limit=filters.limit,
+        project_ids=project_ids,
         search=filters.q,
         activity_type=filters.type or "",
         task_type=filters.task_type or "",

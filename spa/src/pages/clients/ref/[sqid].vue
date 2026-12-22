@@ -51,7 +51,9 @@ const {
 
 watch(client, (loaded) => {
   if (loaded && projectId.value)
-    void fetchProjectNotes({ ...DEFAULT_ACTIVITY_FILTERS, type: 'note' })
+    // All authors: the project page lists notes by every staff member, so
+    // the client page must too, or click-through would show an empty list.
+    void fetchProjectNotes({ ...DEFAULT_ACTIVITY_FILTERS, type: 'note', mine: false })
 })
 
 function goBack() {

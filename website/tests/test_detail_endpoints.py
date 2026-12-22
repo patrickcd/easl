@@ -5,7 +5,7 @@ from datetime import timedelta
 import pytest
 from django.test import Client as DjangoClient
 from django.utils import timezone
-from easlweb.models import CaseNote, Client, User
+from easlweb.models import CaseNote, Client, Project, User
 
 pytestmark = pytest.mark.django_db
 
@@ -80,6 +80,18 @@ def test_external_user_sees_only_assigned_projects(external_user, project):
 def test_project_detail_unknown_id(user):
     response = _client_for(user).get("/api/projects/999999/")
     assert response.status_code == 404
+
+
+def test_projects_list_ordered_by_name(project):
+    """The home page's project cards must render in a deterministic order."""
+    contract = project.contract
+    Project.objects.create(name="Zebra Outreach", contract=contract)
+    Project.objects.create(name="Aardvark Outreach", contract=contract)
+
+    response = _client_for(_staff_user()).get("/api/projects/")
+
+    names = [p["name"] for p in response.json()]
+    assert names == sorted(names)
 
 
 # ---------------------------------------------------------------------------

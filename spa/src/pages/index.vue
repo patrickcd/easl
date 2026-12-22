@@ -8,7 +8,6 @@ import { useProjectsStore } from '~/stores/projects'
 // the project list and the first navigation is into a project. The
 // previous activity-stream home lives on at /timeline.
 const router = useRouter()
-
 const projectsStore = useProjectsStore()
 
 onMounted(() => {
@@ -53,21 +52,21 @@ onMounted(() => {
         :xs="24"
         class="mb-4"
       >
-        <el-card
-          shadow="hover"
-          class="project-card"
-          @click="router.push(`/projects/${project.id}`)"
-        >
-          <div class="project-card__name">
-            {{ project.name }}
-          </div>
-          <div class="project-card__meta">
-            {{ project.contract_name || 'No contract' }}
-          </div>
-          <div v-if="project.lead_practitioner" class="project-card__meta">
-            Lead: {{ project.lead_practitioner.full_name }}
-          </div>
-        </el-card>
+        <!-- A real link, not a click handler: middle-click / new tab and
+             keyboard navigation keep working. -->
+        <RouterLink class="project-card-link" :to="`/projects/${project.id}`">
+          <el-card shadow="hover" class="project-card">
+            <div class="project-card__name">
+              {{ project.name }}
+            </div>
+            <div class="project-card__meta">
+              {{ project.contract_name || 'No contract' }}
+            </div>
+            <div v-if="project.lead_practitioner" class="project-card__meta">
+              Lead: {{ project.lead_practitioner.full_name }}
+            </div>
+          </el-card>
+        </RouterLink>
       </el-col>
     </el-row>
   </section>
@@ -85,8 +84,16 @@ onMounted(() => {
   }
 }
 
+/* The card link fills the column; strip the anchor chrome so the el-card
+   styling reads through. */
+.project-card-link {
+  display: block;
+  height: 100%;
+  color: inherit;
+  text-decoration: none;
+}
+
 .project-card {
-  cursor: pointer;
   height: 100%;
 }
 

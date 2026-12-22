@@ -2,12 +2,13 @@
 
 from datetime import date
 
-from django.db.models.functions import Coalesce
+from django.db.models import F, Window
+from django.db.models.functions import Coalesce, RowNumber
 from django.shortcuts import get_object_or_404
 from ninja import Router
 from ninja.errors import HttpError
 
-from easlweb.models import Project, Target, User
+from easlweb.models import CaseNote, Project, Target, User
 from easlweb.services import _note_feed_summary
 
 from .schemas import NotePreviewOut, ProjectClientOut, ProjectOut, TargetProgressOut
@@ -53,8 +54,11 @@ def _project_to_dict(project: Project) -> dict:
 
 def _visible_projects(user):
     """Projects the user may see: management and staff see all; external
-    clinicians only those they are assigned to."""
-    qs = Project.objects.select_related("contract", "lead_practitioner")
+    clinicians only those they are assigned to. Ordered by name so listing
+    surfaces (the home page cards, in particular) are deterministic."""
+    qs = Project.objects.select_related("contract", "lead_practitioner").order_by(
+        "name"
+    )
     if user.user_type == User.UserType.EXTERNAL:
         qs = qs.filter(staff=user)
     return qs.distinct()
@@ -85,17 +89,38 @@ def project_clients(request, project_id: int):
     behind the note detail endpoint.
     """
     project = get_object_or_404(_visible_projects(request.auth), pk=project_id)
-    notes = (
+    # Two-step top-N-per-client (issue #71 review): the ranking query reads
+    # only id + row number — never the (potentially large) note content —
+    # then full rows are fetched just for the kept few per client.
+    effective_at = Coalesce("last_updated_at", "timestamp")
+    ranked = (
         project.case_notes.filter(client__isnull=False)
-        .annotate(effective_at=Coalesce("last_updated_at", "timestamp"))
+        .annotate(effective_at=effective_at)
+        .annotate(
+            recency=Window(
+                RowNumber(),
+                partition_by=F("client_id"),
+                order_by=F("effective_at").desc(),
+            )
+        )
+        .values("id", "recency")
+    )
+    recent_ids = [
+        row["id"] for row in ranked if row["recency"] <= RECENT_NOTES_PER_CLIENT
+    ]
+    notes = (
+        CaseNote.objects.filter(project=project, id__in=recent_ids)
+        .annotate(effective_at=effective_at)
         .select_related("client", "author")
         .order_by("-effective_at")
     )
     grouped: dict[int, ProjectClientOut] = {}
     for note in notes:
-        entry = grouped.get(note.client_id)
+        client = note.client
+        if client is None:  # unreachable: the query excludes unattached notes
+            continue
+        entry = grouped.get(client.id)
         if entry is None:
-            client = note.client
             entry = ProjectClientOut(
                 id=client.id,
                 sqid=client.sqid,
@@ -103,12 +128,12 @@ def project_clients(request, project_id: int):
                 identity_status=client.identity_status,
                 recent_notes=[],
             )
-            grouped[note.client_id] = entry
+            grouped[client.id] = entry
         if len(entry.recent_notes) < RECENT_NOTES_PER_CLIENT:
             entry.recent_notes.append(
                 NotePreviewOut(
                     sqid=note.sqid,
-                    timestamp=note.effective_at,
+                    timestamp=note.effective_at,  # ty: ignore[missing-attribute]  # query annotation
                     author=note.author.get_full_name() or note.author.username,
                     summary=_note_feed_summary(note.content),
                 )
