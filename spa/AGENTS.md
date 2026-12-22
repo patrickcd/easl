@@ -9,6 +9,7 @@ Guidance for AI coding agents working in `spa/`. Read alongside `../AGENTS.md`
 pnpm dev        # dev server (expects Django on 127.0.0.1:8000 — see Proxying)
 pnpm build      # production build (vite)
 pnpm lint       # eslint (antfu config; generated code ignored)
+pnpm test       # vitest unit tests (happy-dom; see vitest.config.ts)
 pnpm typecheck  # vue-tsc --noEmit
 pnpm api:sync   # regenerate src/client/ from openapi.json
 ```
