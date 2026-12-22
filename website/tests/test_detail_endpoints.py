@@ -128,7 +128,7 @@ def test_project_clients_unknown_id(user):
     assert response.status_code == 404
 
 
-def test_project_clients_lists_clients_with_note_previews(user, project, client):
+def test_project_clients_lists_clients_with_notes(user, project, client):
     other = _make_client(2)
     _make_note(project, client, user, "First contact, outreach begun", minutes_ago=60)
     _make_note(project, other, user, "X" * 150, minutes_ago=30)
@@ -137,7 +137,8 @@ def test_project_clients_lists_clients_with_note_previews(user, project, client)
     assert response.status_code == 200
     body = response.json()
 
-    # Clients ordered by their most recent note: 'other' (30 min) first.
+    # Clients ordered by their most recent note's created date: 'other'
+    # (30 min ago) first.
     assert [c["display_name"] for c in body] == [
         other.display_name,
         client.display_name,
@@ -145,37 +146,38 @@ def test_project_clients_lists_clients_with_note_previews(user, project, client)
     first = body[0]
     assert first["sqid"] == other.sqid
     assert first["identity_status"] == other.identity_status
-    # Previews are truncated and never the full content.
-    assert len(first["recent_notes"]) == 1
-    preview = first["recent_notes"][0]
-    assert preview["summary"].endswith("…")
-    assert "content" not in preview
+    # Client entries only: no per-client note payload (issue #72).
+    assert set(first) == {"id", "sqid", "display_name", "identity_status"}
 
 
-def test_project_clients_caps_recent_notes_per_client(user, project, client):
-    for i in range(5):
-        _make_note(project, client, user, f"Note {i}", minutes_ago=i)
+def test_project_clients_caps_at_twelve(user, project):
+    by_sqid = {}
+    for i in range(14):
+        made = _make_client(i)
+        by_sqid[made.sqid] = i
+        _make_note(project, made, user, f"Note {i}", minutes_ago=i)
 
     response = _client_for(user).get(f"/api/projects/{project.id}/clients/")
     body = response.json()
-    assert len(body) == 1
-    assert len(body[0]["recent_notes"]) == 3
-    # Newest first within the client.
-    assert body[0]["recent_notes"][0]["summary"] == "Note 0"
+    assert len(body) == 12
+    # Newest notes first: clients 0-11; the two oldest fall off the end.
+    expected = [sqid for sqid, _ in sorted(by_sqid.items(), key=lambda kv: kv[1])][:12]
+    assert [c["sqid"] for c in body] == expected
 
 
-def test_project_clients_orders_edited_note_by_last_update(user, project, client):
-    # An old note edited recently must rank as recent (last_updated_at wins).
+def test_project_clients_orders_by_note_created_date(user, project, client):
+    # Ranking is by note created date (issue #72): editing an old note
+    # does not promote the client above newer notes.
     old = _make_note(project, client, user, "Old note", minutes_ago=1000)
     CaseNote.objects.filter(pk=old.pk).update(
         last_updated_at=timezone.now(),
     )
     other = _make_client(3)
-    _make_note(project, other, user, "Middle note", minutes_ago=500)
+    _make_note(project, other, user, "Newer note", minutes_ago=500)
 
     response = _client_for(user).get(f"/api/projects/{project.id}/clients/")
     body = response.json()
-    assert [c["sqid"] for c in body] == [client.sqid, other.sqid]
+    assert [c["sqid"] for c in body] == [other.sqid, client.sqid]
 
 
 def test_project_clients_skips_unattached_notes(user, project, client):

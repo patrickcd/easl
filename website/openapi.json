@@ -123,7 +123,7 @@
             }
           }
         },
-        "description": "Clients with recent case notes in this project, most recent first.\n\nSupports the staff navigation flow (issue #35): home -> project ->\nclient. Same visibility rule as get_project: external clinicians only\nreach projects they are assigned to (404 otherwise, no information\nleak). Notes are previewed, not returned in full \u2014 content stays\nbehind the note detail endpoint.",
+        "description": "Clients with case notes in this project, newest note first.\n\nPowers the project page's client grid (issue #72): plain client\nentries \u2014 no note payload, the notes stay behind their own endpoints\n\u2014 capped at 12, ordered by the created date of each client's most\nrecent note. Same visibility rule as get_project: external clinicians\nonly reach projects they are assigned to (404 otherwise, no\ninformation leak).",
         "security": [
           {
             "EasyAuth": []
@@ -2404,38 +2404,8 @@
         "title": "UserRef",
         "type": "object"
       },
-      "NotePreviewOut": {
-        "description": "Compact case-note entry for the project / client navigation lists.",
-        "properties": {
-          "sqid": {
-            "title": "Sqid",
-            "type": "string"
-          },
-          "timestamp": {
-            "format": "date-time",
-            "title": "Timestamp",
-            "type": "string"
-          },
-          "author": {
-            "title": "Author",
-            "type": "string"
-          },
-          "summary": {
-            "title": "Summary",
-            "type": "string"
-          }
-        },
-        "required": [
-          "sqid",
-          "timestamp",
-          "author",
-          "summary"
-        ],
-        "title": "NotePreviewOut",
-        "type": "object"
-      },
       "ProjectClientOut": {
-        "description": "A client with their recent case notes inside one project.",
+        "description": "A client with case notes in one project, for the project page grid.",
         "properties": {
           "id": {
             "title": "Id",
@@ -2452,14 +2422,6 @@
           "identity_status": {
             "title": "Identity Status",
             "type": "string"
-          },
-          "recent_notes": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/NotePreviewOut"
-            },
-            "title": "Recent Notes",
-            "type": "array"
           }
         },
         "required": [
