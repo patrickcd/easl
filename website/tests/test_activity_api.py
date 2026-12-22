@@ -184,13 +184,12 @@ def test_search_matches_client_names_and_aliases(
         first_name="John", last_name="Doe", alias="JD"
     )
     task_record.clients.add(duplicate_match)
-    case_note.clients.add(duplicate_match)
     collaborative_note = CaseNote.objects.create(
         project=project,
         author=_colleague(),
+        client=duplicate_match,
         content="Collaborative note",
     )
-    collaborative_note.clients.add(client, duplicate_match)
     collaborative_note.contributors.add(user)
     unrelated_note = CaseNote.objects.create(
         project=project,
@@ -345,7 +344,7 @@ def test_note_patch_stamps_last_updated_at(user, case_note):
     http.force_login(user)
     payload = {
         "project_id": case_note.project_id,
-        "client_ids": list(case_note.clients.values_list("id", flat=True)),
+        "client_id": case_note.client_id,
         "task_record_id": None,
         "content": "Edited content",
     }

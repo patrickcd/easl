@@ -29,6 +29,8 @@ const form = reactive({
 })
 
 const rules: FormRules = {}
+// A note belongs to exactly one client (issue #62); the picker still
+// speaks arrays, so the single selection is wrapped.
 const clientIds = ref<number[]>([])
 const submitting = ref(false)
 const submitError = ref('')
@@ -48,7 +50,7 @@ async function submit() {
       // editor (same as the Django setup stage).
       body: {
         project_id: form.projectId,
-        client_ids: clientIds.value,
+        client_id: clientIds.value[0] ?? null,
         task_record_id: form.taskRecordId,
         content: '',
       },
@@ -92,8 +94,8 @@ async function submit() {
         </el-select>
       </el-form-item>
 
-      <el-form-item label="Clients">
-        <ClientPicker v-model="clientIds" />
+      <el-form-item label="Client">
+        <ClientPicker v-model="clientIds" :multiple="false" />
       </el-form-item>
 
       <el-form-item label="Linked Task">

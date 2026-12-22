@@ -106,14 +106,14 @@ const showHistory = ref(false)
       (no content)
     </el-text>
 
-    <template v-if="note.clients?.length">
+    <template v-if="note.client">
       <el-divider />
-      <h3>Client(s)</h3>
+      <h3>Client</h3>
 
-      <ul v-for="client in note.clients ?? []" :key="client.id">
+      <ul>
         <li>
-          <RouterLink :to="clientUrl(client.sqid)">
-            {{ client.display_name }}
+          <RouterLink :to="clientUrl(note.client.sqid)">
+            {{ note.client.display_name }}
           </RouterLink>
         </li>
       </ul>

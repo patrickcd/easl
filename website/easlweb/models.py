@@ -238,9 +238,13 @@ class CaseNote(models.Model):
         null=True,
         blank=True,
     )
-    clients = models.ManyToManyField(
+    # A note belongs to exactly one client (issue #62). Nullable so notes
+    # can exist unattached (e.g. quick-created before a client is picked).
+    client = models.ForeignKey(
         Client,
+        on_delete=models.SET_NULL,
         related_name="case_notes",
+        null=True,
         blank=True,
     )
     author = models.ForeignKey(
@@ -323,12 +327,12 @@ class CaseNoteAttachment(models.Model):
 # Track only the user-meaningful CaseNote fields: internal bookkeeping
 # (id, sqid, timestamp, last_updated_*) would otherwise show up in every
 # change record, duplicating what LogEntry.actor/timestamp already say.
-# m2m links are tracked so that editing only the linked clients still
-# produces a history entry.
+# The client link is a plain FK now (issue #62), so it is tracked as a
+# normal field; only contributors remain an m2m-tracked relation.
 auditlog.register(
     CaseNote,
-    include_fields=["author", "content", "project", "task_record"],
-    m2m_fields=["clients", "contributors"],
+    include_fields=["author", "content", "project", "task_record", "client"],
+    m2m_fields=["contributors"],
 )
 auditlog.register(CaseNoteAttachment)
 # Explicit m2m_fields: without them, link changes on tasks are invisible to
@@ -369,6 +373,7 @@ def _note_update_is_substantive(instance) -> bool:
     return (
         old.author_id != instance.author_id
         or old.project_id != instance.project_id
+        or old.client_id != instance.client_id
         or old.task_record_id != instance.task_record_id
         or old.content.strip() != instance.content.strip()
     )

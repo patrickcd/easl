@@ -78,9 +78,9 @@ def test_merge_moves_related_records_to_survivor(project, user, admin_user, boro
 
     note = CaseNote.objects.create(
         author=user,
+        client=duplicate,
         content="Merged note",
     )
-    note.clients.add(duplicate)
 
     merged = merge_clients(
         primary=survivor, duplicates=[duplicate], field_sources={}, user=admin_user
@@ -91,8 +91,9 @@ def test_merge_moves_related_records_to_survivor(project, user, admin_user, boro
     assert set(
         TaskRecord.objects.filter(clients=survivor).values_list("pk", flat=True)
     ) == {dup_only_task.pk, shared_task.pk}
+    # The note's single-client link is re-pointed at the survivor.
     assert set(
-        CaseNote.objects.filter(clients=survivor).values_list("pk", flat=True)
+        CaseNote.objects.filter(client=survivor).values_list("pk", flat=True)
     ) == {note.pk}
     # The shared task keeps exactly one link to the survivor: the auto-created
     # through table enforces uniqueness on (task record, client).
@@ -179,9 +180,9 @@ def test_merge_logs_client_changes_in_auditlog(admin_user, user, project):
     duplicate_sqid = duplicate.sqid
     note = CaseNote.objects.create(
         author=user,
+        client=duplicate,
         content="Note linked to the duplicate",
     )
-    note.clients.add(duplicate)
     task = make_task(project, user)
     task.clients.add(duplicate)
     # Auditlog entries created after this point must come from the merge.
@@ -384,11 +385,11 @@ def _merged_pair(admin_user):
     """Merge two records (one linked case note) and return the survivor."""
     survivor = Client.objects.create(alias="Alpha")
     duplicate = Client.objects.create(alias="Beta")
-    note = CaseNote.objects.create(
+    CaseNote.objects.create(
         author=admin_user,
+        client=duplicate,
         content="Note linked to the duplicate",
     )
-    note.clients.add(duplicate)
     merge_clients(
         primary=survivor,
         duplicates=[duplicate],

@@ -181,7 +181,7 @@ class CaseNoteOut(Schema):
     id: int
     sqid: str
     project: ProjectRef | None = None
-    clients: list[ClientRef] = []
+    client: ClientRef | None = None
     author: UserRef
     task_record: TaskRecordOut | None = None
     timestamp: datetime
@@ -193,7 +193,7 @@ class CaseNoteOut(Schema):
 
 class CaseNoteIn(Schema):
     project_id: int | None = None
-    client_ids: list[int] = []
+    client_id: int | None = None
     task_record_id: int | None = None
     content: str
 

@@ -39,10 +39,15 @@ def _note_to_dict(note: CaseNote) -> dict:
         "project": (
             {"id": note.project.id, "name": note.project.name} if note.project else None
         ),
-        "clients": [
-            {"id": c.id, "sqid": c.sqid, "display_name": c.display_name}
-            for c in note.clients.all()
-        ],
+        "client": (
+            {
+                "id": note.client.id,
+                "sqid": note.client.sqid,
+                "display_name": note.client.display_name,
+            }
+            if note.client is not None
+            else None
+        ),
         "author": {
             "id": note.author_id,
             "username": note.author.username,
@@ -82,11 +87,12 @@ def get_note(request, note_id: str):
     note = get_object_or_404(
         CaseNote.objects.select_related(
             "project",
+            "client",
             "author",
             "last_updated_by",
             "task_record__project",
             "task_record__staff",
-        ).prefetch_related("clients", "attachments"),
+        ).prefetch_related("attachments"),
         sqid=note_id,
     )
     return _note_to_dict(note)
@@ -131,18 +137,18 @@ def create_note(request, payload: CaseNoteIn):
     user = request.auth
     data = payload.dict()
     project_id = data.pop("project_id", None)
-    client_ids = data.pop("client_ids", [])
+    client_id = data.pop("client_id", None)
     task_record_id = data.pop("task_record_id", None)
 
     note = CaseNote(author=user, **data)
     if project_id is not None:
         note.project_id = project_id
+    if client_id is not None:
+        note.client_id = client_id
     if task_record_id is not None:
         note.task_record_id = task_record_id
 
     note.save()
-    if client_ids:
-        note.clients.set(client_ids)
     note.refresh_from_db()
     return _note_to_dict(note)
 
@@ -152,7 +158,7 @@ def update_note(request, note_id: str, payload: CaseNoteIn):
     note = _editable_note(request, note_id)
     data = payload.dict()
     project_id = data.pop("project_id", None)
-    client_ids = data.pop("client_ids", [])
+    client_id = data.pop("client_id", None)
     task_record_id = data.pop("task_record_id", None)
 
     for attr, value in data.items():
@@ -162,6 +168,10 @@ def update_note(request, note_id: str, payload: CaseNoteIn):
         note.project_id = project_id
     else:
         note.project_id = None
+    if client_id is not None:
+        note.client_id = client_id
+    else:
+        note.client_id = None
     if task_record_id is not None:
         note.task_record_id = task_record_id
     else:
@@ -170,7 +180,6 @@ def update_note(request, note_id: str, payload: CaseNoteIn):
     # Stamp the collaborative-editing metadata so edited notes surface in the
     # activity feed (which orders by last_updated_at).
     note.save(updated_by=request.auth)
-    note.clients.set(client_ids)
     note.refresh_from_db()
     return _note_to_dict(note)
 

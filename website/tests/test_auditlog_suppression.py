@@ -103,10 +103,13 @@ def test_field_change_logged_despite_whitespace_only_content(user, case_note):
     assert "project" in entry.changes
 
 
-def test_m2m_link_change_still_logged(user, case_note):
+def test_client_link_change_still_logged(user, case_note):
+    """Re-pointing a note's client is a tracked field change (issue #62:
+    the client link is a plain FK, tracked via include_fields)."""
     from easlweb.models import Client
 
     before = _entry_count(case_note)
     other = Client.objects.create(first_name="Jane", last_name="Roe")
-    case_note.clients.add(other)
+    case_note.client = other
+    case_note.save()
     assert _entry_count(case_note) == before + 1

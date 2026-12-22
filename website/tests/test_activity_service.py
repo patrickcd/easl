@@ -107,9 +107,9 @@ def test_my_activity_includes_contributed_notes(user, project, client):
     note = CaseNote.objects.create(
         project=project,
         author=_colleague(),
+        client=client,
         content="A joint assessment note",
     )
-    note.clients.add(client)
     note.contributors.add(user)
 
     activities = ActivityService.get_recent_activities(user=user)
@@ -124,9 +124,9 @@ def test_my_activity_does_not_duplicate_notes(user, project, client, task_record
         project=project,
         author=_colleague(),
         task_record=task_record,
+        client=client,
         content="A collaborative note on a shared task",
     )
-    note.clients.add(client)
     note.contributors.add(user)
 
     activities = ActivityService.get_recent_activities(user=user)
@@ -138,12 +138,12 @@ def test_my_activity_does_not_duplicate_notes(user, project, client, task_record
 
 def test_my_activity_excludes_unrelated_notes(user, project, client):
     """Notes by others with no link to the user stay out of 'My Activity'."""
-    note = CaseNote.objects.create(
+    CaseNote.objects.create(
         project=project,
         author=_colleague(),
+        client=client,
         content="Nothing to do with the user",
     )
-    note.clients.add(client)
 
     activities = ActivityService.get_recent_activities(user=user)
 

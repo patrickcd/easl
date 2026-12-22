@@ -6,12 +6,15 @@ import { computed, reactive, ref, watch } from 'vue'
 import { easlwebApiClientsCreateClient, easlwebApiClientsSearchClients } from '~/client'
 import { extractErrorMessage } from '~/lib/api'
 
-const props = defineProps<{
-  /** Selected client ids (v-model). */
+const props = withDefaults(defineProps<{
+  /** Selected client ids (v-model). Always an array, also in single mode,
+      where it holds at most one id (case notes link one client, issue #62). */
   modelValue: number[]
+  /** Allow one client only (default: unlimited, as used by task records). */
+  multiple?: boolean
   /** Display names for ids chosen before mount (e.g. an existing note). */
   initialClients?: Array<{ id: number, display_name: string }>
-}>()
+}>(), { multiple: true })
 
 const emit = defineEmits<{
   'update:modelValue': [ids: number[]]
@@ -21,8 +24,17 @@ const emit = defineEmits<{
 }>()
 
 const selected = computed({
-  get: () => props.modelValue,
-  set: (ids: number[]) => emit('update:modelValue', [...ids]),
+  get: () => (props.multiple ? props.modelValue : props.modelValue[0] ?? null),
+  set: (value: unknown) => {
+    if (props.multiple) {
+      emit('update:modelValue', [...(value as number[])])
+    }
+    else {
+      // el-select single mode clears to '' rather than null.
+      const id = value == null || value === '' ? null : Number(value)
+      emit('update:modelValue', id == null ? [] : [id])
+    }
+  },
 })
 
 /** id -> display name, for options of ids that aren't in the current search. */
@@ -121,8 +133,14 @@ async function submitCreate() {
       },
     })
     names.value[data.id] = data.display_name
-    if (!selected.value.includes(data.id))
-      emit('update:modelValue', [...selected.value, data.id])
+    if (props.multiple) {
+      if (!props.modelValue.includes(data.id))
+        emit('update:modelValue', [...props.modelValue, data.id])
+    }
+    else {
+      // Single mode: a quick-created client replaces the selection.
+      emit('update:modelValue', [data.id])
+    }
     showCreate.value = false
     ElMessage.success(`Client created: ${data.display_name}`)
   }
@@ -155,7 +173,7 @@ watch(
   <div>
     <el-select
       v-model="selected"
-      multiple
+      :multiple="multiple"
       filterable
       remote
       clearable

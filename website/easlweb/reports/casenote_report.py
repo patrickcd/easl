@@ -363,10 +363,8 @@ def _add_client_table(doc, clients):
 def _build_context_line(case_note: CaseNote) -> str:
     """Build the context line: Client Name · Project Name"""
     parts = []
-    clients = case_note.clients.all()
-    if clients:
-        names = [c.display_name for c in clients]
-        parts.append(", ".join(names))
+    if case_note.client:
+        parts.append(case_note.client.display_name)
     if case_note.project:
         parts.append(case_note.project.name)
     return " · ".join(parts) if parts else ""
@@ -425,11 +423,10 @@ def generate_casenote_document(case_note: CaseNote) -> BytesIO:
         ("Note ID", case_note.sqid),
     ]
 
-    clients = case_note.clients.all()
-    if clients:
+    if case_note.client:
         metadata.extend(
             [
-                ("Clients", str(len(clients))),
+                ("Client", case_note.client.display_name),
             ]
         )
 
@@ -472,9 +469,10 @@ def generate_casenote_document(case_note: CaseNote) -> BytesIO:
     # --- Summary table ---
     _add_metadata_table(doc, metadata)
 
-    # --- Client(s) ---
+    # --- Client ---
+    clients = [case_note.client] if case_note.client else []
     if clients:
-        heading = doc.add_heading("Client(s)", level=2)
+        heading = doc.add_heading("Client", level=2)
         for run in heading.runs:
             run.font.color.rgb = RGBColor(0x20, 0x1F, 0x1E)
         _add_client_table(doc, clients)
