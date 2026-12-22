@@ -9,6 +9,7 @@ import {
   easlwebApiClientsSearchClients,
   easlwebApiMemosCreateMemo,
   easlwebApiMemosDeleteMemo,
+  easlwebApiMemosGetMemo,
   easlwebApiMemosListMemos,
   easlwebApiMemosUpdateMemo,
   easlwebApiNotesCreateNote,
@@ -42,7 +43,8 @@ import { useUserStore } from '~/stores/user'
  *   confirmed section deletion.
  * - PATCHes are idempotent and auto-retry with backoff / on reconnect.
  *   Failed creates are NOT auto-retried (a lost response is indistinguishable
- *   from a failed request) — they show "not saved — Retry".
+ *   from a failed request) — they show "not saved — Retry" and are excluded
+ *   from every automatic flush until the user acts (Retry, or typing more).
  */
 
 type SectionStatus = 'idle' | 'saving' | 'offline' | 'error'
@@ -60,6 +62,8 @@ interface MemoDraft {
   meetingDate: string | null
   serverSqid: string | null
   baseUpdated: string | null
+  /** A create attempt failed: the record's existence is uncertain. */
+  createFailed: boolean
 }
 
 interface NoteDraft {
@@ -71,6 +75,8 @@ interface NoteDraft {
   clientSqid: string
   clientNumericId: number
   clientName: string
+  /** A create attempt failed: the record's existence is uncertain. */
+  createFailed: boolean
 }
 
 interface NoteSection {
@@ -85,12 +91,19 @@ interface NoteSection {
   serverNumericId: number | null
   /** Content as last known on the server; null while never saved. */
   snapshot: string | null
-  /** memo_id as last sent to the server (drives linking/unlinking). */
+  /** memo_id as last acknowledged by the server (drives linking). */
   linkedMemoId: number | null
   baseUpdated: string | null
   status: SectionStatus
   error: string
   restoredAt: string | null
+  /** Restored with its server identity but not yet re-verified (offline) —
+   * reconciled on reconnect; shown as device-saved until then. */
+  needsVerification: boolean
+  /** A create attempt failed: excluded from automatic flushes. */
+  createFailed: boolean
+  /** Deletion in progress: block further saves. */
+  deleting: boolean
   retryTimer: number | null
   retryDelay: number
   flushing: boolean
@@ -117,7 +130,12 @@ const drafts = useDraftsStore()
 
 const loading = ref(true)
 const loadError = ref('')
+const serverOffline = ref(false)
 const projectName = ref('')
+
+/** Bumped whenever the page switches project; in-flight saves from the old
+ * project must never apply their responses to the new project's state. */
+const pageGeneration = ref(0)
 
 const meetingDate = ref(todayISO())
 const online = ref(navigator.onLine)
@@ -142,6 +160,9 @@ const memo = reactive({
   status: 'idle' as SectionStatus,
   error: '',
   restoredAt: null as string | null,
+  needsVerification: false,
+  createFailed: false,
+  deleting: false,
   retryTimer: null as number | null,
   retryDelay: RETRY_BASE_MS,
   flushing: false,
@@ -152,6 +173,9 @@ const memoKey = computed(() => draftKeys.writeupMemo(projectId.value))
 const reportUrl = computed(() =>
   memo.serverSqid ? `/api/memos/${memo.serverSqid}/export/` : undefined,
 )
+const subtitle = computed(() =>
+  `${projectName.value ? `${projectName.value} — ` : ''}write up meeting notes for the contracting body. Each section saves automatically as you type; nothing is lost if you go offline or close your laptop.`,
+)
 
 function todayISO(): string {
   const now = new Date()
@@ -160,9 +184,11 @@ function todayISO(): string {
 
 // --- dirty tracking --------------------------------------------------------
 
+// Never saved: dirty once it has a title (its identity anchor) or body text
+// (preserved as a draft until the title names the memo).
 const memoDirty = computed(() =>
   memo.snapshot == null
-    ? memo.title.trim() !== '' // never saved: dirty once it has a title
+    ? memo.title.trim() !== '' || memo.content.trim() !== ''
     : memo.title !== memo.snapshot.title || memo.content !== memo.snapshot.content,
 )
 
@@ -173,9 +199,26 @@ function noteDirty(s: NoteSection): boolean {
 }
 
 // hey-api throws the parsed response body for HTTP errors (a plain object
-// with `detail`); only fetch-level failures (offline, aborted) are Errors.
+// with `detail`, enriched with the status by the api.ts error interceptor);
+// only fetch-level failures (offline, aborted) are Error instances.
 function isNetworkError(err: unknown): boolean {
   return err instanceof Error
+}
+
+function errorStatus(err: unknown): number | null {
+  if (err && typeof err === 'object' && 'status' in err) {
+    const status = (err as { status?: unknown }).status
+    if (typeof status === 'number')
+      return status
+  }
+  return null
+}
+
+/** Confirmed "record does not exist" — safe to recreate from a draft.
+ * Anything else (500, lost body, session expired) is NOT: recreating would
+ * risk duplicates, so those keep the record's identity as unverified. */
+function isRecordGone(err: unknown): boolean {
+  return !isNetworkError(err) && errorStatus(err) === 404
 }
 
 // --- draft mirroring -------------------------------------------------------
@@ -183,7 +226,9 @@ function isNetworkError(err: unknown): boolean {
 // after typing must lose nothing, so nothing waits on the save debounce.
 
 function mirrorMemoDraft() {
-  if (memo.serverSqid === null && memo.title.trim() === '') {
+  // A body typed before the title is still unsent text: keep the draft even
+  // though no memo can be POSTed yet (the title is its identity anchor).
+  if (memo.serverSqid === null && memo.title.trim() === '' && memo.content.trim() === '') {
     drafts.clear(memoKey.value)
     return
   }
@@ -193,6 +238,7 @@ function mirrorMemoDraft() {
     meetingDate: memo.meetingDate,
     serverSqid: memo.serverSqid,
     baseUpdated: memo.baseUpdated,
+    createFailed: memo.createFailed,
   })
 }
 
@@ -210,6 +256,7 @@ function mirrorNoteDraft(s: NoteSection) {
     clientSqid: s.clientSqid,
     clientNumericId: s.clientNumericId,
     clientName: s.clientName,
+    createFailed: s.createFailed,
   })
 }
 
@@ -219,10 +266,12 @@ const scheduleFlush = useDebounceFn(() => void flushAllDirty(), AUTO_SAVE_MS)
 
 function flushAllDirty(opts: FlushOptions = {}): Promise<unknown> {
   const jobs: Promise<void>[] = []
-  if (memo.show && (memoDirty.value || memo.status === 'offline'))
+  if (memo.show && !memo.deleting && !memo.createFailed
+    && (memoDirty.value || memo.status === 'offline')) {
     jobs.push(flushMemo(opts))
+  }
   for (const s of sections) {
-    if (noteDirty(s) || s.status === 'offline')
+    if (!s.deleting && !s.createFailed && (noteDirty(s) || s.status === 'offline'))
       jobs.push(flushNote(s, opts))
   }
   return Promise.all(jobs)
@@ -232,20 +281,36 @@ function flushAllSections(opts: FlushOptions = {}): Promise<unknown> {
   return Promise.all(sections.map(s => flushNote(s, opts)))
 }
 
+function clearMemoCreateFailure() {
+  if (memo.createFailed) {
+    memo.createFailed = false
+    memo.status = 'idle'
+    memo.error = ''
+  }
+}
+
 function onMemoTitleEdit(value: string) {
   memo.title = value
+  clearMemoCreateFailure()
   mirrorMemoDraft()
   scheduleFlush()
 }
 
 function onMemoContentEdit(value: string) {
   memo.content = value
+  clearMemoCreateFailure()
   mirrorMemoDraft()
   scheduleFlush()
 }
 
 function onNoteEdit(s: NoteSection, value: string) {
   s.content = value
+  // Typing more is explicit user action: autosave resumes for this section.
+  if (s.createFailed) {
+    s.createFailed = false
+    s.status = 'idle'
+    s.error = ''
+  }
   mirrorNoteDraft(s)
   scheduleFlush()
 }
@@ -268,11 +333,16 @@ async function flushMemo(opts: FlushOptions = {}) {
 }
 
 async function flushMemoOnce(opts: FlushOptions) {
+  if (memo.deleting)
+    return
+  const gen = pageGeneration.value
   const hasTitle = memo.title.trim() !== ''
 
   if (memo.serverSqid === null && !hasTitle) {
-    // Nothing saved and no title: no record, no draft.
-    drafts.clear(memoKey.value)
+    // No title: nothing can be POSTed yet. A body-only draft stays preserved
+    // locally so typed text survives a close or reload.
+    if (memo.content.trim() === '')
+      drafts.clear(memoKey.value)
     memo.status = 'idle'
     memo.error = ''
     return
@@ -303,19 +373,30 @@ async function flushMemoOnce(opts: FlushOptions) {
         keepalive: opts.keepalive,
         throwOnError: true,
       })
+      if (gen !== pageGeneration.value)
+        return // the page moved to another project mid-save
       memo.serverSqid = data.sqid
       memo.serverNumericId = data.id
       memo.snapshot = { title: data.title, content: data.content }
       memo.baseUpdated = data.updated_at ?? data.created_at
-      drafts.clear(memoKey.value)
+      memo.createFailed = false
       memo.status = 'idle'
       memo.error = ''
+      if (memoDirty.value)
+        mirrorMemoDraft()
+      else
+        drafts.clear(memoKey.value)
       // Notes saved before the memo was added are linked to it afterwards.
       void flushAllSections({ autoRetryOnly: true })
     }
     catch (err) {
+      if (gen !== pageGeneration.value)
+        return
+      // Creates are never auto-retried: "not saved — Retry".
+      memo.createFailed = true
       memo.status = 'error'
       memo.error = extractErrorMessage(err)
+      mirrorMemoDraft() // persist the uncertain-create flag with the draft
     }
     return
   }
@@ -332,14 +413,21 @@ async function flushMemoOnce(opts: FlushOptions) {
       keepalive: opts.keepalive,
       throwOnError: true,
     })
+    if (gen !== pageGeneration.value)
+      return
     memo.snapshot = { title: data.title, content: data.content }
     memo.baseUpdated = data.updated_at ?? data.created_at
-    drafts.clear(memoKey.value)
     memo.status = 'idle'
     memo.error = ''
     memo.retryDelay = RETRY_BASE_MS
+    if (memoDirty.value)
+      mirrorMemoDraft() // edits made while the save was in flight
+    else
+      drafts.clear(memoKey.value)
   }
   catch (err) {
+    if (gen !== pageGeneration.value)
+      return
     if (isNetworkError(err)) {
       memo.status = 'offline'
       memo.error = ''
@@ -370,6 +458,9 @@ async function flushNote(s: NoteSection, opts: FlushOptions = {}) {
 }
 
 async function flushNoteOnce(s: NoteSection, opts: FlushOptions) {
+  if (s.deleting)
+    return
+  const gen = pageGeneration.value
   const hasContent = s.content.trim() !== ''
 
   if (s.serverSqid === null && !hasContent) {
@@ -404,19 +495,31 @@ async function flushNoteOnce(s: NoteSection, opts: FlushOptions) {
         keepalive: opts.keepalive,
         throwOnError: true,
       })
+      if (gen !== pageGeneration.value)
+        return
       s.serverSqid = data.sqid
       s.serverNumericId = data.id
       s.snapshot = data.content
-      s.linkedMemoId = memo.serverNumericId
+      // The relationship the server acknowledged — not the current memo, so
+      // a memo created mid-flight cannot mark an unlinked note as linked.
+      s.linkedMemoId = data.memo?.id ?? null
       s.baseUpdated = data.last_updated_at ?? data.timestamp
-      drafts.clear(s.key)
+      s.createFailed = false
       s.status = 'idle'
       s.error = ''
+      if (noteDirty(s))
+        mirrorNoteDraft(s) // edits made while the create was in flight
+      else
+        drafts.clear(s.key)
     }
     catch (err) {
+      if (gen !== pageGeneration.value)
+        return
       // Creates are never auto-retried: "not saved — Retry".
+      s.createFailed = true
       s.status = 'error'
       s.error = extractErrorMessage(err)
+      mirrorNoteDraft(s) // persist the uncertain-create flag with the draft
     }
     return
   }
@@ -436,15 +539,22 @@ async function flushNoteOnce(s: NoteSection, opts: FlushOptions) {
       keepalive: opts.keepalive,
       throwOnError: true,
     })
+    if (gen !== pageGeneration.value)
+      return
     s.snapshot = data.content
-    s.linkedMemoId = memo.serverNumericId
+    s.linkedMemoId = data.memo?.id ?? null
     s.baseUpdated = data.last_updated_at ?? data.timestamp
-    drafts.clear(s.key)
     s.status = 'idle'
     s.error = ''
     s.retryDelay = RETRY_BASE_MS
+    if (noteDirty(s))
+      mirrorNoteDraft(s) // edits made while the save was in flight
+    else
+      drafts.clear(s.key)
   }
   catch (err) {
+    if (gen !== pageGeneration.value)
+      return
     if (isNetworkError(err)) {
       // PATCHes are idempotent: auto-retry with backoff and on reconnect.
       s.status = 'offline'
@@ -481,10 +591,13 @@ function scheduleMemoRetry() {
 }
 
 function retryMemo() {
+  // Explicit user action: the uncertain create may be attempted again.
+  memo.createFailed = false
   void flushMemo()
 }
 
 function retrySection(s: NoteSection) {
+  s.createFailed = false
   void flushNote(s)
 }
 
@@ -505,7 +618,7 @@ const DEVICE_STATE: StatusInfo = {
 function memoStatus(): StatusInfo {
   if (memo.status === 'error')
     return { show: true, tag: 'danger', text: memo.error || 'Not saved' }
-  if (memo.status === 'offline')
+  if (memo.status === 'offline' || memo.needsVerification)
     return DEVICE_STATE
   if (memo.serverSqid === null) {
     return memoDirty.value
@@ -534,7 +647,7 @@ function memoStatus(): StatusInfo {
 function noteStatus(s: NoteSection): StatusInfo {
   if (s.status === 'error')
     return { show: true, tag: 'danger', text: s.error || 'Not saved' }
-  if (s.status === 'offline')
+  if (s.status === 'offline' || s.needsVerification)
     return DEVICE_STATE
   if (s.serverSqid === null) {
     return noteDirty(s)
@@ -582,6 +695,8 @@ function adoptServerMemo(m: MemoOut) {
   memo.status = 'idle'
   memo.error = ''
   memo.restoredAt = null
+  memo.needsVerification = false
+  memo.createFailed = false
 }
 
 function adoptMemoDraft(
@@ -600,24 +715,63 @@ function adoptMemoDraft(
   memo.status = 'idle'
   memo.error = ''
   memo.restoredAt = savedAt
+  memo.needsVerification = false
+  memo.createFailed = false
   if (d.meetingDate)
     meetingDate.value = d.meetingDate
 }
 
-function restoreMemo(memoList: MemoOut[]) {
-  const draft = drafts.read<MemoDraft>(memoKey.value)
+function restoreMemo(memoList: MemoOut[], serverAvailable: boolean) {
+  const key = memoKey.value
+  const draft = drafts.read<MemoDraft>(key)
   if (!draft) {
     // Continue the project's newest memo, if any.
-    if (memoList.length > 0)
+    if (serverAvailable && memoList.length > 0)
       adoptServerMemo(memoList[0])
     return
   }
   const d = draft.data
+
+  if (d.createFailed && d.serverSqid === null) {
+    // An earlier create attempt failed: restore as "not saved — Retry"
+    // rather than silently POSTing again.
+    memo.show = true
+    memo.title = d.title
+    memo.content = d.content
+    memo.meetingDate = d.meetingDate
+    memo.serverSqid = null
+    memo.serverNumericId = null
+    memo.snapshot = null
+    memo.baseUpdated = d.baseUpdated
+    memo.status = 'error'
+    memo.error = 'Not saved — check your connection, then retry'
+    memo.restoredAt = draft.savedAt
+    memo.needsVerification = false
+    memo.createFailed = true
+    if (d.meetingDate)
+      meetingDate.value = d.meetingDate
+    return
+  }
+
+  if (!serverAvailable) {
+    // Cannot reach the server: adopt the draft without discarding its
+    // identity. An existing record stays unverified (device state) until a
+    // reconnect reconciles it, so no duplicate POST is attempted.
+    adoptMemoDraft(d, draft.savedAt, null)
+    if (d.serverSqid) {
+      memo.serverSqid = d.serverSqid
+      memo.snapshot = { title: d.title, content: d.content }
+      memo.baseUpdated = d.baseUpdated
+      memo.needsVerification = true
+    }
+    return
+  }
+
   const server = d.serverSqid
     ? memoList.find(m => m.sqid === d.serverSqid)
     : undefined
   if (server && isServerNewer(server.updated_at ?? server.created_at, d.baseUpdated)) {
-    drafts.clear(memoKey.value)
+    drafts.clear(key)
     ElMessage.info('The memo was updated elsewhere — its draft was discarded.')
     adoptServerMemo(server)
     return
@@ -635,6 +789,93 @@ function restoreMemo(memoList: MemoOut[]) {
     // Never saved, or deleted elsewhere: the draft is all there is —
     // restore it as a new memo.
     adoptMemoDraft(d, draft.savedAt, null)
+  }
+}
+
+/** Re-fetch the server copy of a restored-but-unverified record and
+ * reconcile (called on reconnect). */
+async function verifyMemo() {
+  if (memo.serverSqid === null || !memo.needsVerification)
+    return
+  const gen = pageGeneration.value
+  try {
+    const { data } = await easlwebApiMemosGetMemo<true>({
+      path: { memo_id: memo.serverSqid },
+      throwOnError: true,
+    })
+    if (gen !== pageGeneration.value)
+      return
+    memo.needsVerification = false
+    const serverUpdated = data.updated_at ?? data.created_at
+    if (isServerNewer(serverUpdated, memo.baseUpdated)) {
+      drafts.clear(memoKey.value)
+      ElMessage.info('The memo was updated elsewhere — its draft was discarded.')
+      adoptServerMemo(data)
+      return
+    }
+    memo.snapshot = { title: data.title, content: data.content }
+    memo.baseUpdated = serverUpdated
+    if (memoDirty.value)
+      void flushMemo({ autoRetryOnly: true })
+  }
+  catch (err) {
+    if (gen !== pageGeneration.value)
+      return
+    if (isRecordGone(err)) {
+      // The record was deleted elsewhere: the draft is a new memo.
+      memo.needsVerification = false
+      memo.serverSqid = null
+      memo.serverNumericId = null
+      memo.snapshot = null
+    }
+    // Still unreachable — stays unverified; retried on the next reconnect.
+  }
+}
+
+async function verifySection(s: NoteSection) {
+  if (s.serverSqid === null || !s.needsVerification)
+    return
+  const gen = pageGeneration.value
+  try {
+    const { data } = await easlwebApiNotesGetNote<true>({
+      path: { note_id: s.serverSqid },
+      throwOnError: true,
+    })
+    if (gen !== pageGeneration.value)
+      return
+    s.needsVerification = false
+    const serverUpdated = data.last_updated_at ?? data.timestamp
+    if (isServerNewer(serverUpdated, s.baseUpdated)) {
+      // The server copy moved on since the draft started — discard it.
+      drafts.clear(s.key)
+      s.content = data.content
+      s.snapshot = data.content
+      s.linkedMemoId = data.memo?.id ?? null
+      s.baseUpdated = serverUpdated
+      s.restoredAt = null
+      s.status = 'idle'
+      ElMessage.info(
+        `The note for ${s.clientName} was updated elsewhere — its draft was discarded.`,
+      )
+      return
+    }
+    s.snapshot = data.content
+    s.linkedMemoId = data.memo?.id ?? null
+    s.baseUpdated = serverUpdated
+    if (noteDirty(s))
+      void flushNote(s, { autoRetryOnly: true })
+  }
+  catch (err) {
+    if (gen !== pageGeneration.value)
+      return
+    if (isRecordGone(err)) {
+      // The record was deleted elsewhere: the draft becomes a new note.
+      s.needsVerification = false
+      s.serverSqid = null
+      s.serverNumericId = null
+      s.snapshot = null
+    }
+    // Still unreachable — stays unverified; retried on the next reconnect.
   }
 }
 
@@ -657,6 +898,9 @@ function makeSection(
     status: 'idle',
     error: '',
     restoredAt: null,
+    needsVerification: false,
+    createFailed: false,
+    deleting: false,
     retryTimer: null,
     retryDelay: RETRY_BASE_MS,
     flushing: false,
@@ -665,13 +909,14 @@ function makeSection(
   }
 }
 
-async function restoreNoteDraft(key: string): Promise<boolean> {
+async function restoreNoteDraft(key: string, pid: number): Promise<boolean> {
   const draft = drafts.read<NoteDraft>(key)
   if (!draft)
     return false
   const d = draft.data
   const section: NoteSection = {
     ...makeSection({ sqid: d.clientSqid, id: d.clientNumericId, display_name: d.clientName }),
+    key, // the draft's own (project-scoped) key, not the current route's
     content: d.content,
     meetingDate: d.meetingDate,
     linkedMemoId: d.linkedMemoId,
@@ -680,12 +925,24 @@ async function restoreNoteDraft(key: string): Promise<boolean> {
   if (d.meetingDate)
     meetingDate.value = d.meetingDate
 
+  if (d.createFailed && d.serverSqid === null) {
+    // An earlier create attempt failed: restore as "not saved — Retry"
+    // rather than silently POSTing again.
+    section.status = 'error'
+    section.error = 'Not saved — check your connection, then retry'
+    section.createFailed = true
+    sections.push(section)
+    return true
+  }
+
   if (d.serverSqid) {
     try {
       const { data: note } = await easlwebApiNotesGetNote<true>({
         path: { note_id: d.serverSqid },
         throwOnError: true,
       })
+      if (pid !== projectId.value)
+        return false // the page moved to another project mid-restore
       const serverUpdated = note.last_updated_at ?? note.timestamp
       if (isServerNewer(serverUpdated, d.baseUpdated)) {
         // The server copy moved on since the draft started — discard it.
@@ -702,17 +959,20 @@ async function restoreNoteDraft(key: string): Promise<boolean> {
       section.baseUpdated = serverUpdated
     }
     catch (err) {
-      if (isNetworkError(err)) {
-        // Offline: cannot verify the server copy. Adopt the draft with a
-        // matching snapshot so the restore never attempts a duplicate POST;
-        // the next PATCH (edit or reconnect) reconciles.
-        section.serverSqid = d.serverSqid
-        section.snapshot = d.content
+      if (pid !== projectId.value)
+        return false
+      if (isRecordGone(err)) {
+        // Confirmed deleted elsewhere: the draft is all that is left —
+        // restore it as a new note.
+        section.snapshot = null
       }
       else {
-        // The server record is gone (deleted elsewhere): the draft is all
-        // that is left — restore it as a new note.
-        section.snapshot = null
+        // Network or server trouble: keep the record's identity, mark it
+        // unverified (device state) and reconcile on reconnect — never
+        // silently recreate, which could produce a duplicate.
+        section.serverSqid = d.serverSqid
+        section.snapshot = d.content
+        section.needsVerification = true
       }
     }
   }
@@ -723,7 +983,10 @@ async function restoreNoteDraft(key: string): Promise<boolean> {
 async function load() {
   loading.value = true
   loadError.value = ''
+  serverOffline.value = false
   const pid = projectId.value
+  let serverAvailable = false
+  let memoList: MemoOut[] = []
   try {
     const [projectResult, clientsResult, memosResult] = await Promise.all([
       easlwebApiProjectsGetProject<true>({ path: { project_id: pid }, throwOnError: true }),
@@ -734,30 +997,47 @@ async function load() {
       return
     projectName.value = projectResult.data.name
     recentClients.value = clientsResult.data
-    restoreMemo(memosResult.data)
-    for (const key of drafts.writeUpKeys(pid)) {
-      if (key !== memoKey.value)
-        await restoreNoteDraft(key)
+    memoList = memosResult.data
+    serverAvailable = true
+  }
+  catch {
+    if (pid !== projectId.value)
+      return
+    // Offline (or backend unreachable): local drafts still hydrate below —
+    // navigating within the loaded SPA must reach its drafts without the
+    // network. Only a cold start with no connection cannot reach the SPA.
+  }
+  restoreMemo(memoList, serverAvailable)
+  for (const key of drafts.writeUpKeys(pid)) {
+    if (key !== memoKey.value)
+      await restoreNoteDraft(key, pid)
+  }
+  if (pid !== projectId.value)
+    return
+  if (!serverAvailable) {
+    serverOffline.value = true
+    if (drafts.writeUpKeys(pid).length === 0) {
+      loadError.value
+        = 'Cannot reach the server, and there are no drafts saved on this device for this project. Reconnect to load it.'
     }
-    // Complete interrupted saves: existing records whose draft differs from
-    // the server copy get their PATCH re-fired. Never-saved sections wait
-    // for user activity (creates are never auto-retried).
-    if (online.value) {
-      if (memo.serverSqid !== null && memoDirty.value)
-        void flushMemo({ autoRetryOnly: true })
-      for (const s of sections) {
-        if (s.serverSqid !== null && noteDirty(s))
-          void flushNote(s, { autoRetryOnly: true })
-      }
+  }
+  // Reconcile unverified restores and complete interrupted saves. When the
+  // network is actually down these fail gracefully and reconnect re-runs
+  // them. Never-saved sections wait for user activity (creates are never
+  // auto-retried).
+  if (online.value) {
+    if (memo.needsVerification)
+      void verifyMemo()
+    else if (memo.serverSqid !== null && memoDirty.value)
+      void flushMemo({ autoRetryOnly: true })
+    for (const s of sections) {
+      if (s.needsVerification)
+        void verifySection(s)
+      else if (s.serverSqid !== null && noteDirty(s))
+        void flushNote(s, { autoRetryOnly: true })
     }
   }
-  catch (err) {
-    loadError.value = extractErrorMessage(err)
-  }
-  finally {
-    if (pid === projectId.value)
-      loading.value = false
-  }
+  loading.value = false
 }
 
 // --- client sections -------------------------------------------------------
@@ -830,82 +1110,166 @@ function addMemo() {
   memo.status = 'idle'
   memo.error = ''
   memo.restoredAt = null
+  memo.needsVerification = false
+  memo.createFailed = false
+}
+
+/** Only offered once everything visible is saved: the previous memo and its
+ * linked notes stay untouched on the server, and a fresh session begins. */
+const canStartNewWriteUp = computed(() =>
+  memo.serverSqid !== null
+  && memo.status === 'idle'
+  && !memoDirty.value
+  && !sections.some(s => s.serverSqid === null || noteDirty(s) || s.status !== 'idle'),
+)
+
+function startNewWriteUp() {
+  drafts.clear(memoKey.value)
+  for (const s of sections) {
+    if (s.retryTimer !== null) {
+      clearTimeout(s.retryTimer)
+      s.retryTimer = null
+    }
+    // Saved sections: the draft mirrors server content and is redundant.
+    drafts.clear(s.key)
+  }
+  sections.splice(0, sections.length)
+  addMemo()
+  meetingDate.value = todayISO()
+}
+
+async function waitForFlush(state: { flushing: boolean }) {
+  while (state.flushing)
+    await new Promise(resolve => setTimeout(resolve, 25))
 }
 
 async function deleteMemo() {
+  memo.deleting = true
   try {
-    await ElMessageBox.confirm(
-      'Delete the project memo? Linked case notes are kept but become unlinked.',
-      'Delete memo',
-      { type: 'warning', confirmButtonText: 'Delete', cancelButtonText: 'Keep' },
-    )
-  }
-  catch {
-    return
-  }
-  if (memo.retryTimer !== null) {
-    clearTimeout(memo.retryTimer)
-    memo.retryTimer = null
-  }
-  if (memo.serverSqid !== null) {
-    try {
-      await easlwebApiMemosDeleteMemo<true>({
-        path: { memo_id: memo.serverSqid },
-        throwOnError: true,
-      })
-    }
-    catch (err) {
-      ElMessage.error(`Could not delete the memo: ${extractErrorMessage(err)}`)
-      return
-    }
-  }
-  drafts.clear(memoKey.value)
-  memo.show = false
-  memo.title = ''
-  memo.content = ''
-  memo.meetingDate = null
-  memo.serverSqid = null
-  memo.serverNumericId = null
-  memo.snapshot = null
-  memo.baseUpdated = null
-  memo.status = 'idle'
-  memo.error = ''
-  memo.restoredAt = null
-  // The server already unlinked the notes (SET_NULL); sections reconcile.
-  void flushAllSections({ autoRetryOnly: true })
-}
-
-async function deleteSection(s: NoteSection) {
-  if (s.serverSqid !== null) {
+    // Serialize with an in-flight save so the deletion applies to the final
+    // server state instead of racing it.
+    await waitForFlush(memo)
     try {
       await ElMessageBox.confirm(
-        `Delete the saved case note for ${s.clientName}? This permanently removes it.`,
-        'Delete section',
+        'Delete the project memo? Linked case notes are kept but become unlinked.',
+        'Delete memo',
         { type: 'warning', confirmButtonText: 'Delete', cancelButtonText: 'Keep' },
       )
     }
     catch {
       return
     }
+    if (memo.retryTimer !== null) {
+      clearTimeout(memo.retryTimer)
+      memo.retryTimer = null
+    }
+    if (memo.serverSqid !== null) {
+      try {
+        await easlwebApiMemosDeleteMemo<true>({
+          path: { memo_id: memo.serverSqid },
+          throwOnError: true,
+        })
+      }
+      catch (err) {
+        ElMessage.error(`Could not delete the memo: ${extractErrorMessage(err)}`)
+        return
+      }
+    }
+    drafts.clear(memoKey.value)
+    memo.show = false
+    memo.title = ''
+    memo.content = ''
+    memo.meetingDate = null
+    memo.serverSqid = null
+    memo.serverNumericId = null
+    memo.snapshot = null
+    memo.baseUpdated = null
+    memo.status = 'idle'
+    memo.error = ''
+    memo.restoredAt = null
+    memo.needsVerification = false
+    memo.createFailed = false
+    // The server already unlinked the notes (SET_NULL); sections reconcile.
+    void flushAllSections({ autoRetryOnly: true })
   }
-  if (s.retryTimer !== null) {
-    clearTimeout(s.retryTimer)
-    s.retryTimer = null
+  finally {
+    memo.deleting = false
   }
-  if (s.serverSqid !== null) {
+}
+
+async function deleteSection(s: NoteSection) {
+  s.deleting = true
+  try {
+    // Serialize with an in-flight save: a pending create must land (and then
+    // be deleted) instead of surviving its removed section as an orphan.
+    await waitForFlush(s)
+    if (s.serverSqid !== null || s.createFailed) {
+      // Saved, or a create whose outcome is uncertain (the record may exist).
+      try {
+        await ElMessageBox.confirm(
+          `Delete the case note for ${s.clientName}? Any saved copy is permanently removed.`,
+          'Delete section',
+          { type: 'warning', confirmButtonText: 'Delete', cancelButtonText: 'Keep' },
+        )
+      }
+      catch {
+        return
+      }
+    }
+    if (s.serverSqid !== null) {
+      try {
+        await easlwebApiNotesDeleteNote<true>({
+          path: { note_id: s.serverSqid },
+          throwOnError: true,
+        })
+      }
+      catch (err) {
+        ElMessage.error(`Could not delete the note: ${extractErrorMessage(err)}`)
+        return
+      }
+    }
+    drafts.clear(s.key)
+    sections.splice(sections.indexOf(s), 1)
+  }
+  finally {
+    s.deleting = false
+  }
+}
+
+const downloadingReport = ref(false)
+
+async function downloadReport() {
+  if (!reportUrl.value || downloadingReport.value)
+    return
+  downloadingReport.value = true
+  try {
+    // The report is generated from server state: push queued saves out first
+    // so it reflects what the user sees, not the last debounce tick.
+    flushAllLocal()
     try {
-      await easlwebApiNotesDeleteNote<true>({
-        path: { note_id: s.serverSqid },
-        throwOnError: true,
-      })
+      await flushAllDirty()
     }
-    catch (err) {
-      ElMessage.error(`Could not delete the note: ${extractErrorMessage(err)}`)
-      return
+    catch {
+      // Failures are surfaced per section; handled just below.
     }
+    const failed = memo.status === 'error' || sections.some(s => s.status === 'error')
+    if (failed) {
+      try {
+        await ElMessageBox.confirm(
+          'Some sections could not be saved. The report may be missing the latest text.',
+          'Report may be out of date',
+          { type: 'warning', confirmButtonText: 'Download anyway', cancelButtonText: 'Go back' },
+        )
+      }
+      catch {
+        return
+      }
+    }
+    window.location.assign(reportUrl.value)
   }
-  drafts.clear(s.key)
-  sections.splice(sections.indexOf(s), 1)
+  finally {
+    downloadingReport.value = false
+  }
 }
 
 // --- lifecycle: offline resilience -----------------------------------------
@@ -924,11 +1288,16 @@ function flushInFlight(opts: FlushOptions) {
 
 function onOnline() {
   online.value = true
-  // PATCHes auto-retry on reconnect; failed creates wait for the user.
-  if (memo.serverSqid !== null && (memoDirty.value || memo.status === 'offline'))
+  // Unverified restores reconcile first; PATCHes auto-retry on reconnect.
+  // Failed creates wait for the user.
+  if (memo.needsVerification)
+    void verifyMemo()
+  else if (memo.serverSqid !== null && (memoDirty.value || memo.status === 'offline'))
     void flushMemo({ autoRetryOnly: true })
   for (const s of sections) {
-    if (s.serverSqid !== null && (noteDirty(s) || s.status === 'offline'))
+    if (s.needsVerification)
+      void verifySection(s)
+    else if (s.serverSqid !== null && (noteDirty(s) || s.status === 'offline'))
       void flushNote(s, { autoRetryOnly: true })
   }
 }
@@ -956,6 +1325,7 @@ function cancelRetryTimers() {
 }
 
 function resetPage() {
+  pageGeneration.value++
   cancelRetryTimers()
   sections.splice(0, sections.length)
   memo.show = false
@@ -969,11 +1339,15 @@ function resetPage() {
   memo.status = 'idle'
   memo.error = ''
   memo.restoredAt = null
+  memo.needsVerification = false
+  memo.createFailed = false
+  memo.deleting = false
   memo.retryTimer = null
   memo.retryDelay = RETRY_BASE_MS
   meetingDate.value = todayISO()
   searchResults.value = []
   selectedClientSqid.value = ''
+  projectName.value = ''
 }
 
 onMounted(() => {
@@ -1030,11 +1404,11 @@ watch(() => route.params.id, (id, old) => {
         {{ online ? 'Online' : 'Offline' }}
       </el-tag>
       <el-button
-        tag="a"
-        :href="reportUrl"
         :disabled="!reportUrl"
+        :loading="downloadingReport"
         :icon="Download"
         type="primary"
+        @click="downloadReport"
       >
         Word Report
       </el-button>
@@ -1052,10 +1426,23 @@ watch(() => route.params.id, (id, old) => {
   />
 
   <template v-else>
+    <el-alert
+      v-if="serverOffline"
+      class="mb-4"
+      type="warning"
+      title="Can't reach the server — showing drafts saved on this device. Changes will sync when you reconnect."
+      :closable="false"
+    />
+    <el-alert
+      v-if="!drafts.isDurable"
+      class="mb-4"
+      type="warning"
+      title="This browser is blocking local drafts (storage unavailable) — unsaved text will be lost if the page closes before it syncs."
+      :closable="false"
+    />
+
     <p class="mb-4 text-sm text-gray-500">
-      {{ projectName }} — write up meeting notes for the contracting body. Each
-      section saves automatically as you type; nothing is lost if you go
-      offline or close your laptop.
+      {{ subtitle }}
     </p>
 
     <el-collapse class="mb-4">
@@ -1096,6 +1483,13 @@ watch(() => route.params.id, (id, old) => {
             >
               {{ memoStatus().text }}
             </el-tag>
+            <el-button
+              v-if="canStartNewWriteUp"
+              size="small"
+              @click="startNewWriteUp"
+            >
+              New write-up
+            </el-button>
             <el-button
               v-if="memo.status === 'error'"
               size="small"

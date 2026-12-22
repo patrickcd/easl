@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
-import { reactive } from 'vue'
+import { reactive, ref, watch } from 'vue'
+import { useUserStore } from '~/stores/user'
 
 /**
  * Local-first draft persistence (issue #68).
@@ -47,6 +48,21 @@ function fullKey(key: string): string {
   return `${STORAGE_PREFIX}:${key}`
 }
 
+/**
+ * Records which account the drafts belong to — never a draft itself, so
+ * readAll()'s prefix check skips it.
+ */
+const OWNER_KEY = `${STORAGE_PREFIX}-owner`
+
+function storedOwner(): string | null {
+  try {
+    return localStorage.getItem(OWNER_KEY)
+  }
+  catch {
+    return null
+  }
+}
+
 function parseEntry(raw: string): DraftEntry | null {
   try {
     const entry = JSON.parse(raw) as DraftEntry
@@ -59,7 +75,7 @@ function parseEntry(raw: string): DraftEntry | null {
   return null
 }
 
-function readAll(): Record<string, DraftEntry> {
+function readAll(accessible: { value: boolean }): Record<string, DraftEntry> {
   const entries: Record<string, DraftEntry> = {}
   try {
     for (let i = 0; i < localStorage.length; i++) {
@@ -73,6 +89,7 @@ function readAll(): Record<string, DraftEntry> {
   }
   catch {
     // localStorage unavailable (e.g. blocked cookies) — run without drafts.
+    accessible.value = false
   }
   return entries
 }
@@ -81,7 +98,49 @@ export const useDraftsStore = defineStore('drafts', () => {
   // Reactive mirror of localStorage: same-tab writes go through write()/clear()
   // (reactivity for "unfinished write-up" hints), the `storage` event covers
   // other tabs.
-  const entries = reactive<Record<string, DraftEntry>>(readAll())
+  const storageAccessible = { value: true }
+  const entries = reactive<Record<string, DraftEntry>>(readAll(storageAccessible))
+  /**
+   * False once a write is known to fail (quota, blocked storage): consumers
+   * must not claim "saved on this device". The in-memory copy still covers
+   * the current session.
+   */
+  const durable = ref(storageAccessible.value)
+
+  // Drafts hold one account's unsent text, so they never cross accounts on a
+  // shared browser: the first write stamps the owner, and a later sign-in as
+  // a different user purges everything before it can be read.
+  function bindOwner(username: string) {
+    if (storedOwner() === username)
+      return
+    try {
+      localStorage.removeItem(OWNER_KEY)
+    }
+    catch {
+      // Ignore — the purge below covers the in-memory mirror.
+    }
+    for (const key of Object.keys(entries)) {
+      delete entries[key]
+      try {
+        localStorage.removeItem(fullKey(key))
+      }
+      catch {
+        // Ignore — nothing depends on removal succeeding.
+      }
+    }
+    try {
+      localStorage.setItem(OWNER_KEY, username)
+    }
+    catch {
+      // Storage is failing anyway; `durable` will surface it on the next write.
+    }
+  }
+
+  const userStore = useUserStore()
+  watch(() => userStore.user?.username, (username) => {
+    if (username)
+      bindOwner(username)
+  }, { immediate: true })
 
   window.addEventListener('storage', (event) => {
     if (!event.key?.startsWith(`${STORAGE_PREFIX}:`))
@@ -117,7 +176,9 @@ export const useDraftsStore = defineStore('drafts', () => {
       localStorage.setItem(fullKey(key), JSON.stringify(entry))
     }
     catch {
-      // Quota or privacy mode: keep the in-memory draft for this session.
+      // Quota or privacy mode: keep the in-memory draft for this session,
+      // but tell consumers so they never claim device persistence.
+      durable.value = false
     }
   }
 
@@ -147,5 +208,5 @@ export const useDraftsStore = defineStore('drafts', () => {
     )
   }
 
-  return { read, write, clear, has, writeUpKeys }
+  return { read, write, clear, has, writeUpKeys, isDurable: durable }
 })

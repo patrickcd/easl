@@ -6,6 +6,15 @@ client.setConfig({
   credentials: 'include',
 })
 
+// hey-api throws the parsed response body on HTTP errors (with throwOnError)
+// without the status code; attach it so callers can tell a confirmed 404
+// (record gone) from a 500 or a lost connection.
+client.interceptors.error.use((error, response) => {
+  if (error && typeof error === 'object' && response)
+    (error as Record<string, unknown>).status = response.status
+  return error
+})
+
 client.interceptors.response.use((response) => {
   if (response.status === 401) {
     const next = encodeURIComponent(window.location.pathname)
