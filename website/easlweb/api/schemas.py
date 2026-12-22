@@ -5,6 +5,7 @@ from decimal import Decimal
 from typing import Literal
 
 from ninja import Schema
+from pydantic import Field
 
 # --- Lookup / Reference schemas ---
 
@@ -162,6 +163,50 @@ class TaskRecordIn(Schema):
     sessions_taken: str | None = None
 
 
+# --- Project Memo schemas (issue #69) ---
+
+
+class MemoRef(Schema):
+    id: int
+    sqid: str
+    title: str
+
+
+class CaseNoteRef(Schema):
+    """Lightweight backref entry: the case notes taken inside a memo."""
+
+    id: int
+    sqid: str
+    timestamp: datetime
+
+
+class MemoOut(Schema):
+    id: int
+    sqid: str
+    project: ProjectRef
+    title: str
+    content: str
+    created_by: UserRef
+    created_at: datetime
+    updated_by: UserRef | None = None
+    updated_at: datetime | None = None
+    case_notes: list[CaseNoteRef] = []
+
+
+class MemoIn(Schema):
+    project_id: int
+    title: str = Field(max_length=150)
+    content: str
+
+
+class MemoUpdate(Schema):
+    """PATCH payload: project_id is optional — omitted means keep."""
+
+    project_id: int | None = None
+    title: str = Field(max_length=150)
+    content: str
+
+
 # --- Case Note schemas ---
 
 
@@ -184,6 +229,7 @@ class CaseNoteOut(Schema):
     client: ClientRef | None = None
     author: UserRef
     task_record: TaskRecordOut | None = None
+    memo: MemoRef | None = None
     timestamp: datetime
     content: str
     attachments: list[AttachmentOut] = []
@@ -195,6 +241,7 @@ class CaseNoteIn(Schema):
     project_id: int | None = None
     client_id: int | None = None
     task_record_id: int | None = None
+    memo_id: int | None = None
     content: str
 
 

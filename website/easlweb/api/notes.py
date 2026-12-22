@@ -67,6 +67,15 @@ def _note_to_dict(note: CaseNote) -> dict:
         ),
         "last_updated_at": note.last_updated_at,
         "task_record": _task_to_dict(note.task_record) if note.task_record else None,
+        "memo": (
+            {
+                "id": note.memo.id,
+                "sqid": note.memo.sqid,
+                "title": note.memo.title,
+            }
+            if note.memo is not None
+            else None
+        ),
         "timestamp": note.timestamp,
         "content": note.content,
         "attachments": [
@@ -90,6 +99,7 @@ def get_note(request, note_id: str):
             "client",
             "author",
             "last_updated_by",
+            "memo",
             "task_record__project",
             "task_record__staff",
         ).prefetch_related("attachments"),
@@ -139,6 +149,7 @@ def create_note(request, payload: CaseNoteIn):
     project_id = data.pop("project_id", None)
     client_id = data.pop("client_id", None)
     task_record_id = data.pop("task_record_id", None)
+    memo_id = data.pop("memo_id", None)
 
     note = CaseNote(author=user, **data)
     if project_id is not None:
@@ -147,6 +158,8 @@ def create_note(request, payload: CaseNoteIn):
         note.client_id = client_id
     if task_record_id is not None:
         note.task_record_id = task_record_id
+    if memo_id is not None:
+        note.memo_id = memo_id
 
     note.save()
     note.refresh_from_db()
@@ -160,6 +173,7 @@ def update_note(request, note_id: str, payload: CaseNoteIn):
     project_id = data.pop("project_id", None)
     client_id = data.pop("client_id", None)
     task_record_id = data.pop("task_record_id", None)
+    memo_id = data.pop("memo_id", None)
 
     for attr, value in data.items():
         setattr(note, attr, value)
@@ -176,6 +190,10 @@ def update_note(request, note_id: str, payload: CaseNoteIn):
         note.task_record_id = task_record_id
     else:
         note.task_record_id = None
+    if memo_id is not None:
+        note.memo_id = memo_id
+    else:
+        note.memo_id = None
 
     # Stamp the collaborative-editing metadata so edited notes surface in the
     # activity feed (which orders by last_updated_at).
