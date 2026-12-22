@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { Timer } from '@element-plus/icons-vue'
-import { computed, watch } from 'vue'
+import { computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { easlwebApiClientsGetClient } from '~/client'
 import ActivityList from '~/components/activity/ActivityList.vue'
 import { useActivityFeed } from '~/composables/useActivityFeed'
 import { useDetail } from '~/composables/useDetail'
-import { formatDate, identityStatusTag } from '~/lib/activity'
+import { DEFAULT_ACTIVITY_FILTERS, formatDate, identityStatusTag } from '~/lib/activity'
+import { useProjectsStore } from '~/stores/projects'
 
 const route = useRoute('/clients/ref/[sqid]')
 const router = useRouter()
@@ -17,6 +18,45 @@ const { data: client, loading, error, reload } = useDetail(async () => {
   })
   return result.data
 })
+
+// Issue #35: reached from a project page via ?project=<id>, the client page
+// is project-scoped — it lists the client's recent case notes for that
+// project, and back returns to the project.
+const projectId = computed(() => {
+  const raw = route.query.project
+  const n = typeof raw === 'string' ? Number(raw) : Number.NaN
+  return Number.isInteger(n) && n > 0 ? n : null
+})
+
+const projectsStore = useProjectsStore()
+onMounted(() => {
+  if (projectId.value)
+    void projectsStore.fetchProjects()
+})
+const projectName = computed(() =>
+  projectId.value ? projectsStore.byId(projectId.value)?.name ?? null : null,
+)
+
+// The project-scoped case-note list (numeric ids resolved once loaded).
+const {
+  activities: projectNotes,
+  loading: notesLoading,
+  error: notesError,
+  fetchActivities: fetchProjectNotes,
+} = useActivityFeed(() => ({
+  clientId: client.value?.id,
+  projectId: projectId.value ?? undefined,
+  limit: 10,
+}))
+
+watch(client, (loaded) => {
+  if (loaded && projectId.value)
+    void fetchProjectNotes({ ...DEFAULT_ACTIVITY_FILTERS, type: 'note' })
+})
+
+function goBack() {
+  void router.push(projectId.value ? `/projects/${projectId.value}` : '/')
+}
 
 // vue-router reuses this component instance when navigating between clients
 // (e.g. clicking another client's name in the activity feed), so the
@@ -48,7 +88,7 @@ const statusTag = computed(() =>
 </script>
 
 <template>
-  <el-page-header class="mb-4" @back="router.push('/')">
+  <el-page-header class="mb-4" @back="goBack">
     <template #content>
       <span class="inline-flex items-center gap-2">
         <AppIcon name="User" />
@@ -109,6 +149,29 @@ const statusTag = computed(() =>
       </el-col>
     </el-row>
 
+    <el-card
+      v-if="projectId"
+      shadow="never"
+      class="mb-4"
+    >
+      <template #header>
+        Recent case notes<template v-if="projectName">
+          in {{ projectName }}
+        </template>
+      </template>
+      <el-alert v-if="notesError" type="error" :title="notesError" :closable="false" />
+      <el-skeleton v-else-if="notesLoading" :rows="3" animated />
+      <el-empty v-else-if="!projectNotes.length" description="No case notes in this project yet" />
+      <ul v-else class="project-notes">
+        <li v-for="note in projectNotes" :key="note.sqid">
+          <RouterLink :to="`/notes/ref/${note.sqid}`">
+            {{ note.summary }}
+          </RouterLink>
+          <span class="project-notes__meta">— {{ note.actor }}</span>
+        </li>
+      </ul>
+    </el-card>
+
     <ActivityList
       :activities="activities"
       :loading="feedLoading"
@@ -117,3 +180,19 @@ const statusTag = computed(() =>
     />
   </template>
 </template>
+
+<style scoped>
+.project-notes {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.project-notes li {
+  margin-bottom: 0.25rem;
+}
+
+.project-notes__meta {
+  color: var(--ep-text-color-secondary);
+  font-size: 0.85rem;
+}
+</style>

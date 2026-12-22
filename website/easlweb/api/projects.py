@@ -2,14 +2,19 @@
 
 from datetime import date
 
+from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
 from ninja import Router
 from ninja.errors import HttpError
 
 from easlweb.models import Project, Target, User
+from easlweb.services import _note_feed_summary
 
-from .schemas import ProjectOut, TargetProgressOut
+from .schemas import NotePreviewOut, ProjectClientOut, ProjectOut, TargetProgressOut
 from .target_progress import target_progress_rows
+
+# Case notes shown per client on the project page's client list (issue #35).
+RECENT_NOTES_PER_CLIENT = 3
 
 router = Router()
 
@@ -67,6 +72,48 @@ def get_project(request, project_id: int):
         pk=project_id,
     )
     return _project_to_dict(project)
+
+
+@router.get("/{project_id}/clients/", response=list[ProjectClientOut])
+def project_clients(request, project_id: int):
+    """Clients with recent case notes in this project, most recent first.
+
+    Supports the staff navigation flow (issue #35): home -> project ->
+    client. Same visibility rule as get_project: external clinicians only
+    reach projects they are assigned to (404 otherwise, no information
+    leak). Notes are previewed, not returned in full — content stays
+    behind the note detail endpoint.
+    """
+    project = get_object_or_404(_visible_projects(request.auth), pk=project_id)
+    notes = (
+        project.case_notes.filter(client__isnull=False)
+        .annotate(effective_at=Coalesce("last_updated_at", "timestamp"))
+        .select_related("client", "author")
+        .order_by("-effective_at")
+    )
+    grouped: dict[int, ProjectClientOut] = {}
+    for note in notes:
+        entry = grouped.get(note.client_id)
+        if entry is None:
+            client = note.client
+            entry = ProjectClientOut(
+                id=client.id,
+                sqid=client.sqid,
+                display_name=client.display_name,
+                identity_status=client.identity_status,
+                recent_notes=[],
+            )
+            grouped[note.client_id] = entry
+        if len(entry.recent_notes) < RECENT_NOTES_PER_CLIENT:
+            entry.recent_notes.append(
+                NotePreviewOut(
+                    sqid=note.sqid,
+                    timestamp=note.effective_at,
+                    author=note.author.get_full_name() or note.author.username,
+                    summary=_note_feed_summary(note.content),
+                )
+            )
+    return list(grouped.values())
 
 
 @router.get("/{project_id}/target-progress/", response=TargetProgressOut)

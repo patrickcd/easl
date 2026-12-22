@@ -92,6 +92,45 @@
         ]
       }
     },
+    "/api/projects/{project_id}/clients/": {
+      "get": {
+        "operationId": "easlweb_api_projects_project_clients",
+        "summary": "Project Clients",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "schema": {
+              "title": "Project Id",
+              "type": "integer"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProjectClientOut"
+                  },
+                  "title": "Response",
+                  "type": "array"
+                }
+              }
+            }
+          }
+        },
+        "description": "Clients with recent case notes in this project, most recent first.\n\nSupports the staff navigation flow (issue #35): home -> project ->\nclient. Same visibility rule as get_project: external clinicians only\nreach projects they are assigned to (404 otherwise, no information\nleak). Notes are previewed, not returned in full \u2014 content stays\nbehind the note detail endpoint.",
+        "security": [
+          {
+            "EasyAuth": []
+          }
+        ]
+      }
+    },
     "/api/projects/{project_id}/target-progress/": {
       "get": {
         "operationId": "easlweb_api_projects_project_target_progress",
@@ -2363,6 +2402,73 @@
           "full_name"
         ],
         "title": "UserRef",
+        "type": "object"
+      },
+      "NotePreviewOut": {
+        "description": "Compact case-note entry for the project / client navigation lists.",
+        "properties": {
+          "sqid": {
+            "title": "Sqid",
+            "type": "string"
+          },
+          "timestamp": {
+            "format": "date-time",
+            "title": "Timestamp",
+            "type": "string"
+          },
+          "author": {
+            "title": "Author",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sqid",
+          "timestamp",
+          "author",
+          "summary"
+        ],
+        "title": "NotePreviewOut",
+        "type": "object"
+      },
+      "ProjectClientOut": {
+        "description": "A client with their recent case notes inside one project.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "sqid": {
+            "title": "Sqid",
+            "type": "string"
+          },
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "identity_status": {
+            "title": "Identity Status",
+            "type": "string"
+          },
+          "recent_notes": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/NotePreviewOut"
+            },
+            "title": "Recent Notes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "sqid",
+          "display_name",
+          "identity_status"
+        ],
+        "title": "ProjectClientOut",
         "type": "object"
       },
       "TargetProgressOut": {
