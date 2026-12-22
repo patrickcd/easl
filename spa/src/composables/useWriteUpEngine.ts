@@ -977,6 +977,10 @@ export function useWriteUpEngine(options: UseWriteUpEngineOptions) {
           // silently recreate, which could produce a duplicate.
           section.serverSqid = d.serverSqid
           section.snapshot = d.content
+          // The draft's baseUpdated is what the reconcile compares against:
+          // without it the server would always count as "newer" and the
+          // draft would be discarded even when it never moved on.
+          section.baseUpdated = d.baseUpdated
           section.needsVerification = true
         }
       }
