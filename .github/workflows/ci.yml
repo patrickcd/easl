@@ -91,6 +91,9 @@ jobs:
       - name: Lint
         run: pnpm lint
         working-directory: spa
+      - name: Unit tests (vitest)
+        run: pnpm test
+        working-directory: spa
       - name: Type-check & build
         run: pnpm typecheck && pnpm build
         working-directory: spa
