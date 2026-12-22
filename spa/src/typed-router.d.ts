@@ -94,9 +94,16 @@ declare module 'vue-router/auto-routes' {
       { sqid: ParamValue<false> },
       | never
     >,
-    '/projects/[id]': RouteRecordInfo<
-      '/projects/[id]',
+    '/projects/[id]/': RouteRecordInfo<
+      '/projects/[id]/',
       '/projects/:id',
+      { id: ParamValue<true> },
+      { id: ParamValue<false> },
+      | never
+    >,
+    '/projects/[id]/write-up': RouteRecordInfo<
+      '/projects/[id]/write-up',
+      '/projects/:id/write-up',
       { id: ParamValue<true> },
       { id: ParamValue<false> },
       | never
@@ -214,13 +221,21 @@ declare module 'vue-router/auto-routes' {
       pathParamNames:
         | never
     }
-    'src/pages/projects/[id].vue': {
+    'src/pages/projects/[id]/index.vue': {
       routes:
-        | '/projects/[id]'
+        | '/projects/[id]/'
       views:
         | never
       pathParamNames:
-        | 'id'
+        | never
+    }
+    'src/pages/projects/[id]/write-up.vue': {
+      routes:
+        | '/projects/[id]/write-up'
+      views:
+        | never
+      pathParamNames:
+        | never
     }
     'src/pages/tasks/new.vue': {
       routes:

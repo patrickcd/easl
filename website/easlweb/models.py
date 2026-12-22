@@ -268,6 +268,10 @@ class CaseNote(models.Model):
     )
 
     timestamp = models.DateTimeField(auto_now_add=True)
+    # The day the encounter happened (issue #68) — a meeting may be written
+    # up days later. Distinct from timestamp, which stays auto_now_add so
+    # note ordering, activity feed and session trends keep their meaning.
+    meeting_date = models.DateField(null=True, blank=True)
     content = models.TextField()
 
     # Collaborative editing fields
@@ -346,6 +350,9 @@ class Memo(models.Model):
     project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name="memos")
     title = models.CharField(max_length=150)
     content = models.TextField()
+    # The day the encounter happened (issue #68); created_at stays the
+    # write-up date. Printed alongside it in the Word report.
+    meeting_date = models.DateField(null=True, blank=True)
 
     # Attribution mirrors CaseNote's collaborative-editing fields: set
     # updated_* by passing save(updated_by=user), never by hand.
@@ -387,14 +394,22 @@ class Memo(models.Model):
 # normal field; only contributors remain an m2m-tracked relation.
 auditlog.register(
     CaseNote,
-    include_fields=["author", "content", "project", "task_record", "client", "memo"],
+    include_fields=[
+        "author",
+        "content",
+        "project",
+        "task_record",
+        "client",
+        "memo",
+        "meeting_date",
+    ],
     m2m_fields=["contributors"],
 )
 auditlog.register(
     Memo,
     # created_at/updated_* are bookkeeping; auditlog's own actor/timestamp
     # already say who did what when. created_by is user-meaningful.
-    include_fields=["title", "content", "project", "created_by"],
+    include_fields=["title", "content", "project", "created_by", "meeting_date"],
 )
 auditlog.register(CaseNoteAttachment)
 # Explicit m2m_fields: without them, link changes on tasks are invisible to

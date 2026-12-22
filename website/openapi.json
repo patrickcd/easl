@@ -743,6 +743,39 @@
             "EasyAuth": []
           }
         ]
+      },
+      "delete": {
+        "operationId": "easlweb_api_notes_delete_note",
+        "summary": "Delete Note",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "note_id",
+            "schema": {
+              "title": "Note Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseNoteOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "Hard-delete a case note (issue #68 write-up section removal).\n\nSame gate as PATCH: management and staff may delete any note; external\nclinicians are read-only and get a 404 (not 403) so writable state is\nnever disclosed. django-auditlog records the deletion.",
+        "security": [
+          {
+            "EasyAuth": []
+          }
+        ]
       }
     },
     "/api/case-notes/{note_id}/export/": {
@@ -1070,6 +1103,34 @@
             }
           }
         },
+        "security": [
+          {
+            "EasyAuth": []
+          }
+        ]
+      }
+    },
+    "/api/memos/{memo_id}/export/": {
+      "get": {
+        "operationId": "easlweb_api_memos_export_memo",
+        "summary": "Export Memo",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "memo_id",
+            "schema": {
+              "title": "Memo Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "description": "Download the meeting write-up as a Word document (docx attachment).\n\nRead access matches the memo detail endpoint: management and staff see\nall memos, external clinicians those of their assigned projects. The\ncombined document carries the memo plus every linked case note in full\n(issue #68).",
         "security": [
           {
             "EasyAuth": []
@@ -3146,6 +3207,18 @@
             "title": "Timestamp",
             "type": "string"
           },
+          "meeting_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meeting Date"
+          },
           "content": {
             "title": "Content",
             "type": "string"
@@ -3259,6 +3332,18 @@
               }
             ],
             "title": "Memo Id"
+          },
+          "meeting_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meeting Date"
           },
           "content": {
             "title": "Content",
@@ -3458,6 +3543,18 @@
             "title": "Content",
             "type": "string"
           },
+          "meeting_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meeting Date"
+          },
           "created_by": {
             "$ref": "#/components/schemas/UserRef"
           },
@@ -3523,6 +3620,18 @@
           "content": {
             "title": "Content",
             "type": "string"
+          },
+          "meeting_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meeting Date"
           }
         },
         "required": [
@@ -3555,6 +3664,18 @@
           "content": {
             "title": "Content",
             "type": "string"
+          },
+          "meeting_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meeting Date"
           }
         },
         "required": [

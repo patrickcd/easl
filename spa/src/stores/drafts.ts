@@ -1,0 +1,151 @@
+import { defineStore } from 'pinia'
+import { reactive } from 'vue'
+
+/**
+ * Local-first draft persistence (issue #68).
+ *
+ * One store owns all `localStorage`-backed drafts for note/memo editing
+ * surfaces. Keys are namespaced by surface so multiple pages can share the
+ * store without colliding, e.g.:
+ *
+ *   writeup:memo:{project id}          — the Write Up page's memo section
+ *   writeup:note:{project id}:{client sqid} — one client section
+ *   note:edit:{note sqid}              — reserved for the note edit page
+ *
+ * Entries are schema-versioned: an entry written by another version of the
+ * shape is discarded rather than half-interpreted. Drafts are small markdown
+ * strings, so synchronous string storage is fine at this scale (a year of
+ * write-ups would not approach the ~5 MB quota).
+ *
+ * Accepted degradations (see issue #68): localStorage is per-browser-profile,
+ * so drafts do not follow staff across machines, and a cold start with no
+ * connection cannot reach the SPA at all.
+ */
+
+const STORAGE_PREFIX = 'easl-draft'
+const SCHEMA_VERSION = 1
+
+export interface DraftEntry<T = unknown> {
+  /** Schema version of the entry shape. */
+  v: number
+  /** ISO timestamp of the last local write ("Draft restored from {time}"). */
+  savedAt: string
+  data: T
+}
+
+/**
+ * Namespaced keys per surface. Projects have no sqid, so their numeric id
+ * keys the namespace — it never leaves the browser.
+ */
+export const draftKeys = {
+  writeupMemo: (projectId: number) => `writeup:memo:${projectId}`,
+  writeupNote: (projectId: number, clientSqid: string) =>
+    `writeup:note:${projectId}:${clientSqid}`,
+}
+
+function fullKey(key: string): string {
+  return `${STORAGE_PREFIX}:${key}`
+}
+
+function parseEntry(raw: string): DraftEntry | null {
+  try {
+    const entry = JSON.parse(raw) as DraftEntry
+    if (entry && entry.v === SCHEMA_VERSION && typeof entry.savedAt === 'string')
+      return entry
+  }
+  catch {
+    // Corrupt or foreign entry — ignore it.
+  }
+  return null
+}
+
+function readAll(): Record<string, DraftEntry> {
+  const entries: Record<string, DraftEntry> = {}
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const storageKey = localStorage.key(i)
+      if (!storageKey?.startsWith(`${STORAGE_PREFIX}:`))
+        continue
+      const entry = parseEntry(localStorage.getItem(storageKey) ?? '')
+      if (entry)
+        entries[storageKey.slice(STORAGE_PREFIX.length + 1)] = entry
+    }
+  }
+  catch {
+    // localStorage unavailable (e.g. blocked cookies) — run without drafts.
+  }
+  return entries
+}
+
+export const useDraftsStore = defineStore('drafts', () => {
+  // Reactive mirror of localStorage: same-tab writes go through write()/clear()
+  // (reactivity for "unfinished write-up" hints), the `storage` event covers
+  // other tabs.
+  const entries = reactive<Record<string, DraftEntry>>(readAll())
+
+  window.addEventListener('storage', (event) => {
+    if (!event.key?.startsWith(`${STORAGE_PREFIX}:`))
+      return
+    const key = event.key.slice(STORAGE_PREFIX.length + 1)
+    if (event.newValue === null) {
+      delete entries[key]
+    }
+    else {
+      const entry = parseEntry(event.newValue)
+      if (entry)
+        entries[key] = entry
+    }
+  })
+
+  /**
+   * The draft for *key*, or null. Entries from another schema version read
+   * as absent.
+   */
+  function read<T>(key: string): DraftEntry<T> | null {
+    const entry = entries[key]
+    return entry && entry.v === SCHEMA_VERSION ? (entry as DraftEntry<T>) : null
+  }
+
+  function write<T>(key: string, data: T): void {
+    const entry: DraftEntry<T> = {
+      v: SCHEMA_VERSION,
+      savedAt: new Date().toISOString(),
+      data,
+    }
+    entries[key] = entry
+    try {
+      localStorage.setItem(fullKey(key), JSON.stringify(entry))
+    }
+    catch {
+      // Quota or privacy mode: keep the in-memory draft for this session.
+    }
+  }
+
+  function clear(key: string): void {
+    delete entries[key]
+    try {
+      localStorage.removeItem(fullKey(key))
+    }
+    catch {
+      // Ignore — nothing depends on removal succeeding.
+    }
+  }
+
+  /** Whether an unsaved draft exists for *key* (reactive). */
+  function has(key: string): boolean {
+    return read(key) !== null
+  }
+
+  /**
+   * All draft keys belonging to one project's Write Up surface — powers the
+   * "unfinished write-up" hint on the project detail page.
+   */
+  function writeUpKeys(projectId: number): string[] {
+    const notePrefix = `writeup:note:${projectId}:`
+    return Object.keys(entries).filter(
+      key => key === draftKeys.writeupMemo(projectId) || key.startsWith(notePrefix),
+    )
+  }
+
+  return { read, write, clear, has, writeUpKeys }
+})

@@ -334,3 +334,26 @@ def test_staff_can_autosave_other_users_note_content(user, case_note):
     assert response.status_code == 200
     case_note.refresh_from_db()
     assert case_note.content == "Autosaved by staff"
+
+
+# ---------------------------------------------------------------------------
+# Note deletion (issue #68 write-up section removal)
+# ---------------------------------------------------------------------------
+
+
+def test_staff_can_delete_note(user, case_note):
+    response = _client_for(user).delete(f"/api/case-notes/{case_note.sqid}/")
+    assert response.status_code == 200
+    assert not CaseNote.objects.filter(pk=case_note.pk).exists()
+
+
+def test_external_user_cannot_delete_note(external_user, case_note):
+    response = _client_for(external_user).delete(f"/api/case-notes/{case_note.sqid}/")
+    assert response.status_code == 404
+    assert CaseNote.objects.filter(pk=case_note.pk).exists()
+
+
+def test_delete_note_requires_authentication(case_note):
+    response = _client_for().delete(f"/api/case-notes/{case_note.sqid}/")
+    assert response.status_code == 401
+    assert CaseNote.objects.filter(pk=case_note.pk).exists()

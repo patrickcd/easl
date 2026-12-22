@@ -77,6 +77,7 @@ def _note_to_dict(note: CaseNote) -> dict:
             else None
         ),
         "timestamp": note.timestamp,
+        "meeting_date": note.meeting_date,
         "content": note.content,
         "attachments": [
             {
@@ -174,6 +175,12 @@ def update_note(request, note_id: str, payload: CaseNoteIn):
     client_id = data.pop("client_id", None)
     task_record_id = data.pop("task_record_id", None)
     memo_id = data.pop("memo_id", None)
+    # meeting_date is only applied when provided: partial PATCHers (e.g. the
+    # note edit page) must not wipe it. Clearing happens by writing up a new
+    # session, not by nulling the field (issue #68).
+    data.pop("meeting_date", None)
+    if payload.meeting_date is not None:
+        note.meeting_date = payload.meeting_date
 
     for attr, value in data.items():
         setattr(note, attr, value)
@@ -209,3 +216,17 @@ def update_note_content(request, note_id: str, payload: ContentUpdate):
     note.content = payload.content
     note.save(updated_by=request.auth)
     return _note_to_dict(note)
+
+
+@router.delete("/{note_id}/", response=CaseNoteOut)
+def delete_note(request, note_id: str):
+    """Hard-delete a case note (issue #68 write-up section removal).
+
+    Same gate as PATCH: management and staff may delete any note; external
+    clinicians are read-only and get a 404 (not 403) so writable state is
+    never disclosed. django-auditlog records the deletion.
+    """
+    note = _editable_note(request, note_id)
+    data = _note_to_dict(note)
+    note.delete()
+    return data
