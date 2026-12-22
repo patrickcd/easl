@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import type { FormRules, TabPaneName } from 'element-plus'
+import type { FormRules } from 'element-plus'
 import { useDebounceFn, useTimeAgo } from '@vueuse/core'
 import { storeToRefs } from 'pinia'
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { easlwebApiNotesGetNote, easlwebApiNotesUpdateNote, easlwebApiNotesUpdateNoteContent, easlwebApiTasksListTasks } from '~/client'
 import ClientPicker from '~/components/clients/ClientPicker.vue'
+import RichTextEditor from '~/components/ui/RichTextEditor.vue'
 import { useDetail } from '~/composables/useDetail'
 import { formatDateTime, taskTypeLabel } from '~/lib/activity'
 import { extractErrorMessage } from '~/lib/api'
-import { renderMarkdown } from '~/lib/markdown'
 import { useProjectsStore } from '~/stores/projects'
 
 const route = useRoute('/notes/ref/[sqid]/edit')
@@ -147,8 +147,6 @@ watch([() => form.projectId, () => form.taskRecordId, () => form.content, client
     void saveChanges()
 }, { deep: true })
 
-const previewContent = computed(() => renderMarkdown(form.content))
-
 // Read-only context shown above the editor: these fields identify the note
 // and must stay visible even when the Details controls are collapsed.
 // Computed from live form state so it reflects unsaved Project/Clients edits
@@ -170,11 +168,6 @@ const contextProject = computed(() => {
     return note.value.project?.name ?? '—'
   return projects.value.find(project => project.id === form.projectId)?.name ?? '—'
 })
-
-function onTabChange(name: TabPaneName) {
-  if (name === 'preview')
-    void persistChanges()
-}
 
 onBeforeRouteLeave(async () => await persistChanges())
 
@@ -216,61 +209,18 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
       </el-descriptions-item>
     </el-descriptions>
 
-    <h3>
-      Content
-      <el-popover placement="right" width="360" trigger="click">
-        <template #reference>
-          <el-button link aria-label="Formatting tips" title="Formatting tips">
-            <AppIcon name="QuestionFilled" />
-          </el-button>
-        </template>
-        <p class="m-0">
-          <strong>Writing tips</strong>
-        </p>
-        <p class="m-0">
-          Notes support some simple formatting. Type:
-        </p>
-        <ul class="mb-1 mt-1 pl-4">
-          <li><code># My heading</code> — a large heading</li>
-          <li><code>## My section</code> — a smaller heading</li>
-          <li><code>**important**</code> — <strong>important</strong></li>
-          <li><code>*noted*</code> — <em>noted</em></li>
-          <li><code>- point one</code> — bullet lists</li>
-          <li><code>1. first</code> — numbered lists</li>
-        </ul>
-        <el-text size="small" type="info">
-          Leave a blank line between paragraphs. Anything else is kept as
-          plain text in the Word export.
-        </el-text>
-      </el-popover>
-    </h3>
+    <h3>Content</h3>
 
+    <!-- WYSIWYG editor; stores markdown in the backend (issue #64). The pale
+         warm background makes the note text read as user-contributed, as the
+         textarea did before. -->
     <el-form-item prop="content">
-      <el-tabs style="width: 100%" default-value="edit" @tab-change="onTabChange">
-        <el-tab-pane label="Edit" name="edit">
-          <!-- Pale warm background makes the note text read as user-contributed -->
-          <el-input
-            v-model="form.content"
-            type="textarea"
-            :autosize="{ minRows: 10, maxRows: 40 }"
-            style="--ep-input-bg-color: var(--ep-color-warning-light-9)"
-          />
-        </el-tab-pane>
-        <el-tab-pane label="Preview" name="preview">
-          <!-- Content is sanitized markdown (see lib/markdown.ts). Rendered
-               exactly like the detail page, warm background to match. -->
-          <!-- eslint-disable vue/no-v-html -->
-          <div
-            v-if="previewContent"
-            style="min-height: 14rem; padding: 0.5rem 1rem; border-radius: 4px; background-color: var(--ep-color-warning-light-9)"
-            v-html="previewContent"
-          />
-          <!-- eslint-enable vue/no-v-html -->
-          <el-text v-else type="info">
-            (no content)
-          </el-text>
-        </el-tab-pane>
-      </el-tabs>
+      <RichTextEditor
+        v-model="form.content"
+        placeholder="Write your note…"
+        :autofocus="note.content === ''"
+        style="--ep-input-bg-color: var(--ep-color-warning-light-9)"
+      />
     </el-form-item>
 
     <el-text v-if="saveStatus === 'saving'" size="small" type="info">
