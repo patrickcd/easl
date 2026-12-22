@@ -2,7 +2,7 @@ import type { UserOut } from '~/client'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
-import { draftKeys, useDraftsStore } from './drafts'
+import { draftKeys, isServerNewer, useDraftsStore } from './drafts'
 import { useUserStore } from './user'
 
 const PREFIX = 'easl-draft:'
@@ -193,5 +193,46 @@ describe('drafts store: writeUpKeys scoping', () => {
     expect(keys).toHaveLength(2)
     expect(keys).toContain(draftKeys.writeupMemo(1))
     expect(keys).toContain(draftKeys.writeupNote(1, 'sq-a'))
+  })
+})
+
+describe('drafts store: note surface keys (issue #75)', () => {
+  it('namespaces note edit drafts per note sqid, the new-note form globally', async () => {
+    await bindAs('amy')
+    const drafts = useDraftsStore()
+    drafts.write(draftKeys.noteEdit('sq-1'), { content: 'being edited' })
+    drafts.write(draftKeys.noteEdit('sq-2'), { content: 'another note' })
+    drafts.write(draftKeys.noteNew(), { projectId: 1 })
+
+    expect(drafts.has(draftKeys.noteEdit('sq-1'))).toBe(true)
+    expect(drafts.has(draftKeys.noteEdit('sq-2'))).toBe(true)
+    expect(drafts.has(draftKeys.noteNew())).toBe(true)
+    expect(drafts.read<{ content: string }>(draftKeys.noteEdit('sq-1'))?.data).toEqual({ content: 'being edited' })
+  })
+
+  it('keeps note surface keys out of the write-up key set', async () => {
+    await bindAs('amy')
+    const drafts = useDraftsStore()
+    drafts.write(draftKeys.noteEdit('sq-1'), { content: 'x' })
+    drafts.write(draftKeys.noteNew(), { projectId: 1 })
+    drafts.write(draftKeys.writeupMemo(3), { title: 'w' })
+
+    expect(drafts.writeUpKeys(3)).toEqual([draftKeys.writeupMemo(3)])
+  })
+})
+
+describe('isServerNewer (#68 conflict policy)', () => {
+  it('is false when the server record was never updated', () => {
+    expect(isServerNewer(null, '2026-01-01T00:00:00Z')).toBe(false)
+  })
+
+  it('is true when the draft has no base timestamp to anchor to', () => {
+    expect(isServerNewer('2026-01-01T00:00:00Z', null)).toBe(true)
+  })
+
+  it('compares strictly: an unchanged record does not discard the draft', () => {
+    expect(isServerNewer('2026-01-02T10:00:00Z', '2026-01-02T10:00:00Z')).toBe(false)
+    expect(isServerNewer('2026-01-02T10:00:01Z', '2026-01-02T10:00:00Z')).toBe(true)
+    expect(isServerNewer('2026-01-02T09:59:59Z', '2026-01-02T10:00:00Z')).toBe(false)
   })
 })

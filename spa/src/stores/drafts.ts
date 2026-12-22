@@ -11,7 +11,8 @@ import { useUserStore } from '~/stores/user'
  *
  *   writeup:memo:{project id}          — the Write Up page's memo section
  *   writeup:note:{project id}:{client sqid} — one client section
- *   note:edit:{note sqid}              — reserved for the note edit page
+ *   note:edit:{note sqid}              — the note edit page (issue #75)
+ *   note:new                           — the new-note header form (issue #75)
  *
  * Entries are schema-versioned: an entry written by another version of the
  * shape is discarded rather than half-interpreted. Drafts are small markdown
@@ -42,6 +43,23 @@ export const draftKeys = {
   writeupMemo: (projectId: number) => `writeup:memo:${projectId}`,
   writeupNote: (projectId: number, clientSqid: string) =>
     `writeup:note:${projectId}:${clientSqid}`,
+  noteEdit: (noteSqid: string) => `note:edit:${noteSqid}`,
+  noteNew: () => 'note:new',
+}
+
+/**
+ * The #68 conflict policy's comparison: has the server record moved on since
+ * the moment a draft started (its `baseUpdated` snapshot of the record's
+ * last-updated timestamp)? A missing server timestamp counts as "never
+ * updated" (not newer); a missing base means nothing anchors the draft to
+ * the record's current state, so the server counts as newer.
+ */
+export function isServerNewer(serverUpdated: string | null, baseUpdated: string | null): boolean {
+  if (serverUpdated === null)
+    return false
+  if (baseUpdated === null)
+    return true
+  return new Date(serverUpdated).getTime() > new Date(baseUpdated).getTime()
 }
 
 function fullKey(key: string): string {
