@@ -1265,7 +1265,7 @@
             }
           }
         },
-        "description": "Merged feed of tasks and case notes, newest first.\n\nPer org policy all authenticated staff can see everything; `mine=true`\n(the default) narrows the feed to the caller's own tasks/notes plus\ncollaborative notes they contributed to. Fetch detail for an item via\n`/task-records/{sqid}/` or `/case-notes/{sqid}/`.",
+        "description": "Merged feed of tasks and case notes, newest first.\n\nPer org policy all authenticated staff can see everything; `mine=true`\n(the default) narrows the feed to the caller's own tasks/notes plus\ncollaborative notes they contributed to. Fetch detail for an item via\n`/task-records/{sqid}/` or `/case-notes/{sqid}/`.\n\nProject visibility still applies when the feed is scoped: a `project_id`\nfilter 404s for projects the caller cannot see, and a `contract_id`\nfilter is intersected with the caller's visible projects (external\nclinicians only reach projects they are assigned to). The unfiltered\nglobal feed keeps the everyone-sees-all policy above.",
         "security": [
           {
             "EasyAuth": []
