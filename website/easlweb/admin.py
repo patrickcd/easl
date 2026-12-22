@@ -44,13 +44,6 @@ class TargetInline(admin.TabularInline):
     extra = 0
 
 
-class CaseNoteInline(admin.TabularInline):
-    model = CaseNote.clients.through
-    extra = 0
-    verbose_name = "Case Note"
-    verbose_name_plural = "Case Notes"
-
-
 class TaskRecordInline(admin.TabularInline):
     model = TaskRecord.clients.through
     extra = 0
@@ -328,13 +321,15 @@ class CaseNoteAdmin(AuditlogHistoryAdminMixin, admin.ModelAdmin):
         "sqid__exact",
         "content",
     )
-    filter_horizontal = ("clients",)
+    # A note has exactly one client now (issue #62); the searchable
+    # dropdown keeps the change form usable with a large client table.
+    autocomplete_fields = ("client",)
     inlines = (AttachmentInline,)
 
     def client_list(self, obj):
-        return ", ".join(c.display_name for c in obj.clients.all()) or "—"
+        return obj.client.display_name if obj.client else "—"
 
-    client_list.short_description = "Clients"
+    client_list.short_description = "Client"
 
 
 @admin.register(CaseNoteAttachment)

@@ -266,10 +266,14 @@ def _relink_to_primary(primary: Client, duplicates: Sequence[Client]) -> dict[st
                     f"Cannot merge clients: {rel.related_model.__name__}."
                     f"{rel.field.name} is a unique relation."
                 )
+            moved = 0
             for dup in duplicates:
-                rel.related_model._default_manager.filter(
+                moved += rel.related_model._default_manager.filter(
                     **{rel.field.name: dup.pk}
                 ).update(**{rel.field.name: primary.pk})
+            if moved:
+                # str(): verbose_name_plural may be a lazy translation proxy.
+                relinked[str(rel.related_model._meta.verbose_name_plural)] = moved
     return relinked
 
 

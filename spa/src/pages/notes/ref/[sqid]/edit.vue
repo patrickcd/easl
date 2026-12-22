@@ -38,6 +38,8 @@ const form = reactive({
   taskRecordId: null as number | null,
   content: '',
 })
+// A note belongs to exactly one client (issue #62); the picker still
+// speaks arrays, so the single selection is wrapped.
 const clientIds = ref<number[]>([])
 const clientNames = ref<Record<number, string>>({})
 const initialClients = ref<Array<{ id: number, display_name: string }>>([])
@@ -53,7 +55,7 @@ function snapshot() {
     project_id: form.projectId,
     task_record_id: form.taskRecordId,
     content: form.content,
-    client_ids: [...clientIds.value],
+    client_id: clientIds.value[0] ?? null,
   }
 }
 
@@ -65,14 +67,10 @@ watch(note, (loaded) => {
   form.projectId = loaded.project?.id ?? null
   form.taskRecordId = loaded.task_record?.id ?? null
   form.content = loaded.content
-  clientIds.value = (loaded.clients ?? []).map(client => client.id)
-  clientNames.value = Object.fromEntries(
-    (loaded.clients ?? []).map(client => [client.id, client.display_name]),
-  )
-  initialClients.value = (loaded.clients ?? []).map(client => ({
-    id: client.id,
-    display_name: client.display_name,
-  }))
+  const linked = loaded.client
+  clientIds.value = linked ? [linked.id] : []
+  clientNames.value = linked ? { [linked.id]: linked.display_name } : {}
+  initialClients.value = linked ? [{ id: linked.id, display_name: linked.display_name }] : []
   lastSaved.value = snapshot()
   hydrated.value = true
 }, { once: true })
@@ -81,14 +79,10 @@ const rules: FormRules = {
   content: [{ required: true, message: 'Content is required', trigger: 'blur' }],
 }
 
-function sameIds(a: number[], b: number[]) {
-  return a.length === b.length && b.every(id => a.includes(id))
-}
-
 function sameDetails(a: ReturnType<typeof snapshot>, b: ReturnType<typeof snapshot>) {
   return a.project_id === b.project_id
     && a.task_record_id === b.task_record_id
-    && sameIds(a.client_ids, b.client_ids)
+    && a.client_id === b.client_id
 }
 
 const hasUnsavedChanges = computed(() => {
@@ -204,7 +198,7 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
       <el-descriptions-item label="Project">
         {{ contextProject }}
       </el-descriptions-item>
-      <el-descriptions-item label="Clients">
+      <el-descriptions-item label="Client">
         {{ contextClients }}
       </el-descriptions-item>
     </el-descriptions>
@@ -261,9 +255,10 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', onBeforeUnload)
           </el-select>
         </el-form-item>
 
-        <el-form-item label="Clients">
+        <el-form-item label="Client">
           <ClientPicker
             v-model="clientIds"
+            :multiple="false"
             :initial-clients="initialClients"
             @named="onClientsNamed"
           />

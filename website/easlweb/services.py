@@ -26,6 +26,13 @@ def _note_feed_summary(content: str) -> str:
     return collapsed if len(collapsed) <= 100 else collapsed[:99] + "…"
 
 
+def _note_client_items(note: CaseNote) -> list[dict]:
+    """Related-items list for a note: its (single) client, if any."""
+    if note.client is None:
+        return []
+    return [{"name": note.client.display_name, "sqid": note.client.sqid}]
+
+
 @dataclass
 class NormalizedActivity:
     """A unified representation of any activity type."""
@@ -103,11 +110,16 @@ class ActivityService:
         client: Client | None,
         project: Project | None,
         contract: Contract | None,
+        clients_field: str = "clients",
     ) -> Q | None:
-        """Combine optional scope filters (ANDed) into a single Q, or None."""
+        """Combine optional scope filters (ANDed) into a single Q, or None.
+
+        ``clients_field`` is the model's link to Client: ``clients`` (m2m on
+        TaskRecord) or ``client`` (FK on CaseNote, issue #62).
+        """
         filters: list[Q] = []
         if client is not None:
-            filters.append(Q(clients=client))
+            filters.append(Q(**{clients_field: client}))
         if project is not None:
             filters.append(Q(project=project))
         if contract is not None:
@@ -150,10 +162,11 @@ class ActivityService:
             CaseNote.objects.filter(author=user)
             .select_related(
                 "project",
+                "client",
                 "author",
                 "task_record",
             )
-            .prefetch_related("clients", "contributors")
+            .prefetch_related("contributors")
         )
 
         # Notes authored by others but relevant to the user: attached to the
@@ -167,20 +180,24 @@ class ActivityService:
             .exclude(author=user)
             .select_related(
                 "project",
+                "client",
                 "author",
                 "task_record",
             )
-            .prefetch_related("clients", "contributors")
+            .prefetch_related("contributors")
             .distinct()
         )
 
         results: list[NormalizedActivity] = []
 
         combined_filter = cls._scope_filter(client, project, contract)
+        note_filter = cls._scope_filter(
+            client, project, contract, clients_field="client"
+        )
         if combined_filter:
             user_tasks = user_tasks.filter(combined_filter)
-            user_notes = user_notes.filter(combined_filter)
-            related_notes = related_notes.filter(combined_filter)
+            user_notes = user_notes.filter(note_filter)
+            related_notes = related_notes.filter(note_filter)
 
         user_tasks, user_notes, related_notes = cls._apply_activity_filters(
             user_tasks,
@@ -214,13 +231,6 @@ class ActivityService:
             )
 
         for note in user_notes:
-            related_items = [
-                {
-                    "name": c.display_name,
-                    "sqid": c.sqid,
-                }
-                for c in note.clients.all()[:3]
-            ]
             results.append(
                 NormalizedActivity(
                     type="note",
@@ -228,19 +238,12 @@ class ActivityService:
                     # Effective update time: edits bump the note up the feed.
                     timestamp=note.last_updated_at or note.timestamp,
                     summary=_note_feed_summary(note.content),
-                    related_items=related_items,
+                    related_items=_note_client_items(note),
                     actor=note.author.get_full_name() or note.author.username,
                 )
             )
 
         for note in related_notes:
-            related_items = [
-                {
-                    "name": c.display_name,
-                    "sqid": c.sqid,
-                }
-                for c in note.clients.all()[:3]
-            ]
             results.append(
                 NormalizedActivity(
                     type="note",
@@ -248,7 +251,7 @@ class ActivityService:
                     # Effective update time: edits bump the note up the feed.
                     timestamp=note.last_updated_at or note.timestamp,
                     summary=_note_feed_summary(note.content),
-                    related_items=related_items,
+                    related_items=_note_client_items(note),
                     actor=note.author.get_full_name() or note.author.username,
                 )
             )
@@ -278,14 +281,17 @@ class ActivityService:
 
         note_qs = CaseNote.objects.select_related(
             "project",
+            "client",
             "author",
             "task_record",
-        ).prefetch_related("clients", "contributors")
+        ).prefetch_related("contributors")
 
         combined_filter = cls._scope_filter(client, project, contract)
         if combined_filter:
             task_qs = task_qs.filter(combined_filter)
-            note_qs = note_qs.filter(combined_filter)
+            note_qs = note_qs.filter(
+                cls._scope_filter(client, project, contract, clients_field="client")
+            )
 
         task_qs, note_qs, _ = cls._apply_activity_filters(
             task_qs,
@@ -321,13 +327,6 @@ class ActivityService:
             )
 
         for note in note_qs:
-            related_items = [
-                {
-                    "name": c.display_name,
-                    "sqid": c.sqid,
-                }
-                for c in note.clients.all()[:3]
-            ]
             results.append(
                 NormalizedActivity(
                     type="note",
@@ -335,7 +334,7 @@ class ActivityService:
                     # Effective update time: edits bump the note up the feed.
                     timestamp=note.last_updated_at or note.timestamp,
                     summary=_note_feed_summary(note.content),
-                    related_items=related_items,
+                    related_items=_note_client_items(note),
                     actor=note.author.get_full_name() or note.author.username,
                 )
             )
@@ -358,13 +357,18 @@ class ActivityService:
         """Apply source-specific search and filter values to activity querysets."""
         search = search.strip()
         if search:
-            client_match = (
+            task_client_match = (
                 Q(clients__first_name__icontains=search)
                 | Q(clients__last_name__icontains=search)
                 | Q(clients__alias__icontains=search)
             )
-            task_qs = task_qs.filter(Q(details__icontains=search) | client_match)
-            note_match = Q(content__icontains=search) | client_match
+            note_client_match = (
+                Q(client__first_name__icontains=search)
+                | Q(client__last_name__icontains=search)
+                | Q(client__alias__icontains=search)
+            )
+            task_qs = task_qs.filter(Q(details__icontains=search) | task_client_match)
+            note_match = Q(content__icontains=search) | note_client_match
             note_qs = note_qs.filter(note_match)
             collaborative_note_qs = collaborative_note_qs.filter(note_match)
 

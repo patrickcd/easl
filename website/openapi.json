@@ -2854,13 +2854,15 @@
               }
             ]
           },
-          "clients": {
-            "default": [],
-            "items": {
-              "$ref": "#/components/schemas/ClientRef"
-            },
-            "title": "Clients",
-            "type": "array"
+          "client": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClientRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "author": {
             "$ref": "#/components/schemas/UserRef"
@@ -2938,13 +2940,16 @@
             ],
             "title": "Project Id"
           },
-          "client_ids": {
-            "default": [],
-            "items": {
-              "type": "integer"
-            },
-            "title": "Client Ids",
-            "type": "array"
+          "client_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Id"
           },
           "task_record_id": {
             "anyOf": [

@@ -83,7 +83,7 @@ def test_add_metadata_table_odd_number_of_pairs():
 
 def test_build_context_line_no_clients_no_project(case_note):
     case_note.project = None
-    case_note.clients.clear()
+    case_note.client = None
     case_note.save()
     assert _build_context_line(case_note) == ""
 
@@ -95,7 +95,7 @@ def test_build_context_line_clients_only(case_note):
 
 
 def test_build_context_line_project_only(case_note):
-    case_note.clients.clear()
+    case_note.client = None
     case_note.save()
     assert _build_context_line(case_note) == "Street Outreach Service"
 

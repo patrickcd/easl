@@ -329,24 +329,20 @@ class Command(BaseCommand):
                 TaskRecord.TaskType.POST_INCIDENT,
                 TaskRecord.TaskType.OTHER,
             ):
+                # A note belongs to exactly one client: the first of the
+                # task's clients, when the task has any.
+                tr_clients = list(tr.clients.all())
                 cn = CaseNote.objects.create(
                     project=tr.project,
                     author=tr.staff,
                     task_record=tr,
+                    client=random.choice(tr_clients) if tr_clients else None,
                     content=fake.paragraph(nb_sentences=5),
                 )
                 self._backdate_timestamp(
                     cn,
                     min(tr.date + timedelta(hours=random.randint(1, 48)), now),
                 )
-                # clients is M2M on CaseNote
-                tr_clients = list(tr.clients.all())
-                if tr_clients:
-                    cn.clients.set(
-                        random.sample(
-                            tr_clients, k=min(len(tr_clients), random.randint(1, 2))
-                        )
-                    )
                 linked_count += 1
 
         # Create standalone Case Notes (not linked to any Task Record),
@@ -356,6 +352,7 @@ class Command(BaseCommand):
                 project=random.choice(projects),
                 author=random.choice(users),
                 task_record=None,
+                client=random.choice(clients),
                 content=fake.paragraph(nb_sentences=5),
             )
             self._backdate_timestamp(
@@ -363,9 +360,6 @@ class Command(BaseCommand):
                 timezone.make_aware(
                     fake.date_time_between(start_date="-18M", end_date="now")
                 ),
-            )
-            cn.clients.set(
-                random.sample(clients, k=min(len(clients), random.randint(1, 2)))
             )
 
         total = linked_count + standalone_count

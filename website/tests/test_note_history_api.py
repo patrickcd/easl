@@ -69,13 +69,20 @@ def test_creation_entry_lists_initial_values(user, project, case_note):
     assert created[0]["actor"] is None
 
 
-def test_clients_link_edit_is_logged(user, case_note):
-    """m2m-only edits produce a history entry (previously invisible)."""
+def test_client_link_edit_is_logged(user, case_note):
+    """Re-pointing a note's client is a tracked field change (issue #62)."""
+    from easlweb.models import Client
+
+    other = Client.objects.create(first_name="Jane", last_name="Roe")
+    case_note.client = other
+    case_note.save()
+
     entries = _get_history(user, case_note.sqid).json()
-    # The case_note fixture links one client → newest entry is the m2m change
+    # The re-point is the newest entry; FK values render as display names.
     assert entries[0]["action"] == "updated"
-    assert entries[0]["changes"][0]["field"] == "Clients"
-    assert entries[0]["changes"][0]["new"].startswith("Added John Doe")
+    assert entries[0]["changes"][0]["field"] == "Client"
+    assert entries[0]["changes"][0]["old"] == "John Doe (aka JD)"
+    assert entries[0]["changes"][0]["new"] == "Jane Roe"
 
 
 # ---------------------------------------------------------------------------
@@ -267,29 +274,25 @@ def test_creation_entry_has_no_diff(user, case_note):
     assert content_change["diff"] is None
 
 
-def test_m2m_add_and_remove_logged(user, case_note):
+def test_client_repoint_logged(user, case_note):
+    """Changing a note's client through the API logs the FK change."""
     jane = Client.objects.create(first_name="Jane", last_name="Roe")
     response = _patch_note(
         user,
         case_note.sqid,
         {
             "content": case_note.content,
-            "client_ids": [jane.id],
+            "client_id": jane.id,
         },
     )
     assert response.status_code == 200
 
     entries = _get_history(user, case_note.sqid).json()
-    phrases = [
-        c[key]
-        for e in entries
-        for c in e["changes"]
-        if c["field"] == "Clients"
-        for key in ("old", "new")
-        if c[key]
-    ]
-    assert any(p.startswith("Added Jane Roe") for p in phrases)
-    assert any(p.startswith("Removed John Doe") for p in phrases)
+    client_change = next(
+        c for e in entries for c in e["changes"] if c["field"] == "Client"
+    )
+    assert client_change["old"] == "John Doe (aka JD)"
+    assert client_change["new"] == "Jane Roe"
 
 
 def test_bookkeeping_fields_hidden_from_legacy_entries(user, case_note):

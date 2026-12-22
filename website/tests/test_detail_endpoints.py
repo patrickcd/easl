@@ -135,7 +135,7 @@ def test_note_export_requires_authentication(case_note):
 def _note_payload(case_note) -> dict:
     return {
         "project_id": case_note.project_id,
-        "client_ids": list(case_note.clients.values_list("id", flat=True)),
+        "client_id": case_note.client_id,
         "task_record_id": case_note.task_record_id,
         "content": case_note.content,
     }
