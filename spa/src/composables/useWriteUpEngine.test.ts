@@ -151,8 +151,8 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-describe('adopting server state', () => {
-  it('adopts the newest memo and loads its linked notes as saved sections', async () => {
+describe('adopting a memo', () => {
+  it('adopts the memo and loads its linked notes as saved sections', async () => {
     const { engine, api } = await setup()
     api.getNote.mockResolvedValue(noteResponse({
       content: 'Server note',
@@ -160,9 +160,9 @@ describe('adopting server state', () => {
       memo: { id: 11, sqid: 'memo-sq', title: 'Monthly meeting' },
     }))
 
-    await engine.adoptServerState([
+    await engine.adoptServerMemo(
       memoResponse({ case_notes: [NOTE_REF] }).data as never,
-    ])
+    )
 
     expect(engine.memo.serverSqid).toBe('memo-sq')
     expect(engine.memo.title).toBe('Monthly meeting')
@@ -184,10 +184,16 @@ describe('adopting server state', () => {
     expect(api.updateNote).not.toHaveBeenCalled()
   })
 
-  it('starts a blank session when the project has no memos', async () => {
+  it('replaces any in-progress session when adopting', async () => {
     const { engine } = await setup()
-    await engine.adoptServerState([])
-    expect(engine.memo.serverSqid).toBeNull()
+    engine.addSection(CLIENT_A)
+    engine.onMemoTitleEdit('Half-typed new meeting')
+    await vi.advanceTimersByTimeAsync(AUTO_SAVE_MS)
+    expect(engine.sections).toHaveLength(1)
+
+    await engine.adoptServerMemo(memoResponse({ case_notes: [] }).data as never)
+
+    expect(engine.memo.serverSqid).toBe('memo-sq')
     expect(engine.sections).toHaveLength(0)
     expect(engine.hasUnsavedWork()).toBe(false)
   })
@@ -195,15 +201,15 @@ describe('adopting server state', () => {
   it('skips memo-linked notes without a client (not editable as sections)', async () => {
     const { engine, api } = await setup()
     api.getNote.mockResolvedValue(noteResponse({ client: null }))
-    await engine.adoptServerState([memoResponse({ case_notes: [NOTE_REF] }).data as never])
+    await engine.adoptServerMemo(memoResponse({ case_notes: [NOTE_REF] }).data as never)
     expect(engine.sections).toHaveLength(0)
   })
 
-  it('propagates a failed linked-note fetch so the page can retry the load', async () => {
+  it('propagates a failed linked-note fetch so the page can surface the failure', async () => {
     const { engine, api } = await setup()
     api.getNote.mockRejectedValue(new Error('fetch failed'))
     await expect(
-      engine.adoptServerState([memoResponse({ case_notes: [NOTE_REF] }).data as never]),
+      engine.adoptServerMemo(memoResponse({ case_notes: [NOTE_REF] }).data as never),
     ).rejects.toThrow('fetch failed')
   })
 })
@@ -511,7 +517,7 @@ describe('idempotent PATCH retries: backoff and reconnect', () => {
 describe('leave guards', () => {
   it('reports nothing unsaved after a clean adopt, and names parts while dirty', async () => {
     const { engine } = await setup()
-    await engine.adoptServerState([memoResponse().data as never])
+    await engine.adoptServerMemo(memoResponse().data as never)
 
     expect(engine.hasUnsavedWork()).toBe(false)
     expect(engine.unsavedWorkParts()).toEqual([])
@@ -547,33 +553,6 @@ describe('leave guards', () => {
     engine.addSection(CLIENT_A)
     expect(engine.hasUnsavedWork()).toBe(false)
     expect(engine.unsavedWorkParts()).toEqual([])
-  })
-
-  it('offers New meeting only when everything is saved, then resets to a fresh session', async () => {
-    const { engine } = await setup()
-    engine.addSection(CLIENT_A)
-    engine.onMemoTitleEdit('Monthly meeting')
-    expect(engine.canStartNewMeeting.value).toBe(false)
-
-    await vi.advanceTimersByTimeAsync(AUTO_SAVE_MS)
-    expect(engine.canStartNewMeeting.value).toBe(true)
-
-    engine.addSection(CLIENT_B)
-    engine.onNoteEdit(engine.sections[1], 'Bob text')
-    expect(engine.canStartNewMeeting.value).toBe(false)
-
-    await vi.advanceTimersByTimeAsync(AUTO_SAVE_MS)
-    expect(engine.canStartNewMeeting.value).toBe(true)
-
-    engine.startNewMeeting()
-    expect(engine.memo.title).toBe('')
-    expect(engine.memo.content).toBe('')
-    expect(engine.memo.serverSqid).toBeNull()
-    expect(engine.memo.snapshot).toBeNull()
-    expect(engine.sections).toHaveLength(0)
-    expect(engine.memoDirty.value).toBe(false)
-    // The previous records stay on the server: nothing was deleted.
-    expect(ep.confirm).not.toHaveBeenCalled()
   })
 })
 

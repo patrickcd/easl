@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import type { MemoOut } from '~/client'
 import { Download } from '@element-plus/icons-vue'
 import { useDebounceFn } from '@vueuse/core'
-import { ElMessageBox } from 'element-plus'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import {
   easlwebApiClientsSearchClients,
@@ -28,15 +29,16 @@ import { useUserStore } from '~/stores/user'
  *
  * This page is the edit/update view for a Memo: the memo is the meeting
  * record (the anchor), and each linked CaseNote is a section of the same
- * document. On load the project's newest memo and its linked notes are
- * adopted as one cohesive, editable document; every edit auto-saves to the
- * server (the only durable store — there are no local drafts).
+ * document. It starts blank — a fresh meeting write-up — and a past meeting
+ * is only loaded when explicitly selected in the meeting selector. Every
+ * edit auto-saves to the server (the only durable store — there are no
+ * local drafts).
  *
- * Unsaved work is guarded at the boundaries instead: leaving the page (or
- * closing the tab) with unsynced edits asks for confirmation, and a
- * confirmed leave discards them. Offline edits are PATCHes queued in memory
- * with retry/backoff — a closed laptop that reopens on the same page
- * commits them when connectivity returns.
+ * Unsaved work is guarded at the boundaries instead: leaving the page,
+ * switching meetings, or closing the tab with unsynced edits asks for
+ * confirmation, and a confirmed discard loses them. Offline edits are
+ * PATCHes queued in memory with retry/backoff — a closed laptop that
+ * reopens on the same page commits them when connectivity returns.
  */
 
 const route = useRoute('/projects/[id]/write-up')
@@ -58,6 +60,11 @@ const projectName = ref('')
 const pageGeneration = ref(0)
 
 const online = ref(navigator.onLine)
+
+/** Past meetings available in the meeting selector (newest first). */
+const availableMemos = shallowRef<MemoOut[]>([])
+/** The meeting currently loaded in the editor: 'new' or a memo sqid. */
+const selectedMemoSqid = ref('new')
 
 const recentClients = ref<Array<{ id: number, sqid: string, display_name: string }>>([])
 const searchResults = ref<Array<{ id: number, sqid: string, display_name: string }>>([])
@@ -91,8 +98,6 @@ const {
   onNoteEdit,
   onMeetingDateChange,
   addSection,
-  canStartNewMeeting,
-  startNewMeeting,
   retryMemo,
   retrySection,
   deleteMemo,
@@ -126,10 +131,9 @@ async function load() {
       return
     projectName.value = projectResult.data.name
     recentClients.value = clientsResult.data
-    // Adopt the newest memo and its linked notes as the session document.
-    // Throws if the server becomes unreachable mid-load: the whole load is
-    // retried rather than showing a silently partial document.
-    await engine.adoptServerState(memosResult.data)
+    availableMemos.value = memosResult.data
+    // The page starts blank: a fresh meeting write-up. Past meetings are
+    // loaded only through the explicit meeting selector below.
   }
   catch {
     if (pid !== projectId.value)
@@ -144,35 +148,74 @@ function retryLoad() {
   void load()
 }
 
-// --- leaving with unsaved work ----------------------------------------------
+// --- leaving / switching with unsaved work -----------------------------------
 
 /**
- * Confirmation guard for route navigation: nothing is persisted locally, so
- * leaving with unsynced edits needs an explicit decision. A confirmed leave
- * discards them — what has already synced stays on the server.
+ * Confirmation guard: nothing is persisted locally, so discarding the
+ * current editing context (navigating away, or switching meetings) with
+ * unsynced edits needs an explicit decision. Resolves true when the user
+ * chose to discard — what has already synced stays on the server.
  */
-async function confirmLeave(): Promise<boolean> {
+async function confirmDiscardUnsynced(): Promise<boolean> {
   const unsaved = engine.unsavedWorkParts()
   if (unsaved.length === 0)
     return true
-  // Best effort: whatever lands before the navigation completes persists.
+  // Best effort: whatever lands while the dialog is open persists.
   void flushAllDirty()
   try {
     await ElMessageBox.confirm(
-      `Changes to ${unsaved.join(' and ')} have not finished syncing to the server. Leave anyway? Unsynced edits will be lost.`,
+      `Changes to ${unsaved.join(' and ')} have not finished syncing to the server. Discard them? Unsynced edits will be lost.`,
       'Unsaved changes',
       {
         type: 'warning',
         confirmButtonText: 'Keep editing',
-        cancelButtonText: 'Leave anyway',
+        cancelButtonText: 'Discard changes',
         distinguishCancelAndClose: true,
       },
     )
-    return false // "Keep editing" → stay
+    return false // "Keep editing" → abort the discard
   }
   catch (action) {
-    // Explicit "Leave anyway" → leave; dismissing the dialog → stay.
+    // Explicit "Discard changes" → proceed; dismissing the dialog → abort.
     return action === 'cancel'
+  }
+}
+
+// --- meeting selector --------------------------------------------------------
+
+function memoLabel(m: MemoOut): string {
+  return m.meeting_date ? `${m.title} — ${formatDate(m.meeting_date)}` : m.title
+}
+
+/**
+ * Switch the editor to another meeting (or a fresh one). The select keeps
+ * its previous value unless the switch succeeds, so cancelling or a failed
+ * load leaves the current document in place.
+ */
+async function onMeetingSelected(sqid: string) {
+  if (sqid === selectedMemoSqid.value)
+    return
+  if (!(await confirmDiscardUnsynced()))
+    return
+  if (sqid === 'new') {
+    resetEngine()
+    selectedMemoSqid.value = 'new'
+    return
+  }
+  const target = availableMemos.value.find(m => m.sqid === sqid)
+  if (!target) {
+    ElMessage.error('That meeting could not be found — reload the page.')
+    return
+  }
+  try {
+    await engine.adoptServerMemo(target)
+    selectedMemoSqid.value = sqid
+  }
+  catch {
+    // Partial adoption is cleaned up by the reset; the user can retry.
+    resetEngine()
+    selectedMemoSqid.value = 'new'
+    ElMessage.error('Could not load that meeting — check your connection and try again.')
   }
 }
 
@@ -274,8 +317,8 @@ onBeforeUnmount(() => {
 
 // Both guards: vue-router reuses this component, so navigating between two
 // projects' write-up pages is an update, not a leave — same confirmation.
-onBeforeRouteLeave(async () => confirmLeave())
-onBeforeRouteUpdate(async () => confirmLeave())
+onBeforeRouteLeave(async () => confirmDiscardUnsynced())
+onBeforeRouteUpdate(async () => confirmDiscardUnsynced())
 
 watch(() => route.params.id, (id, old) => {
   if (id !== old) {
@@ -336,6 +379,25 @@ watch(() => route.params.id, (id, old) => {
       {{ projectName }}
     </h2>
 
+    <!-- Meeting selector: the page starts blank (a fresh write-up); a past
+         meeting is loaded only by explicit selection. -->
+    <div v-if="availableMemos.length > 0" class="mb-4 flex flex-wrap items-center gap-3">
+      <span class="text-sm">Meeting</span>
+      <el-select
+        :model-value="selectedMemoSqid"
+        class="max-w-full w-96"
+        @change="onMeetingSelected"
+      >
+        <el-option label="New meeting" value="new" />
+        <el-option
+          v-for="m in availableMemos"
+          :key="m.sqid"
+          :label="memoLabel(m)"
+          :value="m.sqid"
+        />
+      </el-select>
+    </div>
+
     <el-collapse class="mb-4">
       <el-collapse-item name="meeting-date">
         <template #title>
@@ -373,11 +435,7 @@ watch(() => route.params.id, (id, old) => {
         :show-retry="memo.status === 'error'"
         @retry="retryMemo"
         @delete="deleteMemo"
-      >
-        <el-button v-if="canStartNewMeeting" size="small" @click="startNewMeeting">
-          New meeting
-        </el-button>
-      </WriteUpSectionHeader>
+      />
 
       <el-input
         :model-value="memo.title"

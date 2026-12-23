@@ -649,29 +649,29 @@ export function useWriteUpEngine(options: UseWriteUpEngineOptions) {
   }
 
   /**
-   * Adopt the project's newest memo as the session document and load its
-   * linked case notes as editable sections. Throws when the server becomes
-   * unreachable mid-load — the page surfaces a retry.
+   * Adopt a memo as the session document and load its linked case notes as
+   * editable sections. Used when the user explicitly selects a past meeting
+   * in the page's meeting selector — the page otherwise starts blank. Throws
+   * when the server becomes unreachable mid-load; the page surfaces the
+   * failure and reverts to a blank session.
    */
-  async function adoptServerState(memoList: MemoOut[]): Promise<void> {
+  async function adoptServerMemo(adopted: MemoOut): Promise<void> {
     const gen = pageGeneration.value
-    const newest = memoList[0]
-    if (!newest)
-      return
-    memo.title = newest.title
-    memo.content = newest.content
-    memo.meetingDate = newest.meeting_date ?? todayISO()
-    memo.serverSqid = newest.sqid
-    memo.serverNumericId = newest.id
+    resetSession()
+    memo.title = adopted.title
+    memo.content = adopted.content
+    memo.meetingDate = adopted.meeting_date ?? todayISO()
+    memo.serverSqid = adopted.sqid
+    memo.serverNumericId = adopted.id
     memo.snapshot = {
-      title: newest.title,
-      content: newest.content,
-      meetingDate: newest.meeting_date ?? memo.meetingDate,
+      title: adopted.title,
+      content: adopted.content,
+      meetingDate: adopted.meeting_date ?? memo.meetingDate,
     }
     memo.status = 'idle'
     memo.error = ''
     memo.createFailed = false
-    for (const ref of newest.case_notes ?? []) {
+    for (const ref of adopted.case_notes ?? []) {
       const { data: note } = await api.getNote<true>({
         path: { note_id: ref.sqid },
         throwOnError: true,
@@ -719,25 +719,6 @@ export function useWriteUpEngine(options: UseWriteUpEngineOptions) {
     if (sections.some(s => s.clientSqid === client.sqid))
       return
     sections.push(makeSection(client, autofocus))
-  }
-
-  /**
-   * Only offered once everything is saved: the current memo and its linked
-   * notes stay untouched on the server, and a fresh session begins. An
-   * added-but-empty section (nothing typed) does not block — it holds no
-   * work.
-   */
-  const canStartNewMeeting = computed(() =>
-    memo.serverSqid !== null
-    && memo.status === 'idle'
-    && !memoDirty.value
-    && !sections.some(s => noteDirty(s) || s.status !== 'idle'),
-  )
-
-  function startNewMeeting() {
-    if (!canStartNewMeeting.value)
-      return
-    resetSession()
   }
 
   async function waitForFlush(state: { flushing: boolean }) {
@@ -993,7 +974,7 @@ export function useWriteUpEngine(options: UseWriteUpEngineOptions) {
     onMeetingDateChange,
     addSection,
     // load
-    adoptServerState,
+    adoptServerMemo,
     // save flow
     scheduleFlush,
     flushAllDirty,
@@ -1005,8 +986,6 @@ export function useWriteUpEngine(options: UseWriteUpEngineOptions) {
     flushInFlight,
     reconcileOnReconnect,
     // session lifecycle
-    canStartNewMeeting,
-    startNewMeeting,
     deleteMemo,
     deleteSection,
     // guards
