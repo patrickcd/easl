@@ -174,9 +174,21 @@ watch(() => route.params.id, (id, old) => {
       />
       <template v-else>
         <article v-for="memo in memos" :key="memo.sqid" class="memo">
-          <h3 class="memo__title">
-            {{ memo.title }}
-          </h3>
+          <div class="memo__heading">
+            <h3 class="memo__title">
+              {{ memo.title }}
+            </h3>
+            <!-- Staff-only: the Write Up page is staff-only; the API is the
+                 backstop. A real link so middle-click / new tab keeps
+                 working. -->
+            <RouterLink
+              v-if="isStaff"
+              class="memo__open"
+              :to="`/projects/${projectId}/write-up?memo=${memo.sqid}`"
+            >
+              Open in Write Up
+            </RouterLink>
+          </div>
           <p class="memo__meta">
             {{ memo.created_by.full_name }} · {{ formatDateTime(memo.created_at) }}
           </p>
@@ -207,6 +219,19 @@ watch(() => route.params.id, (id, old) => {
   margin-top: 1.5rem;
   padding-top: 1.5rem;
   border-top: 1px solid var(--ep-border-color);
+}
+
+.memo__heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.memo__open {
+  flex-shrink: 0;
+  font-size: 0.85rem;
+  white-space: nowrap;
 }
 
 .memo__title {

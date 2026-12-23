@@ -30,9 +30,10 @@ import { useUserStore } from '~/stores/user'
  * This page is the edit/update view for a Memo: the memo is the meeting
  * record (the anchor), and each linked CaseNote is a section of the same
  * document. It starts blank — a fresh meeting write-up — and a past meeting
- * is only loaded when explicitly selected in the meeting selector. Every
- * edit auto-saves to the server (the only durable store — there are no
- * local drafts).
+ * is only loaded when explicitly selected: in the meeting selector, or via
+ * a `?memo={sqid}` deep link from the project page's memo list. Every edit
+ * auto-saves to the server (the only durable store — there are no local
+ * drafts).
  *
  * Unsaved work is guarded at the boundaries instead: leaving the page,
  * switching meetings, or closing the tab with unsynced edits asks for
@@ -133,7 +134,11 @@ async function load() {
     recentClients.value = clientsResult.data
     availableMemos.value = memosResult.data
     // The page starts blank: a fresh meeting write-up. Past meetings are
-    // loaded only through the explicit meeting selector below.
+    // loaded only through the explicit meeting selector, or a deep link
+    // from the project page's memo list.
+    const wanted = route.query.memo
+    if (typeof wanted === 'string' && wanted && !(await adoptFromList(wanted)))
+      ElMessage.warning('The linked meeting could not be found — starting a fresh write-up.')
   }
   catch {
     if (pid !== projectId.value)
@@ -188,6 +193,22 @@ function memoLabel(m: MemoOut): string {
 }
 
 /**
+ * Adopt a listed memo as the session document and select it in the meeting
+ * picker. Resolves false when the sqid is not in the loaded list (e.g. a
+ * deep link to a memo that is no longer visible); network failures
+ * mid-adopt throw. A failed adoption can leave partial state behind —
+ * callers reset the session before carrying on.
+ */
+async function adoptFromList(sqid: string): Promise<boolean> {
+  const target = availableMemos.value.find(m => m.sqid === sqid)
+  if (!target)
+    return false
+  await engine.adoptServerMemo(target)
+  selectedMemoSqid.value = sqid
+  return true
+}
+
+/**
  * Switch the editor to another meeting (or a fresh one). The select keeps
  * its previous value unless the switch succeeds, so cancelling or a failed
  * load leaves the current document in place.
@@ -202,14 +223,9 @@ async function onMeetingSelected(sqid: string) {
     selectedMemoSqid.value = 'new'
     return
   }
-  const target = availableMemos.value.find(m => m.sqid === sqid)
-  if (!target) {
-    ElMessage.error('That meeting could not be found — reload the page.')
-    return
-  }
   try {
-    await engine.adoptServerMemo(target)
-    selectedMemoSqid.value = sqid
+    if (!(await adoptFromList(sqid)))
+      ElMessage.error('That meeting could not be found — reload the page.')
   }
   catch {
     // Partial adoption is cleaned up by the reset; the user can retry.
@@ -283,6 +299,7 @@ function resetPage() {
   searchResults.value = []
   selectedClientSqid.value = ''
   projectName.value = ''
+  selectedMemoSqid.value = 'new'
 }
 
 /**
