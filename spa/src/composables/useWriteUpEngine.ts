@@ -15,7 +15,7 @@ import { useDebounceFn } from '@vueuse/core'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { computed, reactive, ref } from 'vue'
 import { extractErrorMessage } from '~/lib/api'
-import { draftKeys } from '~/stores/drafts'
+import { draftKeys, isServerNewer } from '~/stores/drafts'
 
 /**
  * Save engine for the Meeting Write Up page (issue #68; extracted from the
@@ -677,14 +677,6 @@ export function useWriteUpEngine(options: UseWriteUpEngineOptions) {
   }
 
   // --- loading & restore -----------------------------------------------------
-
-  function isServerNewer(serverUpdated: string | null, baseUpdated: string | null): boolean {
-    if (serverUpdated === null)
-      return false
-    if (baseUpdated === null)
-      return true
-    return new Date(serverUpdated).getTime() > new Date(baseUpdated).getTime()
-  }
 
   function adoptServerMemo(m: MemoOut) {
     memo.show = true
