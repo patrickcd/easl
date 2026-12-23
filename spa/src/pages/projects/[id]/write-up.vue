@@ -533,7 +533,6 @@ watch(() => route.params.id, (id, old) => {
           <el-tag
             v-for="c in searchResultOptions"
             :key="c.sqid"
-            size="large"
             :class="isClientAdded(c.sqid) ? 'client-tag--added' : 'client-tag'"
             :type="isClientAdded(c.sqid) ? 'info' : 'primary'"
             :effect="isClientAdded(c.sqid) ? 'plain' : 'light'"
