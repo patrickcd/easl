@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { MemoOut } from '~/client'
-import { Download } from '@element-plus/icons-vue'
+import { Check, Download } from '@element-plus/icons-vue'
 import { useDebounceFn } from '@vueuse/core'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
@@ -67,10 +67,12 @@ const availableMemos = shallowRef<MemoOut[]>([])
 /** The meeting currently loaded in the editor: 'new' or a memo sqid. */
 const selectedMemoSqid = ref('new')
 
-const recentClients = ref<Array<{ id: number, sqid: string, display_name: string }>>([])
-const searchResults = ref<Array<{ id: number, sqid: string, display_name: string }>>([])
+interface ClientRef { id: number, sqid: string, display_name: string }
+
+const recentClients = ref<ClientRef[]>([])
+const searchResults = ref<ClientRef[]>([])
 const searching = ref(false)
-const selectedClientSqid = ref('')
+const clientSearch = ref('')
 
 const engine = useWriteUpEngine({
   projectId,
@@ -235,25 +237,31 @@ async function onMeetingSelected(sqid: string) {
   }
 }
 
-// --- client sections -------------------------------------------------------
+// --- adding client case notes -----------------------------------------------
 
-const clientOptions = computed(() => {
-  const sectioned = new Set(sections.map(s => s.clientSqid))
-  const seen = new Set<string>()
-  const options: Array<{
-    id: number
-    sqid: string
-    display_name: string
-    disabled: boolean
-  }> = []
-  for (const client of [...recentClients.value, ...searchResults.value]) {
-    if (seen.has(client.sqid))
-      continue
-    seen.add(client.sqid)
-    options.push({ ...client, disabled: sectioned.has(client.sqid) })
+/** Search results, minus anyone already visible in the recents strip. */
+const searchResultOptions = computed(() =>
+  searchResults.value.filter(c => !recentClients.value.some(r => r.sqid === c.sqid)),
+)
+
+function isClientAdded(sqid: string) {
+  return sections.some(s => s.clientSqid === sqid)
+}
+
+/**
+ * Clicking a client tag adds their case note section; tags for clients
+ * already written up are greyed and inert. A pick from the search results
+ * also clears the search — the recents strip stays as a standing row.
+ */
+function onClientTagClick(client: ClientRef, fromSearch: boolean) {
+  if (isClientAdded(client.sqid))
+    return
+  addSection(client, true)
+  if (fromSearch) {
+    clientSearch.value = ''
+    searchResults.value = []
   }
-  return options
-})
+}
 
 const runSearch = useDebounceFn(async (query: string) => {
   const trimmed = query.trim()
@@ -279,25 +287,13 @@ const runSearch = useDebounceFn(async (query: string) => {
   }
 }, 300)
 
-function onClientSelected(sqid: string) {
-  selectedClientSqid.value = ''
-  if (!sqid)
-    return
-  if (sections.some(s => s.clientSqid === sqid))
-    return
-  const client = clientOptions.value.find(c => c.sqid === sqid)
-  if (!client)
-    return
-  addSection(client, true)
-}
-
 // --- lifecycle -------------------------------------------------------------
 
 function resetPage() {
   pageGeneration.value++
   resetEngine()
   searchResults.value = []
-  selectedClientSqid.value = ''
+  clientSearch.value = ''
   projectName.value = ''
   selectedMemoSqid.value = 'new'
 }
@@ -492,28 +488,66 @@ watch(() => route.params.id, (id, old) => {
     </el-card>
 
     <el-card shadow="never">
-      <div class="flex flex-wrap items-center gap-3">
-        <span class="text-sm">Add a client section</span>
-        <el-select
-          v-model="selectedClientSqid"
-          filterable
-          remote
-          clearable
-          :reserve-keyword="false"
-          :remote-method="runSearch"
-          :loading="searching"
-          placeholder="Pick from recent clients or search…"
-          class="w-80"
-          @change="onClientSelected"
+      <div class="mb-3 text-sm font-medium">
+        Add Case Note for:
+      </div>
+      <!-- Recent clients as one-click tags; clients already written up are
+           greyed and inert. -->
+      <div v-if="recentClients.length" class="flex flex-wrap gap-2">
+        <el-tag
+          v-for="c in recentClients"
+          :key="c.sqid"
+          size="large"
+          :class="isClientAdded(c.sqid) ? 'client-tag--added' : 'client-tag'"
+          :type="isClientAdded(c.sqid) ? 'info' : 'primary'"
+          :effect="isClientAdded(c.sqid) ? 'plain' : 'light'"
+          @click="onClientTagClick(c, false)"
         >
-          <el-option
-            v-for="c in clientOptions"
+          <el-icon v-if="isClientAdded(c.sqid)" class="mr-1">
+            <Check />
+          </el-icon>
+          {{ c.display_name }}
+        </el-tag>
+      </div>
+      <el-text v-else size="small" type="info">
+        None yet — search to add one.
+      </el-text>
+
+      <el-input
+        v-model="clientSearch"
+        class="mt-3"
+        placeholder="Search all clients…"
+        clearable
+        @clear="runSearch('')"
+        @input="runSearch"
+      />
+
+      <div
+        v-if="searching || clientSearch.trim().length >= 2"
+        class="mt-3 flex flex-wrap items-center gap-2"
+      >
+        <el-text v-if="searching" size="small" type="info">
+          Searching…
+        </el-text>
+        <template v-else-if="searchResultOptions.length">
+          <el-tag
+            v-for="c in searchResultOptions"
             :key="c.sqid"
-            :label="c.display_name"
-            :value="c.sqid"
-            :disabled="c.disabled"
-          />
-        </el-select>
+            size="large"
+            :class="isClientAdded(c.sqid) ? 'client-tag--added' : 'client-tag'"
+            :type="isClientAdded(c.sqid) ? 'info' : 'primary'"
+            :effect="isClientAdded(c.sqid) ? 'plain' : 'light'"
+            @click="onClientTagClick(c, true)"
+          >
+            <el-icon v-if="isClientAdded(c.sqid)" class="mr-1">
+              <Check />
+            </el-icon>
+            {{ c.display_name }}
+          </el-tag>
+        </template>
+        <el-text v-else size="small" type="info">
+          {{ searchResults.length ? 'Already listed above.' : 'No matches found.' }}
+        </el-text>
       </div>
     </el-card>
   </template>
@@ -528,5 +562,19 @@ watch(() => route.params.id, (id, old) => {
    section with overflow: visible.) */
 :deep(.ep-card__body) {
   overflow: hidden;
+}
+
+/* Clickable client tags in the "Add Case Note for:" card; clients already
+   written up are greyed and inert. */
+.client-tag {
+  cursor: pointer;
+}
+
+.client-tag:hover {
+  opacity: 0.8;
+}
+
+.client-tag--added {
+  cursor: default;
 }
 </style>
