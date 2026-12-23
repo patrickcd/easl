@@ -161,7 +161,7 @@ watch(() => route.params.id, (id, old) => {
       </el-descriptions>
     </el-card>
 
-    <el-card shadow="never" header="Clients" class="mb-4">
+    <el-card shadow="never" header="Recent Clients" class="mb-4">
       <el-alert v-if="clientsError" type="error" :title="clientsError" :closable="false" />
       <el-skeleton v-else-if="clientsLoading" :rows="3" animated />
       <el-empty

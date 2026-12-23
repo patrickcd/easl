@@ -374,6 +374,7 @@ watch(() => route.params.id, (id, old) => {
 
       <el-input
         :model-value="memo.title"
+        size="large"
         maxlength="150"
         show-word-limit
         placeholder="Memo title — e.g. Monthly meeting with the contracting body"
@@ -396,6 +397,8 @@ watch(() => route.params.id, (id, old) => {
         description, attendees, topics, training delivered).
       </el-text>
     </section>
+
+    <h3>Case Notes</h3>
 
     <el-card v-for="s in sections" :key="s.key" shadow="never" class="mb-4">
       <template #header>
@@ -449,3 +452,15 @@ watch(() => route.params.id, (id, old) => {
     </el-card>
   </template>
 </template>
+
+<style scoped>
+/* Element Plus gives .ep-card__body overflow: auto. These cards grow with
+   their content, so a scroll container is never wanted here — and when the
+   body lands on a fractional width, Chrome rounds scrollWidth up and
+   clientWidth down, turning a 0.3px rounding artifact into a phantom 1px
+   horizontal scrollbar. (The memo panel never shows it: it is a plain
+   section with overflow: visible.) */
+:deep(.ep-card__body) {
+  overflow: hidden;
+}
+</style>
