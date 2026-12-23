@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import type { MemoOut } from '~/client'
 import { Download } from '@element-plus/icons-vue'
 import { useDebounceFn } from '@vueuse/core'
+import { ElMessageBox } from 'element-plus'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import {
   easlwebApiClientsSearchClients,
   easlwebApiMemosCreateMemo,
@@ -20,22 +20,23 @@ import {
 } from '~/client'
 import RichTextEditor from '~/components/ui/RichTextEditor.vue'
 import { useWriteUpEngine } from '~/composables/useWriteUpEngine'
-import { formatDate, formatDateTime } from '~/lib/activity'
-import { useDraftsStore } from '~/stores/drafts'
+import { formatDate } from '~/lib/activity'
 import { useUserStore } from '~/stores/user'
 
 /**
- * Meeting Write Up page (issue #68).
+ * Meeting Write Up page.
  *
- * Staff write up hand-written field notes for one project as a cohesive
- * document: an optional Project Memo plus one CaseNote section per client.
+ * This page is the edit/update view for a Memo: the memo is the meeting
+ * record (the anchor), and each linked CaseNote is a section of the same
+ * document. On load the project's newest memo and its linked notes are
+ * adopted as one cohesive, editable document; every edit auto-saves to the
+ * server (the only durable store — there are no local drafts).
  *
- * The save engine — section/memo state, dirty tracking, draft mirroring,
- * flush/retry, restore and reconciliation — lives in `useWriteUpEngine`
- * (extracted in #77 so it can be tested headlessly). This page owns routing,
- * loading, the client picker and template wiring, and injects the engine's
- * dependencies: project id, page generation, the drafts store, the generated
- * API functions and the online flag.
+ * Unsaved work is guarded at the boundaries instead: leaving the page (or
+ * closing the tab) with unsynced edits asks for confirmation, and a
+ * confirmed leave discards them. Offline edits are PATCHes queued in memory
+ * with retry/backoff — a closed laptop that reopens on the same page
+ * commits them when connectivity returns.
  */
 
 const route = useRoute('/projects/[id]/write-up')
@@ -46,14 +47,10 @@ const projectId = computed(() => Number(route.params.id))
 // Staff-only page: external clinicians get a clear notice; the API enforces
 // the same boundary (backstop).
 const userStore = useUserStore()
-void userStore.fetchUser()
 const isStaff = computed(() => userStore.user != null && userStore.user.user_type !== 'EXTERNAL')
-
-const drafts = useDraftsStore()
 
 const loading = ref(true)
 const loadError = ref('')
-const serverOffline = ref(false)
 const projectName = ref('')
 
 /** Bumped whenever the page switches project; in-flight saves from the old
@@ -70,7 +67,6 @@ const selectedClientSqid = ref('')
 const engine = useWriteUpEngine({
   projectId,
   pageGeneration,
-  drafts,
   api: {
     createMemo: easlwebApiMemosCreateMemo,
     updateMemo: easlwebApiMemosUpdateMemo,
@@ -87,16 +83,16 @@ const engine = useWriteUpEngine({
 const {
   memo,
   sections,
-  meetingDate,
+  autoTitle,
   memoStatus,
   noteStatus,
   onMemoTitleEdit,
   onMemoContentEdit,
   onNoteEdit,
-  addMemo,
+  onMeetingDateChange,
   addSection,
-  canStartNewWriteUp,
-  startNewWriteUp,
+  canStartNewMeeting,
+  startNewMeeting,
   retryMemo,
   retrySection,
   deleteMemo,
@@ -104,11 +100,7 @@ const {
   reportUrl,
   downloadingReport,
   downloadReport,
-  flushAllLocal,
   flushAllDirty,
-  restoreMemo,
-  restoreNoteDrafts,
-  reconcileAfterLoad,
   onOnline,
   onOffline,
   onPageHide,
@@ -120,16 +112,10 @@ const {
 async function load() {
   loading.value = true
   loadError.value = ''
-  serverOffline.value = false
   const pid = projectId.value
-  // Bind the drafts store to the signed-in account before hydrating: until
-  // the user is known, persisted drafts may belong to a different user of
-  // this browser (the store also gates reads, this removes the race).
   await userStore.fetchUser()
   if (pid !== projectId.value)
     return
-  let serverAvailable = false
-  let memoList: MemoOut[] = []
   try {
     const [projectResult, clientsResult, memosResult] = await Promise.all([
       easlwebApiProjectsGetProject<true>({ path: { project_id: pid }, throwOnError: true }),
@@ -140,31 +126,54 @@ async function load() {
       return
     projectName.value = projectResult.data.name
     recentClients.value = clientsResult.data
-    memoList = memosResult.data
-    serverAvailable = true
+    // Adopt the newest memo and its linked notes as the session document.
+    // Throws if the server becomes unreachable mid-load: the whole load is
+    // retried rather than showing a silently partial document.
+    await engine.adoptServerState(memosResult.data)
   }
   catch {
     if (pid !== projectId.value)
       return
-    // Offline (or backend unreachable): local drafts still hydrate below —
-    // navigating within the loaded SPA must reach its drafts without the
-    // network. Only a cold start with no connection cannot reach the SPA.
+    loadError.value = 'Cannot reach the server. Check your connection and try again.'
   }
-  restoreMemo(memoList, serverAvailable)
-  await restoreNoteDrafts(pid)
-  if (pid !== projectId.value)
-    return
-  if (!serverAvailable) {
-    serverOffline.value = true
-    if (drafts.writeUpKeys(pid).length === 0) {
-      loadError.value
-        = 'Cannot reach the server, and there are no drafts saved on this device for this project. Reconnect to load it.'
-    }
-  }
-  // Reconcile unverified restores and complete interrupted saves (no-op when
-  // offline — reconnect re-runs them).
-  reconcileAfterLoad()
   loading.value = false
+}
+
+function retryLoad() {
+  resetPage()
+  void load()
+}
+
+// --- leaving with unsaved work ----------------------------------------------
+
+/**
+ * Confirmation guard for route navigation: nothing is persisted locally, so
+ * leaving with unsynced edits needs an explicit decision. A confirmed leave
+ * discards them — what has already synced stays on the server.
+ */
+async function confirmLeave(): Promise<boolean> {
+  const unsaved = engine.unsavedWorkParts()
+  if (unsaved.length === 0)
+    return true
+  // Best effort: whatever lands before the navigation completes persists.
+  void flushAllDirty()
+  try {
+    await ElMessageBox.confirm(
+      `Changes to ${unsaved.join(' and ')} have not finished syncing to the server. Leave anyway? Unsynced edits will be lost.`,
+      'Unsaved changes',
+      {
+        type: 'warning',
+        confirmButtonText: 'Keep editing',
+        cancelButtonText: 'Leave anyway',
+        distinguishCancelAndClose: true,
+      },
+    )
+    return false // "Keep editing" → stay
+  }
+  catch (action) {
+    // Explicit "Leave anyway" → leave; dismissing the dialog → stay.
+    return action === 'cancel'
+  }
 }
 
 // --- client sections -------------------------------------------------------
@@ -202,8 +211,8 @@ const runSearch = useDebounceFn(async (query: string) => {
     searchResults.value = data
   }
   catch {
-    // Offline search is an accepted degradation (issue #68): recent clients
-    // remain available, unlisted clients wait for signal.
+    // Offline search is an accepted degradation: recent clients remain
+    // available, unlisted clients wait for signal.
     searchResults.value = []
   }
   finally {
@@ -233,11 +242,24 @@ function resetPage() {
   projectName.value = ''
 }
 
+/**
+ * Tab close / reload: the browser's native dialog guards unsynced edits
+ * (the message text is not customisable), and one keepalive flush runs
+ * best-effort in parallel — whatever lands persists.
+ */
+function onBeforeUnloadGuard(e: BeforeUnloadEvent) {
+  if (engine.hasUnsavedWork()) {
+    e.preventDefault()
+    e.returnValue = ''
+  }
+  onBeforeUnload()
+}
+
 onMounted(() => {
   window.addEventListener('online', onOnline)
   window.addEventListener('offline', onOffline)
   window.addEventListener('pagehide', onPageHide)
-  window.addEventListener('beforeunload', onBeforeUnload)
+  window.addEventListener('beforeunload', onBeforeUnloadGuard)
   document.addEventListener('visibilitychange', onVisibilityChange)
   void load()
 })
@@ -246,23 +268,15 @@ onBeforeUnmount(() => {
   window.removeEventListener('online', onOnline)
   window.removeEventListener('offline', onOffline)
   window.removeEventListener('pagehide', onPageHide)
-  window.removeEventListener('beforeunload', onBeforeUnload)
+  window.removeEventListener('beforeunload', onBeforeUnloadGuard)
   document.removeEventListener('visibilitychange', onVisibilityChange)
 })
 
-onBeforeRouteLeave(async () => {
-  // Drafts persist locally, so leaving is always safe; push pending work out
-  // without blocking navigation on failure.
-  flushAllLocal()
-  try {
-    await flushAllDirty()
-  }
-  catch {
-    // Errors are already surfaced per-section.
-  }
-})
+// Both guards: vue-router reuses this component, so navigating between two
+// projects' write-up pages is an update, not a leave — same confirmation.
+onBeforeRouteLeave(async () => confirmLeave())
+onBeforeRouteUpdate(async () => confirmLeave())
 
-// vue-router reuses this component across /projects/:id/write-up navigations.
 watch(() => route.params.id, (id, old) => {
   if (id !== old) {
     resetPage()
@@ -295,7 +309,11 @@ watch(() => route.params.id, (id, old) => {
     </template>
   </el-page-header>
 
-  <el-alert v-if="loadError" type="error" :title="loadError" :closable="false" />
+  <el-alert v-if="loadError" type="error" :title="loadError" :closable="false">
+    <el-button size="small" type="primary" plain class="mt-2" @click="retryLoad">
+      Retry
+    </el-button>
+  </el-alert>
   <el-skeleton v-else-if="loading" :rows="8" animated />
   <el-alert
     v-else-if="!isStaff"
@@ -307,17 +325,10 @@ watch(() => route.params.id, (id, old) => {
 
   <template v-else>
     <el-alert
-      v-if="serverOffline"
+      v-if="!online"
       class="mb-4"
       type="warning"
-      title="Can't reach the server — showing drafts saved on this device. Changes will sync when you reconnect."
-      :closable="false"
-    />
-    <el-alert
-      v-if="!drafts.isDurable"
-      class="mb-4"
-      type="warning"
-      title="This browser is blocking local drafts (storage unavailable) — unsaved text will be lost if the page closes before it syncs."
+      title="Working offline — edits are queued and will upload when you reconnect. Stay on this page if you can."
       :closable="false"
     />
 
@@ -330,29 +341,31 @@ watch(() => route.params.id, (id, old) => {
         <template #title>
           <span class="flex items-center gap-2">
             Meeting date
-            <el-tag v-if="meetingDate" size="small" effect="plain">
-              {{ formatDate(meetingDate) }}
+            <el-tag v-if="memo.meetingDate" size="small" effect="plain">
+              {{ formatDate(memo.meetingDate) }}
             </el-tag>
           </span>
         </template>
         <div class="flex items-center gap-3">
           <el-date-picker
-            v-model="meetingDate"
+            v-model="memo.meetingDate"
             type="date"
             value-format="YYYY-MM-DD"
             placeholder="Meeting date"
             clearable
+            @change="onMeetingDateChange"
           />
           <el-text size="small" type="info">
-            Defaults to today; applies to sections created from now on.
+            Applies to the memo and every case note in this write-up.
           </el-text>
         </div>
       </el-collapse-item>
     </el-collapse>
 
-    <!-- Not a card, on purpose (issue #78): the tinted panel visually
-         separates the memo from the per-client CaseNote cards below. -->
-    <section v-if="memo.show" class="mb-4 rounded-lg bg-gray-50 p-4">
+    <!-- Not a card, on purpose: the tinted panel visually separates the memo
+         (the meeting record / anchor) from the per-client CaseNote cards
+         below. -->
+    <section class="mb-4 rounded-lg bg-gray-50 p-4">
       <WriteUpSectionHeader
         title="Project Memo"
         class="mb-3"
@@ -361,23 +374,17 @@ watch(() => route.params.id, (id, old) => {
         @retry="retryMemo"
         @delete="deleteMemo"
       >
-        <el-button v-if="canStartNewWriteUp" size="small" @click="startNewWriteUp">
-          New write-up
+        <el-button v-if="canStartNewMeeting" size="small" @click="startNewMeeting">
+          New meeting
         </el-button>
       </WriteUpSectionHeader>
-
-      <el-alert v-if="memo.restoredAt" type="info" class="mb-3" :closable="true">
-        <template #title>
-          Draft restored from {{ formatDateTime(memo.restoredAt) }}
-        </template>
-      </el-alert>
 
       <el-input
         :model-value="memo.title"
         size="large"
         maxlength="150"
         show-word-limit
-        placeholder="Memo title — e.g. Monthly meeting with the contracting body"
+        :placeholder="autoTitle"
         class="mb-3"
         @update:model-value="onMemoTitleEdit"
       />
@@ -386,16 +393,6 @@ watch(() => route.params.id, (id, old) => {
         placeholder="Meeting description, attendees, location, topics, training delivered…"
         @update:model-value="onMemoContentEdit"
       />
-    </section>
-
-    <section v-else class="mb-4 flex flex-wrap items-center gap-3">
-      <el-button type="primary" plain @click="addMemo">
-        Add Project Memo
-      </el-button>
-      <el-text type="info" size="small">
-        Optional: information pertinent to the contracting body (meeting
-        description, attendees, topics, training delivered).
-      </el-text>
     </section>
 
     <h3>Case Notes</h3>
@@ -410,12 +407,6 @@ watch(() => route.params.id, (id, old) => {
           @delete="deleteSection(s)"
         />
       </template>
-
-      <el-alert v-if="s.restoredAt" type="info" class="mb-3" :closable="true">
-        <template #title>
-          Draft restored from {{ formatDateTime(s.restoredAt) }}
-        </template>
-      </el-alert>
 
       <RichTextEditor
         :model-value="s.content"

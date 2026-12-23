@@ -1,10 +1,7 @@
 import type { WriteUpApi } from './useWriteUpEngine'
-import type { MemoOut } from '~/client'
-import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick, ref } from 'vue'
-import { draftKeys, useDraftsStore } from '../stores/drafts'
-import { useUserStore } from '../stores/user'
+import { ref } from 'vue'
+import { formatDate } from '~/lib/activity'
 import {
   AUTO_SAVE_MS,
   RETRY_BASE_MS,
@@ -25,13 +22,15 @@ vi.mock('element-plus', () => ({
 }))
 
 /**
- * Headless tests for the Write Up save engine (issue #77).
+ * Headless tests for the Write Up save engine.
  *
- * They pin the TECHNICAL guarantees only — typed input is never lost, no
- * unintended rows are created, PATCHes are idempotent, uncertain creates
- * never auto-retry. The deferred business rules (memo visibility while
- * drafting, deletion semantics, two memos per meeting) are deliberately not
- * covered here until EASL confirms them — same rule as the BDD scenarios.
+ * The Write Up page is the edit/update view for a Memo: the memo is the
+ * meeting anchor, sections are its linked case notes, and the server is the
+ * only durable store (there are no local drafts — unsaved work is guarded at
+ * the boundaries instead). These tests pin the technical guarantees: the
+ * memo anchors every session, typed text reaches the server (autosave,
+ * backoff, reconnect), no unintended rows are created, uncertain creates
+ * never auto-retry, and the guard helpers describe what is unsaved.
  */
 
 function deferred<T>() {
@@ -54,6 +53,7 @@ function memoResponse(overrides: Record<string, unknown> = {}) {
       meeting_date: null,
       created_at: '2026-12-22T09:00:00Z',
       updated_at: '2026-12-22T09:00:00Z',
+      case_notes: [],
       ...overrides,
     },
   }
@@ -67,26 +67,21 @@ function noteResponse(overrides: Record<string, unknown> = {}) {
       content: 'Note text',
       timestamp: '2026-12-22T09:00:00Z',
       last_updated_at: '2026-12-22T09:00:00Z',
-      memo: null,
+      meeting_date: null,
+      memo: { id: 11, sqid: 'memo-sq', title: 'Monthly meeting' },
+      client: { id: 101, sqid: 'sq-a', display_name: 'Alice' },
       ...overrides,
     },
   }
 }
 
+const NOTE_REF = { id: 21, sqid: 'note-sq', timestamp: '2026-12-22T09:00:00Z' }
+
 const CLIENT_A = { sqid: 'sq-a', id: 101, display_name: 'Alice' }
 const CLIENT_B = { sqid: 'sq-b', id: 102, display_name: 'Bob' }
 
-const MEMO_KEY = draftKeys.writeupMemo(1)
-const NOTE_KEY_A = draftKeys.writeupNote(1, 'sq-a')
-
 async function setup({ online = true }: { online?: boolean } = {}) {
   vi.useFakeTimers()
-  localStorage.clear()
-  setActivePinia(createPinia())
-  const userStore = useUserStore()
-  userStore.user = { username: 'amy' } as never
-  await nextTick()
-  const drafts = useDraftsStore()
   const projectId = ref(1)
   const pageGeneration = ref(0)
   const onlineRef = ref(online)
@@ -100,35 +95,51 @@ async function setup({ online = true }: { online?: boolean } = {}) {
     deleteNote: vi.fn(),
     getNote: vi.fn(),
   }
-  // Sensible defaults; individual tests override with mockRejectedValue(Once)
-  // or their own deferred promises.
-  api.createMemo.mockResolvedValue(memoResponse())
-  api.updateMemo.mockResolvedValue(memoResponse())
+  // Server-like defaults: creates/updates echo the request body back (the
+  // real API snapshots what was sent), so engine snapshots match. Individual
+  // tests override with mockRejectedValue(Once) or deferred promises.
+  const echoMemo = ({ body }: { body: Record<string, any> }) => ({
+    data: {
+      id: 11,
+      sqid: 'memo-sq',
+      title: body.title,
+      content: body.content,
+      meeting_date: body.meeting_date ?? null,
+      created_at: '2026-12-22T09:00:00Z',
+      updated_at: '2026-12-22T09:00:00Z',
+      case_notes: [],
+    },
+  })
+  const echoNote = ({ body }: { body: Record<string, any> }) => ({
+    data: {
+      id: 21,
+      sqid: 'note-sq',
+      content: body.content,
+      meeting_date: body.meeting_date ?? null,
+      timestamp: '2026-12-22T09:00:00Z',
+      last_updated_at: '2026-12-22T09:00:00Z',
+      memo: body.memo_id != null
+        ? { id: body.memo_id, sqid: 'memo-sq', title: 'Meeting write-up' }
+        : null,
+      client: CLIENT_A,
+    },
+  })
+  api.createMemo.mockImplementation(echoMemo)
+  api.updateMemo.mockImplementation(echoMemo)
   api.deleteMemo.mockResolvedValue({ data: null })
   api.getMemo.mockResolvedValue(memoResponse())
-  api.createNote.mockResolvedValue(noteResponse())
-  api.updateNote.mockResolvedValue(noteResponse())
+  api.createNote.mockImplementation(echoNote)
+  api.updateNote.mockImplementation(echoNote)
   api.deleteNote.mockResolvedValue({ data: null })
   api.getNote.mockResolvedValue(noteResponse())
 
   const engine = useWriteUpEngine({
     projectId,
     pageGeneration,
-    drafts,
     api: api as unknown as WriteUpApi,
     online: onlineRef,
   })
-  return { engine, api, drafts, projectId, pageGeneration, online: onlineRef }
-}
-
-function seedMemoDraft(draft: Record<string, unknown>) {
-  const drafts = useDraftsStore()
-  drafts.write(MEMO_KEY, draft)
-}
-
-function seedNoteDraft(draft: Record<string, unknown>) {
-  const drafts = useDraftsStore()
-  drafts.write(NOTE_KEY_A, draft)
+  return { engine, api, projectId, pageGeneration, online: onlineRef }
 }
 
 beforeEach(() => {
@@ -140,55 +151,65 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-describe('dirty tracking & create rules (no empty rows)', () => {
-  it('never POSTs a note whose content is whitespace-only', async () => {
+describe('adopting server state', () => {
+  it('adopts the newest memo and loads its linked notes as saved sections', async () => {
     const { engine, api } = await setup()
-    engine.addSection(CLIENT_A)
+    api.getNote.mockResolvedValue(noteResponse({
+      content: 'Server note',
+      meeting_date: '2026-12-22',
+      memo: { id: 11, sqid: 'memo-sq', title: 'Monthly meeting' },
+    }))
+
+    await engine.adoptServerState([
+      memoResponse({ case_notes: [NOTE_REF] }).data as never,
+    ])
+
+    expect(engine.memo.serverSqid).toBe('memo-sq')
+    expect(engine.memo.title).toBe('Monthly meeting')
+    expect(engine.memo.content).toBe('Memo body')
+    expect(engine.memoDirty.value).toBe(false)
+    expect(engine.sections).toHaveLength(1)
     const s = engine.sections[0]
-
-    engine.onNoteEdit(s, '   ')
-    await vi.advanceTimersByTimeAsync(AUTO_SAVE_MS)
-
-    expect(api.createNote).not.toHaveBeenCalled()
+    expect(s.serverSqid).toBe('note-sq')
+    expect(s.serverNumericId).toBe(21)
+    expect(s.clientName).toBe('Alice')
+    expect(s.clientNumericId).toBe(101)
+    expect(s.content).toBe('Server note')
     expect(engine.noteDirty(s)).toBe(false)
-  })
-
-  it('keeps a body-only memo as a local draft and never POSTs it (title is the identity anchor)', async () => {
-    const { engine, api, drafts } = await setup()
-    engine.addMemo()
-
-    engine.onMemoContentEdit('body typed before any title')
-    await vi.advanceTimersByTimeAsync(AUTO_SAVE_MS)
-
+    expect(engine.hasUnsavedWork()).toBe(false)
+    expect(engine.memoStatus().text).toBe('Saved')
+    // A fully adopted document must not trigger any saves.
     expect(api.createMemo).not.toHaveBeenCalled()
-    // The typed body survives locally even though nothing was sent.
-    expect(drafts.read<{ content: string }>(MEMO_KEY)?.data.content).toBe('body typed before any title')
-    expect(engine.memoStatus().text).toBe('Unsaved changes')
+    expect(api.createNote).not.toHaveBeenCalled()
+    expect(api.updateNote).not.toHaveBeenCalled()
   })
 
-  it('creates the memo once a non-empty title exists, then PATCHes further edits', async () => {
+  it('starts a blank session when the project has no memos', async () => {
+    const { engine } = await setup()
+    await engine.adoptServerState([])
+    expect(engine.memo.serverSqid).toBeNull()
+    expect(engine.sections).toHaveLength(0)
+    expect(engine.hasUnsavedWork()).toBe(false)
+  })
+
+  it('skips memo-linked notes without a client (not editable as sections)', async () => {
     const { engine, api } = await setup()
-    engine.addMemo()
-
-    engine.onMemoTitleEdit('Monthly meeting')
-    await vi.advanceTimersByTimeAsync(AUTO_SAVE_MS)
-
-    expect(api.createMemo).toHaveBeenCalledTimes(1)
-    expect(api.createMemo).toHaveBeenCalledWith(expect.objectContaining({
-      body: expect.objectContaining({ title: 'Monthly meeting', content: '' }),
-    }))
-
-    engine.onMemoContentEdit('now with a body')
-    await vi.advanceTimersByTimeAsync(AUTO_SAVE_MS)
-
-    expect(api.createMemo).toHaveBeenCalledTimes(1) // no second create
-    expect(api.updateMemo).toHaveBeenCalledWith(expect.objectContaining({
-      path: { memo_id: 'memo-sq' },
-      body: expect.objectContaining({ content: 'now with a body' }),
-    }))
+    api.getNote.mockResolvedValue(noteResponse({ client: null }))
+    await engine.adoptServerState([memoResponse({ case_notes: [NOTE_REF] }).data as never])
+    expect(engine.sections).toHaveLength(0)
   })
 
-  it('creates a note once, then PATCHes further edits', async () => {
+  it('propagates a failed linked-note fetch so the page can retry the load', async () => {
+    const { engine, api } = await setup()
+    api.getNote.mockRejectedValue(new Error('fetch failed'))
+    await expect(
+      engine.adoptServerState([memoResponse({ case_notes: [NOTE_REF] }).data as never]),
+    ).rejects.toThrow('fetch failed')
+  })
+})
+
+describe('the memo anchor', () => {
+  it('creates the memo before its notes, and the notes carry the memo id', async () => {
     const { engine, api } = await setup()
     engine.addSection(CLIENT_A)
     const s = engine.sections[0]
@@ -196,10 +217,75 @@ describe('dirty tracking & create rules (no empty rows)', () => {
     engine.onNoteEdit(s, 'hello')
     await vi.advanceTimersByTimeAsync(AUTO_SAVE_MS)
 
+    expect(api.createMemo).toHaveBeenCalledTimes(1)
+    expect(api.createMemo).toHaveBeenCalledWith(expect.objectContaining({
+      body: expect.objectContaining({
+        title: `Meeting write-up — ${formatDate(engine.memo.meetingDate)}`,
+        content: '',
+      }),
+    }))
     expect(api.createNote).toHaveBeenCalledTimes(1)
     expect(api.createNote).toHaveBeenCalledWith(expect.objectContaining({
-      body: expect.objectContaining({ client_id: 101, content: 'hello' }),
+      body: expect.objectContaining({ client_id: 101, memo_id: 11, content: 'hello' }),
     }))
+    // The anchor lands before anything hangs off it.
+    expect(api.createMemo.mock.invocationCallOrder[0])
+      .toBeLessThan(api.createNote.mock.invocationCallOrder[0])
+  })
+
+  it('a body-only memo POSTs with the fallback title (never lost for lack of a title)', async () => {
+    const { engine, api } = await setup()
+    engine.onMemoContentEdit('body typed without a title')
+    await vi.advanceTimersByTimeAsync(AUTO_SAVE_MS)
+
+    expect(api.createMemo).toHaveBeenCalledWith(expect.objectContaining({
+      body: expect.objectContaining({
+        title: `Meeting write-up — ${formatDate(engine.memo.meetingDate)}`,
+      }),
+    }))
+  })
+
+  it('uses the user\'s title when given, and PATCHes when it changes', async () => {
+    const { engine, api } = await setup()
+    engine.onMemoTitleEdit('Monthly meeting')
+    await vi.advanceTimersByTimeAsync(AUTO_SAVE_MS)
+
+    expect(api.createMemo).toHaveBeenCalledWith(expect.objectContaining({
+      body: expect.objectContaining({ title: 'Monthly meeting' }),
+    }))
+
+    engine.onMemoTitleEdit('Renamed meeting')
+    await vi.advanceTimersByTimeAsync(AUTO_SAVE_MS)
+    expect(api.createMemo).toHaveBeenCalledTimes(1) // no second create
+    expect(api.updateMemo).toHaveBeenCalledWith(expect.objectContaining({
+      path: { memo_id: 'memo-sq' },
+      body: expect.objectContaining({ title: 'Renamed meeting' }),
+    }))
+  })
+
+  it('never creates records for whitespace-only input', async () => {
+    const { engine, api } = await setup()
+    engine.addSection(CLIENT_A)
+    const s = engine.sections[0]
+
+    engine.onNoteEdit(s, '   ')
+    await vi.advanceTimersByTimeAsync(AUTO_SAVE_MS)
+
+    expect(api.createMemo).not.toHaveBeenCalled()
+    expect(api.createNote).not.toHaveBeenCalled()
+    expect(engine.noteDirty(s)).toBe(false)
+  })
+})
+
+describe('records persist (clearing never deletes)', () => {
+  it('creates a note once, then PATCHes further edits', async () => {
+    const { engine, api } = await setup()
+    engine.addSection(CLIENT_A)
+    const s = engine.sections[0]
+
+    engine.onNoteEdit(s, 'hello')
+    await vi.advanceTimersByTimeAsync(AUTO_SAVE_MS)
+    expect(api.createNote).toHaveBeenCalledTimes(1)
 
     engine.onNoteEdit(s, 'hello world')
     await vi.advanceTimersByTimeAsync(AUTO_SAVE_MS)
@@ -222,9 +308,7 @@ describe('dirty tracking & create rules (no empty rows)', () => {
     await vi.advanceTimersByTimeAsync(1)
     expect(api.createNote).toHaveBeenCalledTimes(1)
   })
-})
 
-describe('records persist (clearing never deletes)', () => {
   it('patches empty content when text is cleared and never calls delete', async () => {
     const { engine, api } = await setup()
     engine.addSection(CLIENT_A)
@@ -245,8 +329,61 @@ describe('records persist (clearing never deletes)', () => {
   })
 })
 
+describe('the meeting date', () => {
+  it('is carried by the memo and every section PATCH; changing it re-syncs saved records', async () => {
+    const { engine, api } = await setup()
+    engine.addSection(CLIENT_A)
+    const s = engine.sections[0]
+    engine.onNoteEdit(s, 'Note text')
+    await vi.advanceTimersByTimeAsync(AUTO_SAVE_MS)
+    expect(s.serverSqid).toBe('note-sq')
+    api.updateNote.mockClear()
+    api.updateMemo.mockClear()
+
+    engine.memo.meetingDate = '2027-01-15'
+    engine.onMeetingDateChange()
+    await vi.advanceTimersByTimeAsync(AUTO_SAVE_MS)
+
+    expect(api.updateMemo).toHaveBeenCalledWith(expect.objectContaining({
+      body: expect.objectContaining({ meeting_date: '2027-01-15' }),
+    }))
+    expect(api.updateNote).toHaveBeenCalledWith(expect.objectContaining({
+      body: expect.objectContaining({ meeting_date: '2027-01-15' }),
+    }))
+    expect(engine.hasUnsavedWork()).toBe(false)
+  })
+})
+
 describe('createFailed lifecycle (uncertain creates never auto-retry)', () => {
-  it('excludes a failed create from every automatic flush until the user acts', async () => {
+  it('excludes a failed memo create from every automatic flush until the user acts', async () => {
+    const { engine, api } = await setup()
+    api.createMemo.mockRejectedValueOnce(new Error('offline'))
+
+    engine.onMemoContentEdit('body')
+    await vi.advanceTimersByTimeAsync(AUTO_SAVE_MS)
+
+    expect(api.createMemo).toHaveBeenCalledTimes(1)
+    expect(engine.memo.status).toBe('error')
+    expect(engine.memo.createFailed).toBe(true)
+    expect(engine.memo.error).toBe('offline')
+
+    // Debounce ticks: not re-attempted.
+    await vi.advanceTimersByTimeAsync(AUTO_SAVE_MS * 10)
+    expect(api.createMemo).toHaveBeenCalledTimes(1)
+
+    // Pagehide / route-leave flush: not re-attempted.
+    engine.flushInFlight({ keepalive: true })
+    await vi.advanceTimersByTimeAsync(AUTO_SAVE_MS)
+    expect(api.createMemo).toHaveBeenCalledTimes(1)
+
+    // Typing more is explicit user action: autosave resumes.
+    engine.onMemoContentEdit('body and more')
+    await vi.advanceTimersByTimeAsync(AUTO_SAVE_MS)
+    expect(api.createMemo).toHaveBeenCalledTimes(2)
+    expect(engine.memo.status).toBe('idle')
+  })
+
+  it('excludes a failed note create from every automatic flush; other sections still save', async () => {
     const { engine, api } = await setup()
     engine.addSection(CLIENT_A)
     const s = engine.sections[0]
@@ -258,15 +395,8 @@ describe('createFailed lifecycle (uncertain creates never auto-retry)', () => {
     expect(api.createNote).toHaveBeenCalledTimes(1)
     expect(s.status).toBe('error')
     expect(s.createFailed).toBe(true)
-    expect(s.error).toBe('offline')
 
-    // Debounce tick: not re-attempted.
     await vi.advanceTimersByTimeAsync(AUTO_SAVE_MS * 10)
-    expect(api.createNote).toHaveBeenCalledTimes(1)
-
-    // Pagehide / route-leave flush: not re-attempted.
-    engine.flushInFlight({ keepalive: true })
-    await vi.advanceTimersByTimeAsync(AUTO_SAVE_MS)
     expect(api.createNote).toHaveBeenCalledTimes(1)
 
     // Another section's edits trigger a flush: still not re-attempted.
@@ -280,67 +410,34 @@ describe('createFailed lifecycle (uncertain creates never auto-retry)', () => {
     engine.onNoteEdit(s, 'text and more')
     await vi.advanceTimersByTimeAsync(AUTO_SAVE_MS)
     expect(api.createNote).toHaveBeenCalledTimes(3)
-    expect(api.createNote.mock.calls[2][0]).toMatchObject({ body: { content: 'text and more' } })
   })
 
-  it('restores a failed note create from its draft as "not saved — Retry"', async () => {
-    const { engine, api, drafts } = await setup()
-    seedNoteDraft({
-      content: 'unsent text',
-      meetingDate: null,
-      serverSqid: null,
-      baseUpdated: null,
-      linkedMemoId: null,
-      clientSqid: 'sq-a',
-      clientNumericId: 101,
-      clientName: 'Alice',
-      createFailed: true,
-    })
-
-    expect(await engine.restoreNoteDrafts(1)).toBeUndefined()
-    expect(engine.sections).toHaveLength(1)
-    const s = engine.sections[0]
-    expect(s.status).toBe('error')
-    expect(s.error).toBe('Not saved — check your connection, then retry')
-    expect(s.createFailed).toBe(true)
-    expect(drafts.read(NOTE_KEY_A)).not.toBeNull() // draft kept
-
-    // Loading with the server reachable must not silently POST it again.
-    engine.reconcileAfterLoad()
-    await vi.advanceTimersByTimeAsync(AUTO_SAVE_MS)
-    expect(api.createNote).not.toHaveBeenCalled()
-
-    // Retry (explicit user action) may attempt the create.
-    engine.retrySection(s)
-    await vi.advanceTimersByTimeAsync(0)
-    expect(api.createNote).toHaveBeenCalledTimes(1)
-    expect(s.status).toBe('idle')
-  })
-
-  it('restores a failed memo create as "not saved — Retry" and only Retry re-attempts it', async () => {
+  it('links sections that were created before the memo existed once the memo lands', async () => {
     const { engine, api } = await setup()
-    seedMemoDraft({
-      title: 'Monthly meeting',
-      content: 'unsent body',
-      meetingDate: null,
-      serverSqid: null,
-      baseUpdated: null,
-      createFailed: true,
-    })
+    api.createMemo.mockRejectedValueOnce(new Error('offline'))
+    engine.addSection(CLIENT_A)
+    const s = engine.sections[0]
 
-    engine.restoreMemo([], true)
-    expect(engine.memo.status).toBe('error')
-    expect(engine.memo.createFailed).toBe(true)
-    expect(engine.memo.error).toBe('Not saved — check your connection, then retry')
-
-    engine.reconcileAfterLoad()
+    engine.onNoteEdit(s, 'text')
     await vi.advanceTimersByTimeAsync(AUTO_SAVE_MS)
-    expect(api.createMemo).not.toHaveBeenCalled()
 
+    // The anchor failed, but the note was still saved — unlinked.
+    expect(engine.memo.createFailed).toBe(true)
+    expect(s.serverSqid).toBe('note-sq')
+    expect(api.createNote).toHaveBeenCalledWith(expect.objectContaining({
+      body: expect.objectContaining({ memo_id: null }),
+    }))
+
+    // Retry the anchor: the section PATCHes to join the meeting.
+    api.updateNote.mockClear()
     engine.retryMemo()
-    await vi.advanceTimersByTimeAsync(0)
-    expect(api.createMemo).toHaveBeenCalledTimes(1)
-    expect(engine.memo.status).toBe('idle')
+    await vi.advanceTimersByTimeAsync(AUTO_SAVE_MS)
+
+    expect(engine.memo.serverSqid).toBe('memo-sq')
+    expect(api.updateNote).toHaveBeenCalledWith(expect.objectContaining({
+      body: expect.objectContaining({ memo_id: 11 }),
+    }))
+    expect(engine.hasUnsavedWork()).toBe(false)
   })
 })
 
@@ -411,156 +508,72 @@ describe('idempotent PATCH retries: backoff and reconnect', () => {
   })
 })
 
-describe('restore & reconcile', () => {
-  it('discards a memo draft when the server copy moved on (conflict)', async () => {
-    const { engine, drafts } = await setup()
-    seedMemoDraft({
-      title: 'Draft title',
-      content: 'Draft body',
-      meetingDate: null,
-      serverSqid: 'memo-sq',
-      baseUpdated: '2026-12-22T09:00:00Z',
-      createFailed: false,
-    })
+describe('leave guards', () => {
+  it('reports nothing unsaved after a clean adopt, and names parts while dirty', async () => {
+    const { engine } = await setup()
+    await engine.adoptServerState([memoResponse().data as never])
 
-    engine.restoreMemo(
-      [memoResponse({ updated_at: '2026-12-22T11:00:00Z' }).data as unknown as MemoOut],
-      true,
-    )
+    expect(engine.hasUnsavedWork()).toBe(false)
+    expect(engine.unsavedWorkParts()).toEqual([])
 
-    expect(drafts.read(MEMO_KEY)).toBeNull() // draft discarded
-    expect(ep.messageInfo).toHaveBeenCalledWith(
-      'The memo was updated elsewhere — its draft was discarded.',
-    )
-    expect(engine.memo.title).toBe('Monthly meeting') // server copy adopted
-    expect(engine.memo.restoredAt).toBeNull()
-  })
-
-  it('restores offline with server identity unverified, then reconciles on reconnect', async () => {
-    const { engine, api } = await setup({ online: false })
-    seedMemoDraft({
-      title: 'Draft title',
-      content: 'Draft body',
-      meetingDate: null,
-      serverSqid: 'memo-sq',
-      baseUpdated: '2026-12-22T09:00:00Z',
-      createFailed: false,
-    })
-
-    engine.restoreMemo([], false)
-    expect(engine.memo.needsVerification).toBe(true)
-    expect(engine.memo.serverSqid).toBe('memo-sq')
-    // No duplicate POST while unverified.
-    expect(api.createMemo).not.toHaveBeenCalled()
-
-    // Server has not moved on: keep the draft, verify the identity.
-    api.getMemo.mockResolvedValue(memoResponse({ updated_at: '2026-12-22T09:00:00Z', content: 'Draft body' }))
-    engine.onOnline()
-    await vi.advanceTimersByTimeAsync(0)
-
-    expect(api.getMemo).toHaveBeenCalledTimes(1)
-    expect(engine.memo.needsVerification).toBe(false)
-    expect(engine.memo.serverSqid).toBe('memo-sq')
-  })
-
-  it('recreates a note from its draft only after a confirmed 404', async () => {
-    const { engine, api, drafts } = await setup()
-    seedNoteDraft({
-      content: 'Draft text',
-      meetingDate: null,
-      serverSqid: 'note-sq',
-      baseUpdated: '2026-12-22T09:00:00Z',
-      linkedMemoId: null,
-      clientSqid: 'sq-a',
-      clientNumericId: 101,
-      clientName: 'Alice',
-      createFailed: false,
-    })
-    api.getNote.mockRejectedValue({ status: 404, detail: 'Not found' })
-
-    await engine.restoreNoteDrafts(1)
-    expect(engine.sections).toHaveLength(1)
+    engine.addSection(CLIENT_A)
     const s = engine.sections[0]
-    // Confirmed deleted elsewhere: the draft becomes a new note.
-    expect(s.serverSqid).toBeNull()
-    expect(s.snapshot).toBeNull()
-    expect(drafts.read(NOTE_KEY_A)).not.toBeNull()
+    engine.onNoteEdit(s, 'new text')
+    expect(engine.hasUnsavedWork()).toBe(true)
+    expect(engine.unsavedWorkParts()).toEqual(['1 case note'])
 
-    await engine.flushAllDirty()
-    expect(api.createNote).toHaveBeenCalledTimes(1)
-    expect(api.createNote).toHaveBeenCalledWith(expect.objectContaining({
-      body: expect.objectContaining({ content: 'Draft text' }),
-    }))
+    engine.onMemoContentEdit('memo edit')
+    expect(engine.unsavedWorkParts()).toEqual(['the project memo', '1 case note'])
+
+    await vi.advanceTimersByTimeAsync(AUTO_SAVE_MS)
+    expect(engine.hasUnsavedWork()).toBe(false)
+    expect(engine.unsavedWorkParts()).toEqual([])
   })
 
-  it('never recreates on a non-404 restore failure; reconciles the identity instead', async () => {
+  it('counts a failed create and an offline section as unsaved', async () => {
     const { engine, api } = await setup()
-    seedNoteDraft({
-      content: 'Draft text',
-      meetingDate: null,
-      serverSqid: 'note-sq',
-      baseUpdated: '2026-12-22T09:00:00Z',
-      linkedMemoId: null,
-      clientSqid: 'sq-a',
-      clientNumericId: 101,
-      clientName: 'Alice',
-      createFailed: false,
-    })
-    api.getNote.mockRejectedValue(new Error('fetch failed'))
-
-    await engine.restoreNoteDrafts(1)
+    engine.addSection(CLIENT_A)
     const s = engine.sections[0]
-    expect(s.needsVerification).toBe(true)
-    expect(s.serverSqid).toBe('note-sq') // identity kept — no duplicate POST
+    api.createNote.mockRejectedValueOnce(new Error('offline'))
+    engine.onNoteEdit(s, 'text')
+    await vi.advanceTimersByTimeAsync(AUTO_SAVE_MS)
 
-    // Automatic flushes must not attempt a create for the unverified record.
-    await engine.flushAllDirty()
-    expect(api.createNote).not.toHaveBeenCalled()
-
-    // On reconnect the record is re-fetched; the server has NOT moved on, and
-    // the draft differs from the server copy, so the edit PATCHes.
-    api.getNote.mockResolvedValue(noteResponse({ content: 'Server text' }))
-    engine.onOnline()
-    await vi.advanceTimersByTimeAsync(0)
-
-    // One failed attempt during restore + one reconnect verification.
-    expect(api.getNote).toHaveBeenCalledTimes(2)
-    expect(s.needsVerification).toBe(false)
-    expect(api.updateNote).toHaveBeenCalledTimes(1)
-    expect(api.updateNote).toHaveBeenCalledWith(expect.objectContaining({
-      body: expect.objectContaining({ content: 'Draft text' }),
-    }))
+    expect(engine.hasUnsavedWork()).toBe(true)
+    expect(engine.unsavedWorkParts()).toEqual(['1 case note'])
   })
 
-  it('discards a note draft on reconnect when the server copy moved on', async () => {
-    const { engine, api, drafts } = await setup()
-    seedNoteDraft({
-      content: 'Draft text',
-      meetingDate: null,
-      serverSqid: 'note-sq',
-      baseUpdated: '2026-12-22T09:00:00Z',
-      linkedMemoId: null,
-      clientSqid: 'sq-a',
-      clientNumericId: 101,
-      clientName: 'Alice',
-      createFailed: false,
-    })
-    api.getNote.mockRejectedValueOnce(new Error('fetch failed'))
-    await engine.restoreNoteDrafts(1)
-    expect(engine.sections[0].needsVerification).toBe(true)
+  it('an empty, never-saved section is not unsaved work (nothing to lose)', async () => {
+    const { engine } = await setup()
+    engine.addSection(CLIENT_A)
+    expect(engine.hasUnsavedWork()).toBe(false)
+    expect(engine.unsavedWorkParts()).toEqual([])
+  })
 
-    api.getNote.mockResolvedValue(noteResponse({
-      content: 'Server text',
-      last_updated_at: '2026-12-22T12:00:00Z',
-    }))
-    engine.onOnline()
-    await vi.advanceTimersByTimeAsync(0)
+  it('offers New meeting only when everything is saved, then resets to a fresh session', async () => {
+    const { engine } = await setup()
+    engine.addSection(CLIENT_A)
+    engine.onMemoTitleEdit('Monthly meeting')
+    expect(engine.canStartNewMeeting.value).toBe(false)
 
-    expect(drafts.read(NOTE_KEY_A)).toBeNull()
-    expect(ep.messageInfo).toHaveBeenCalledWith(
-      'The note for Alice was updated elsewhere — its draft was discarded.',
-    )
-    expect(engine.sections[0].content).toBe('Server text')
+    await vi.advanceTimersByTimeAsync(AUTO_SAVE_MS)
+    expect(engine.canStartNewMeeting.value).toBe(true)
+
+    engine.addSection(CLIENT_B)
+    engine.onNoteEdit(engine.sections[1], 'Bob text')
+    expect(engine.canStartNewMeeting.value).toBe(false)
+
+    await vi.advanceTimersByTimeAsync(AUTO_SAVE_MS)
+    expect(engine.canStartNewMeeting.value).toBe(true)
+
+    engine.startNewMeeting()
+    expect(engine.memo.title).toBe('')
+    expect(engine.memo.content).toBe('')
+    expect(engine.memo.serverSqid).toBeNull()
+    expect(engine.memo.snapshot).toBeNull()
+    expect(engine.sections).toHaveLength(0)
+    expect(engine.memoDirty.value).toBe(false)
+    // The previous records stay on the server: nothing was deleted.
+    expect(ep.confirm).not.toHaveBeenCalled()
   })
 })
 
@@ -605,11 +618,11 @@ describe('generation guards (route switch mid-save)', () => {
     pending.resolve(noteResponse({ content: 'edit' }))
     await vi.advanceTimersByTimeAsync(1)
 
-    expect(s.snapshot).toBe('Note text') // old snapshot kept
+    expect(s.snapshot?.content).toBe('Note text') // old snapshot kept
   })
 })
 
-describe('deletion serialization', () => {
+describe('deletion', () => {
   it('lets a pending create land before deleting it (no orphaned record)', async () => {
     const { engine, api } = await setup()
     engine.addSection(CLIENT_A)
@@ -632,6 +645,27 @@ describe('deletion serialization', () => {
     }))
     expect(engine.sections).not.toContain(s)
   })
+
+  it('deleting the memo resets to a fresh session and keeps the note records', async () => {
+    const { engine, api } = await setup()
+    engine.addSection(CLIENT_A)
+    engine.onMemoTitleEdit('Monthly meeting')
+    await vi.advanceTimersByTimeAsync(AUTO_SAVE_MS) // memo + note created
+    api.deleteNote.mockClear()
+
+    await engine.deleteMemo()
+
+    expect(ep.confirm).toHaveBeenCalled()
+    expect(api.deleteMemo).toHaveBeenCalledWith(expect.objectContaining({
+      path: { memo_id: 'memo-sq' },
+    }))
+    // The linked notes survive on the server (SET_NULL) — never deleted here.
+    expect(api.deleteNote).not.toHaveBeenCalled()
+    expect(engine.memo.serverSqid).toBeNull()
+    expect(engine.memo.title).toBe('')
+    expect(engine.sections).toHaveLength(0)
+    expect(engine.hasUnsavedWork()).toBe(false)
+  })
 })
 
 describe('report download gating', () => {
@@ -642,21 +676,17 @@ describe('report download gating', () => {
   }
 
   it('flushes queued saves, then downloads without a warning when everything is saved', async () => {
-    const { engine, api } = await setup()
+    const { engine } = await setup()
     const assign = stubLocationAssign()
 
-    engine.addMemo()
     engine.onMemoTitleEdit('Monthly meeting')
     await vi.advanceTimersByTimeAsync(AUTO_SAVE_MS)
     engine.addSection(CLIENT_A)
     engine.onNoteEdit(engine.sections[0], 'Note text')
     await vi.advanceTimersByTimeAsync(AUTO_SAVE_MS)
-    api.createNote.mockClear()
 
     await engine.downloadReport()
 
-    // Queued saves were pushed out first...
-    expect(api.updateNote).toHaveBeenCalled()
     expect(ep.confirm).not.toHaveBeenCalled()
     expect(assign).toHaveBeenCalledWith('/api/memos/memo-sq/export/')
   })
@@ -665,7 +695,6 @@ describe('report download gating', () => {
     const { engine, api } = await setup()
     const assign = stubLocationAssign()
 
-    engine.addMemo()
     engine.onMemoTitleEdit('Monthly meeting')
     await vi.advanceTimersByTimeAsync(AUTO_SAVE_MS)
 
@@ -694,40 +723,5 @@ describe('report download gating', () => {
     ep.confirm.mockResolvedValueOnce(undefined)
     await engine.downloadReport()
     expect(assign).toHaveBeenCalledWith('/api/memos/memo-sq/export/')
-  })
-})
-
-describe('draft mirroring', () => {
-  it('mirrors synchronously on every edit, before any debounce fires', async () => {
-    const { engine, drafts } = await setup()
-    engine.addSection(CLIENT_A)
-    const s = engine.sections[0]
-
-    engine.onNoteEdit(s, 'typed')
-    // No timer advance at all — the mirror must already be there.
-    expect(drafts.read<{ content: string }>(NOTE_KEY_A)?.data.content).toBe('typed')
-  })
-
-  it('re-mirrors edits made while a memo save was in flight after the response', async () => {
-    const { engine, api, drafts } = await setup()
-    engine.addMemo()
-    engine.onMemoTitleEdit('Monthly meeting')
-    await vi.advanceTimersByTimeAsync(AUTO_SAVE_MS) // memo created
-
-    const pending = deferred()
-    api.updateMemo.mockReturnValueOnce(pending.promise as never)
-    engine.onMemoContentEdit('v2')
-    await vi.advanceTimersByTimeAsync(AUTO_SAVE_MS) // PATCH in flight
-    expect(api.updateMemo).toHaveBeenCalledTimes(1)
-
-    engine.onMemoContentEdit('v3') // typed while the save was in flight
-    pending.resolve(memoResponse({ content: 'v2' }))
-    await vi.advanceTimersByTimeAsync(AUTO_SAVE_MS)
-
-    // The response must not clobber the newer local text: the draft still
-    // holds v3, and a follow-up PATCH carries it to the server.
-    expect(drafts.read<{ content: string }>(MEMO_KEY)?.data.content).toBe('v3')
-    expect(api.updateMemo).toHaveBeenCalledTimes(2)
-    expect(api.updateMemo.mock.calls[1][0]).toMatchObject({ body: { content: 'v3' } })
   })
 })
