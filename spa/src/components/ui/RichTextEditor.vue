@@ -15,7 +15,7 @@ import Placeholder from '@tiptap/extension-placeholder'
 import StarterKit from '@tiptap/starter-kit'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
 import { Markdown } from 'tiptap-markdown'
-import { reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import AppIcon from '~/components/ui/AppIcon.vue'
 
 interface Props {
@@ -31,6 +31,16 @@ const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 function getMarkdown(ed: Editor): string {
   return (ed.storage as { markdown?: MarkdownStorage }).markdown?.getMarkdown() ?? ''
 }
+
+// Whether the editor body currently has focus (issue #78): drives toolbar
+// visibility so unfocused text boxes stay clean.
+const editorFocused = ref(false)
+
+// Last markdown string emitted via update:modelValue. The parent's autosave
+// loop echoes it straight back as the modelValue prop; tracking it lets the
+// watch below skip that echo without re-serializing the whole document on
+// every keystroke.
+let lastEmitted = props.modelValue
 
 const editor = useEditor({
   content: props.modelValue,
@@ -54,17 +64,31 @@ const editor = useEditor({
       transformPastedText: true,
     }),
   ],
-  onUpdate: ({ editor: ed }) => emit('update:modelValue', getMarkdown(ed)),
+  onUpdate: ({ editor: ed }) => {
+    const markdown = getMarkdown(ed)
+    lastEmitted = markdown
+    emit('update:modelValue', markdown)
+  },
   onSelectionUpdate: refreshToolbar,
   onTransaction: refreshToolbar,
+  onFocus: () => {
+    editorFocused.value = true
+  },
+  onBlur: () => {
+    editorFocused.value = false
+  },
 })
 
 // ---- v-model: sync inbound value into the editor -------------------------
-// The parent echoes back what this component emitted (autosave loop), so a
-// simple inequality check prevents needless cursor resets.
+// The parent echoes back what this component emitted (autosave loop): values
+// matching lastEmitted are that echo and need no work at all. Remaining
+// external changes still go through the inequality check, so applying them
+// never resets the cursor needlessly.
 watch(() => props.modelValue, (value) => {
   const ed = editor.value
   if (!ed)
+    return
+  if (value === lastEmitted)
     return
   if (value !== getMarkdown(ed))
     ed.commands.setContent(value, false)
@@ -105,11 +129,77 @@ function run(fn: (ed: Editor) => void) {
     fn(editor.value)
 }
 
+// The seven toggle tools, data-driven so the repeated button attribute
+// pattern lives once in the template (issue #78 clean-up) — and so every
+// toggle gets aria-pressed for screen readers. The link button (popover
+// anchor) and undo/redo (disabled state) don't fit the toggle shape and
+// stay hand-written below.
+interface ToolDef {
+  key: 'bold' | 'italic' | 'h1' | 'h2' | 'h3' | 'bulletList' | 'orderedList'
+  label: string
+  text: string
+  /** Class for styled text glyphs ('B', 'I'); omit for plain text. */
+  textClass?: string
+  command: (ed: Editor) => void
+}
+
+const tools: ToolDef[] = [
+  {
+    key: 'bold',
+    label: 'Bold',
+    text: 'B',
+    textClass: 'rte-bold',
+    command: ed => ed.chain().focus().toggleBold().run(),
+  },
+  {
+    key: 'italic',
+    label: 'Italic',
+    text: 'I',
+    textClass: 'rte-italic',
+    command: ed => ed.chain().focus().toggleItalic().run(),
+  },
+  {
+    key: 'h1',
+    label: 'Heading 1',
+    text: 'H1',
+    command: ed => ed.chain().focus().toggleHeading({ level: 1 }).run(),
+  },
+  {
+    key: 'h2',
+    label: 'Heading 2',
+    text: 'H2',
+    command: ed => ed.chain().focus().toggleHeading({ level: 2 }).run(),
+  },
+  {
+    key: 'h3',
+    label: 'Heading 3',
+    text: 'H3',
+    command: ed => ed.chain().focus().toggleHeading({ level: 3 }).run(),
+  },
+  {
+    key: 'bulletList',
+    label: 'Bulleted list',
+    text: '• List',
+    command: ed => ed.chain().focus().toggleBulletList().run(),
+  },
+  {
+    key: 'orderedList',
+    label: 'Numbered list',
+    text: '1. List',
+    command: ed => ed.chain().focus().toggleOrderedList().run(),
+  },
+]
+
 // ---- link popover --------------------------------------------------------
+// linkVisible keeps the toolbar up while the popover is open: focus then sits
+// in the (teleported) popover input, not the editor.
 const linkVisible = ref(false)
 const linkUrl = ref('')
 
+const showToolbar = computed(() => editorFocused.value || linkVisible.value)
+
 function onLinkPopoverShow() {
+  linkVisible.value = true
   linkUrl.value = (editor.value?.getAttributes('link').href as string | undefined) ?? ''
 }
 
@@ -133,29 +223,26 @@ function removeLink() {
 
 <template>
   <div class="rte">
-    <div v-if="editor" class="rte-toolbar">
-      <button type="button" class="rte-btn" :class="{ 'is-active': tb.bold }" title="Bold" aria-label="Bold" @click="run(ed => ed.chain().focus().toggleBold().run())">
-        <span class="rte-bold">B</span>
+    <!-- mousedown.prevent (bubbles from every button) keeps focus in the
+         editor: without it the blur would hide the toolbar mid-click. -->
+    <div v-if="editor" v-show="showToolbar" class="rte-toolbar" @mousedown.prevent>
+      <button
+        v-for="tool in tools"
+        :key="tool.key"
+        type="button"
+        class="rte-btn"
+        :class="{ 'is-active': tb[tool.key] }"
+        :aria-pressed="tb[tool.key]"
+        :title="tool.label"
+        :aria-label="tool.label"
+        @click="run(tool.command)"
+      >
+        <span v-if="tool.textClass" :class="tool.textClass">{{ tool.text }}</span>
+        <template v-else>
+          {{ tool.text }}
+        </template>
       </button>
-      <button type="button" class="rte-btn" :class="{ 'is-active': tb.italic }" title="Italic" aria-label="Italic" @click="run(ed => ed.chain().focus().toggleItalic().run())">
-        <span class="rte-italic">I</span>
-      </button>
-      <button type="button" class="rte-btn" :class="{ 'is-active': tb.h1 }" title="Heading 1" aria-label="Heading 1" @click="run(ed => ed.chain().focus().toggleHeading({ level: 1 }).run())">
-        H1
-      </button>
-      <button type="button" class="rte-btn" :class="{ 'is-active': tb.h2 }" title="Heading 2" aria-label="Heading 2" @click="run(ed => ed.chain().focus().toggleHeading({ level: 2 }).run())">
-        H2
-      </button>
-      <button type="button" class="rte-btn" :class="{ 'is-active': tb.h3 }" title="Heading 3" aria-label="Heading 3" @click="run(ed => ed.chain().focus().toggleHeading({ level: 3 }).run())">
-        H3
-      </button>
-      <button type="button" class="rte-btn" :class="{ 'is-active': tb.bulletList }" title="Bulleted list" aria-label="Bulleted list" @click="run(ed => ed.chain().focus().toggleBulletList().run())">
-        • List
-      </button>
-      <button type="button" class="rte-btn" :class="{ 'is-active': tb.orderedList }" title="Numbered list" aria-label="Numbered list" @click="run(ed => ed.chain().focus().toggleOrderedList().run())">
-        1. List
-      </button>
-      <el-popover :width="300" trigger="click" @show="onLinkPopoverShow">
+      <el-popover :width="300" trigger="click" @show="onLinkPopoverShow" @hide="linkVisible = false">
         <template #reference>
           <button type="button" class="rte-btn" :class="{ 'is-active': tb.link }" title="Link" aria-label="Link">
             <AppIcon name="Link" />
