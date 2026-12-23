@@ -7,7 +7,6 @@ import { easlwebApiMemosListMemos, easlwebApiProjectsGetProject, easlwebApiProje
 import { useDetail } from '~/composables/useDetail'
 import { formatDateTime } from '~/lib/activity'
 import { extractErrorMessage } from '~/lib/api'
-import { useDraftsStore } from '~/stores/drafts'
 import { useUserStore } from '~/stores/user'
 
 const route = useRoute('/projects/[id]/')
@@ -21,15 +20,6 @@ const userStore = useUserStore()
 const { user } = storeToRefs(userStore)
 void userStore.fetchUser()
 const isStaff = computed(() => user.value != null && user.value.user_type !== 'EXTERNAL')
-
-// Resume discoverability (issue #68): drafts live in the shared store, so a
-// return visit to the project surfaces unfinished write-up work saved on
-// this device. Reactive: the hint disappears once the drafts are saved
-// through and cleared.
-const draftsStore = useDraftsStore()
-const hasWriteUpDrafts = computed(() =>
-  isStaff.value && draftsStore.writeUpKeys(projectId.value).length > 0,
-)
 
 const { data: project, loading, error, reload } = useDetail(async () => {
   const result = await easlwebApiProjectsGetProject<true>({
@@ -120,21 +110,6 @@ watch(() => route.params.id, (id, old) => {
     </template>
   </el-page-header>
 
-  <el-alert
-    v-if="hasWriteUpDrafts"
-    class="mb-4"
-    type="info"
-    :closable="false"
-    show-icon
-  >
-    <template #title>
-      You have an unfinished write-up saved on this device.
-      <el-button link type="primary" @click="router.push(`/projects/${projectId}/write-up`)">
-        Continue
-      </el-button>
-    </template>
-  </el-alert>
-
   <el-alert v-if="error" type="error" :title="error" :closable="false" />
   <el-skeleton v-else-if="loading" :rows="6" animated />
 
@@ -199,9 +174,21 @@ watch(() => route.params.id, (id, old) => {
       />
       <template v-else>
         <article v-for="memo in memos" :key="memo.sqid" class="memo">
-          <h3 class="memo__title">
-            {{ memo.title }}
-          </h3>
+          <div class="memo__heading">
+            <h3 class="memo__title">
+              {{ memo.title }}
+            </h3>
+            <!-- Staff-only: the Write Up page is staff-only; the API is the
+                 backstop. A real link so middle-click / new tab keeps
+                 working. -->
+            <RouterLink
+              v-if="isStaff"
+              class="memo__open"
+              :to="`/projects/${projectId}/write-up?memo=${memo.sqid}`"
+            >
+              Open in Write Up
+            </RouterLink>
+          </div>
           <p class="memo__meta">
             {{ memo.created_by.full_name }} · {{ formatDateTime(memo.created_at) }}
           </p>
@@ -232,6 +219,19 @@ watch(() => route.params.id, (id, old) => {
   margin-top: 1.5rem;
   padding-top: 1.5rem;
   border-top: 1px solid var(--ep-border-color);
+}
+
+.memo__heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.memo__open {
+  flex-shrink: 0;
+  font-size: 0.85rem;
+  white-space: nowrap;
 }
 
 .memo__title {

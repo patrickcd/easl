@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import type { MemoOut } from '~/client'
-import { Download } from '@element-plus/icons-vue'
+import { Check, Download } from '@element-plus/icons-vue'
 import { useDebounceFn } from '@vueuse/core'
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import {
   easlwebApiClientsSearchClients,
   easlwebApiMemosCreateMemo,
@@ -20,22 +21,25 @@ import {
 } from '~/client'
 import RichTextEditor from '~/components/ui/RichTextEditor.vue'
 import { useWriteUpEngine } from '~/composables/useWriteUpEngine'
-import { formatDate, formatDateTime } from '~/lib/activity'
-import { useDraftsStore } from '~/stores/drafts'
+import { formatDate } from '~/lib/activity'
 import { useUserStore } from '~/stores/user'
 
 /**
- * Meeting Write Up page (issue #68).
+ * Meeting Write Up page.
  *
- * Staff write up hand-written field notes for one project as a cohesive
- * document: an optional Project Memo plus one CaseNote section per client.
+ * This page is the edit/update view for a Memo: the memo is the meeting
+ * record (the anchor), and each linked CaseNote is a section of the same
+ * document. It starts blank — a fresh meeting write-up — and a past meeting
+ * is only loaded when explicitly selected: in the meeting selector, or via
+ * a `?memo={sqid}` deep link from the project page's memo list. Every edit
+ * auto-saves to the server (the only durable store — there are no local
+ * drafts).
  *
- * The save engine — section/memo state, dirty tracking, draft mirroring,
- * flush/retry, restore and reconciliation — lives in `useWriteUpEngine`
- * (extracted in #77 so it can be tested headlessly). This page owns routing,
- * loading, the client picker and template wiring, and injects the engine's
- * dependencies: project id, page generation, the drafts store, the generated
- * API functions and the online flag.
+ * Unsaved work is guarded at the boundaries instead: leaving the page,
+ * switching meetings, or closing the tab with unsynced edits asks for
+ * confirmation, and a confirmed discard loses them. Offline edits are
+ * PATCHes queued in memory with retry/backoff — a closed laptop that
+ * reopens on the same page commits them when connectivity returns.
  */
 
 const route = useRoute('/projects/[id]/write-up')
@@ -46,14 +50,10 @@ const projectId = computed(() => Number(route.params.id))
 // Staff-only page: external clinicians get a clear notice; the API enforces
 // the same boundary (backstop).
 const userStore = useUserStore()
-void userStore.fetchUser()
 const isStaff = computed(() => userStore.user != null && userStore.user.user_type !== 'EXTERNAL')
-
-const drafts = useDraftsStore()
 
 const loading = ref(true)
 const loadError = ref('')
-const serverOffline = ref(false)
 const projectName = ref('')
 
 /** Bumped whenever the page switches project; in-flight saves from the old
@@ -62,15 +62,21 @@ const pageGeneration = ref(0)
 
 const online = ref(navigator.onLine)
 
-const recentClients = ref<Array<{ id: number, sqid: string, display_name: string }>>([])
-const searchResults = ref<Array<{ id: number, sqid: string, display_name: string }>>([])
+/** Past meetings available in the meeting selector (newest first). */
+const availableMemos = shallowRef<MemoOut[]>([])
+/** The meeting currently loaded in the editor: 'new' or a memo sqid. */
+const selectedMemoSqid = ref('new')
+
+interface ClientRef { id: number, sqid: string, display_name: string }
+
+const recentClients = ref<ClientRef[]>([])
+const searchResults = ref<ClientRef[]>([])
 const searching = ref(false)
-const selectedClientSqid = ref('')
+const clientSearch = ref('')
 
 const engine = useWriteUpEngine({
   projectId,
   pageGeneration,
-  drafts,
   api: {
     createMemo: easlwebApiMemosCreateMemo,
     updateMemo: easlwebApiMemosUpdateMemo,
@@ -87,16 +93,14 @@ const engine = useWriteUpEngine({
 const {
   memo,
   sections,
-  meetingDate,
+  autoTitle,
   memoStatus,
   noteStatus,
   onMemoTitleEdit,
   onMemoContentEdit,
   onNoteEdit,
-  addMemo,
+  onMeetingDateChange,
   addSection,
-  canStartNewWriteUp,
-  startNewWriteUp,
   retryMemo,
   retrySection,
   deleteMemo,
@@ -104,11 +108,7 @@ const {
   reportUrl,
   downloadingReport,
   downloadReport,
-  flushAllLocal,
   flushAllDirty,
-  restoreMemo,
-  restoreNoteDrafts,
-  reconcileAfterLoad,
   onOnline,
   onOffline,
   onPageHide,
@@ -120,16 +120,10 @@ const {
 async function load() {
   loading.value = true
   loadError.value = ''
-  serverOffline.value = false
   const pid = projectId.value
-  // Bind the drafts store to the signed-in account before hydrating: until
-  // the user is known, persisted drafts may belong to a different user of
-  // this browser (the store also gates reads, this removes the race).
   await userStore.fetchUser()
   if (pid !== projectId.value)
     return
-  let serverAvailable = false
-  let memoList: MemoOut[] = []
   try {
     const [projectResult, clientsResult, memosResult] = await Promise.all([
       easlwebApiProjectsGetProject<true>({ path: { project_id: pid }, throwOnError: true }),
@@ -140,52 +134,134 @@ async function load() {
       return
     projectName.value = projectResult.data.name
     recentClients.value = clientsResult.data
-    memoList = memosResult.data
-    serverAvailable = true
+    availableMemos.value = memosResult.data
+    // The page starts blank: a fresh meeting write-up. Past meetings are
+    // loaded only through the explicit meeting selector, or a deep link
+    // from the project page's memo list.
+    const wanted = route.query.memo
+    if (typeof wanted === 'string' && wanted && !(await adoptFromList(wanted)))
+      ElMessage.warning('The linked meeting could not be found — starting a fresh write-up.')
   }
   catch {
     if (pid !== projectId.value)
       return
-    // Offline (or backend unreachable): local drafts still hydrate below —
-    // navigating within the loaded SPA must reach its drafts without the
-    // network. Only a cold start with no connection cannot reach the SPA.
+    loadError.value = 'Cannot reach the server. Check your connection and try again.'
   }
-  restoreMemo(memoList, serverAvailable)
-  await restoreNoteDrafts(pid)
-  if (pid !== projectId.value)
-    return
-  if (!serverAvailable) {
-    serverOffline.value = true
-    if (drafts.writeUpKeys(pid).length === 0) {
-      loadError.value
-        = 'Cannot reach the server, and there are no drafts saved on this device for this project. Reconnect to load it.'
-    }
-  }
-  // Reconcile unverified restores and complete interrupted saves (no-op when
-  // offline — reconnect re-runs them).
-  reconcileAfterLoad()
   loading.value = false
 }
 
-// --- client sections -------------------------------------------------------
+function retryLoad() {
+  resetPage()
+  void load()
+}
 
-const clientOptions = computed(() => {
-  const sectioned = new Set(sections.map(s => s.clientSqid))
-  const seen = new Set<string>()
-  const options: Array<{
-    id: number
-    sqid: string
-    display_name: string
-    disabled: boolean
-  }> = []
-  for (const client of [...recentClients.value, ...searchResults.value]) {
-    if (seen.has(client.sqid))
-      continue
-    seen.add(client.sqid)
-    options.push({ ...client, disabled: sectioned.has(client.sqid) })
+// --- leaving / switching with unsaved work -----------------------------------
+
+/**
+ * Confirmation guard: nothing is persisted locally, so discarding the
+ * current editing context (navigating away, or switching meetings) with
+ * unsynced edits needs an explicit decision. Resolves true when the user
+ * chose to discard — what has already synced stays on the server.
+ */
+async function confirmDiscardUnsynced(): Promise<boolean> {
+  const unsaved = engine.unsavedWorkParts()
+  if (unsaved.length === 0)
+    return true
+  // Best effort: whatever lands while the dialog is open persists.
+  void flushAllDirty()
+  try {
+    await ElMessageBox.confirm(
+      `Changes to ${unsaved.join(' and ')} have not finished syncing to the server. Discard them? Unsynced edits will be lost.`,
+      'Unsaved changes',
+      {
+        type: 'warning',
+        confirmButtonText: 'Keep editing',
+        cancelButtonText: 'Discard changes',
+        distinguishCancelAndClose: true,
+      },
+    )
+    return false // "Keep editing" → abort the discard
   }
-  return options
-})
+  catch (action) {
+    // Explicit "Discard changes" → proceed; dismissing the dialog → abort.
+    return action === 'cancel'
+  }
+}
+
+// --- meeting selector --------------------------------------------------------
+
+function memoLabel(m: MemoOut): string {
+  return m.meeting_date ? `${m.title} — ${formatDate(m.meeting_date)}` : m.title
+}
+
+/**
+ * Adopt a listed memo as the session document and select it in the meeting
+ * picker. Resolves false when the sqid is not in the loaded list (e.g. a
+ * deep link to a memo that is no longer visible); network failures
+ * mid-adopt throw. A failed adoption can leave partial state behind —
+ * callers reset the session before carrying on.
+ */
+async function adoptFromList(sqid: string): Promise<boolean> {
+  const target = availableMemos.value.find(m => m.sqid === sqid)
+  if (!target)
+    return false
+  await engine.adoptServerMemo(target)
+  selectedMemoSqid.value = sqid
+  return true
+}
+
+/**
+ * Switch the editor to another meeting (or a fresh one). The select keeps
+ * its previous value unless the switch succeeds, so cancelling or a failed
+ * load leaves the current document in place.
+ */
+async function onMeetingSelected(sqid: string) {
+  if (sqid === selectedMemoSqid.value)
+    return
+  if (!(await confirmDiscardUnsynced()))
+    return
+  if (sqid === 'new') {
+    resetEngine()
+    selectedMemoSqid.value = 'new'
+    return
+  }
+  try {
+    if (!(await adoptFromList(sqid)))
+      ElMessage.error('That meeting could not be found — reload the page.')
+  }
+  catch {
+    // Partial adoption is cleaned up by the reset; the user can retry.
+    resetEngine()
+    selectedMemoSqid.value = 'new'
+    ElMessage.error('Could not load that meeting — check your connection and try again.')
+  }
+}
+
+// --- adding client case notes -----------------------------------------------
+
+/** Search results, minus anyone already visible in the recents strip. */
+const searchResultOptions = computed(() =>
+  searchResults.value.filter(c => !recentClients.value.some(r => r.sqid === c.sqid)),
+)
+
+function isClientAdded(sqid: string) {
+  return sections.some(s => s.clientSqid === sqid)
+}
+
+/**
+ * Clicking a client tag adds their case note section; tags for clients
+ * already written up are greyed and inert. A pick from the search results
+ * also clears the search — the recents strip stays as a standing row.
+ */
+function onClientTagClick(client: ClientRef, fromSearch: boolean) {
+  if (isClientAdded(client.sqid))
+    return
+  addSection(client, true)
+  if (fromSearch) {
+    clientSearch.value = ''
+    searchResults.value = []
+  }
+}
 
 const runSearch = useDebounceFn(async (query: string) => {
   const trimmed = query.trim()
@@ -202,8 +278,8 @@ const runSearch = useDebounceFn(async (query: string) => {
     searchResults.value = data
   }
   catch {
-    // Offline search is an accepted degradation (issue #68): recent clients
-    // remain available, unlisted clients wait for signal.
+    // Offline search is an accepted degradation: recent clients remain
+    // available, unlisted clients wait for signal.
     searchResults.value = []
   }
   finally {
@@ -211,33 +287,35 @@ const runSearch = useDebounceFn(async (query: string) => {
   }
 }, 300)
 
-function onClientSelected(sqid: string) {
-  selectedClientSqid.value = ''
-  if (!sqid)
-    return
-  if (sections.some(s => s.clientSqid === sqid))
-    return
-  const client = clientOptions.value.find(c => c.sqid === sqid)
-  if (!client)
-    return
-  addSection(client, true)
-}
-
 // --- lifecycle -------------------------------------------------------------
 
 function resetPage() {
   pageGeneration.value++
   resetEngine()
   searchResults.value = []
-  selectedClientSqid.value = ''
+  clientSearch.value = ''
   projectName.value = ''
+  selectedMemoSqid.value = 'new'
+}
+
+/**
+ * Tab close / reload: the browser's native dialog guards unsynced edits
+ * (the message text is not customisable), and one keepalive flush runs
+ * best-effort in parallel — whatever lands persists.
+ */
+function onBeforeUnloadGuard(e: BeforeUnloadEvent) {
+  if (engine.hasUnsavedWork()) {
+    e.preventDefault()
+    e.returnValue = ''
+  }
+  onBeforeUnload()
 }
 
 onMounted(() => {
   window.addEventListener('online', onOnline)
   window.addEventListener('offline', onOffline)
   window.addEventListener('pagehide', onPageHide)
-  window.addEventListener('beforeunload', onBeforeUnload)
+  window.addEventListener('beforeunload', onBeforeUnloadGuard)
   document.addEventListener('visibilitychange', onVisibilityChange)
   void load()
 })
@@ -246,23 +324,15 @@ onBeforeUnmount(() => {
   window.removeEventListener('online', onOnline)
   window.removeEventListener('offline', onOffline)
   window.removeEventListener('pagehide', onPageHide)
-  window.removeEventListener('beforeunload', onBeforeUnload)
+  window.removeEventListener('beforeunload', onBeforeUnloadGuard)
   document.removeEventListener('visibilitychange', onVisibilityChange)
 })
 
-onBeforeRouteLeave(async () => {
-  // Drafts persist locally, so leaving is always safe; push pending work out
-  // without blocking navigation on failure.
-  flushAllLocal()
-  try {
-    await flushAllDirty()
-  }
-  catch {
-    // Errors are already surfaced per-section.
-  }
-})
+// Both guards: vue-router reuses this component, so navigating between two
+// projects' write-up pages is an update, not a leave — same confirmation.
+onBeforeRouteLeave(async () => confirmDiscardUnsynced())
+onBeforeRouteUpdate(async () => confirmDiscardUnsynced())
 
-// vue-router reuses this component across /projects/:id/write-up navigations.
 watch(() => route.params.id, (id, old) => {
   if (id !== old) {
     resetPage()
@@ -278,7 +348,7 @@ watch(() => route.params.id, (id, old) => {
     @back="router.push(`/projects/${projectId}`)"
   >
     <template #extra>
-      <el-tag :type="online ? 'success' : 'info'" effect="plain" class="mr-2">
+      <el-tag :type="online ? 'success' : 'info'" effect="plain">
         {{ online ? 'Online' : 'Offline' }}
       </el-tag>
       <!-- Staff-only, like the page itself: the API remains the backstop. -->
@@ -295,7 +365,11 @@ watch(() => route.params.id, (id, old) => {
     </template>
   </el-page-header>
 
-  <el-alert v-if="loadError" type="error" :title="loadError" :closable="false" />
+  <el-alert v-if="loadError" type="error" :title="loadError" :closable="false">
+    <el-button size="small" type="primary" plain class="mt-2" @click="retryLoad">
+      Retry
+    </el-button>
+  </el-alert>
   <el-skeleton v-else-if="loading" :rows="8" animated />
   <el-alert
     v-else-if="!isStaff"
@@ -307,17 +381,10 @@ watch(() => route.params.id, (id, old) => {
 
   <template v-else>
     <el-alert
-      v-if="serverOffline"
+      v-if="!online"
       class="mb-4"
       type="warning"
-      title="Can't reach the server — showing drafts saved on this device. Changes will sync when you reconnect."
-      :closable="false"
-    />
-    <el-alert
-      v-if="!drafts.isDurable"
-      class="mb-4"
-      type="warning"
-      title="This browser is blocking local drafts (storage unavailable) — unsaved text will be lost if the page closes before it syncs."
+      title="Working offline — edits are queued and will upload when you reconnect. Stay on this page if you can."
       :closable="false"
     />
 
@@ -325,34 +392,55 @@ watch(() => route.params.id, (id, old) => {
       {{ projectName }}
     </h2>
 
+    <!-- Meeting selector: the page starts blank (a fresh write-up); a past
+         meeting is loaded only by explicit selection. -->
+    <div v-if="availableMemos.length > 0" class="mb-4 flex flex-wrap items-center gap-3">
+      <span class="text-sm">Meeting</span>
+      <el-select
+        :model-value="selectedMemoSqid"
+        class="max-w-full w-96"
+        @change="onMeetingSelected"
+      >
+        <el-option label="New meeting" value="new" />
+        <el-option
+          v-for="m in availableMemos"
+          :key="m.sqid"
+          :label="memoLabel(m)"
+          :value="m.sqid"
+        />
+      </el-select>
+    </div>
+
     <el-collapse class="mb-4">
       <el-collapse-item name="meeting-date">
         <template #title>
           <span class="flex items-center gap-2">
             Meeting date
-            <el-tag v-if="meetingDate" size="small" effect="plain">
-              {{ formatDate(meetingDate) }}
+            <el-tag v-if="memo.meetingDate" size="small" effect="plain">
+              {{ formatDate(memo.meetingDate) }}
             </el-tag>
           </span>
         </template>
         <div class="flex items-center gap-3">
           <el-date-picker
-            v-model="meetingDate"
+            v-model="memo.meetingDate"
             type="date"
             value-format="YYYY-MM-DD"
             placeholder="Meeting date"
             clearable
+            @change="onMeetingDateChange"
           />
           <el-text size="small" type="info">
-            Defaults to today; applies to sections created from now on.
+            Applies to the memo and every case note in this write-up.
           </el-text>
         </div>
       </el-collapse-item>
     </el-collapse>
 
-    <!-- Not a card, on purpose (issue #78): the tinted panel visually
-         separates the memo from the per-client CaseNote cards below. -->
-    <section v-if="memo.show" class="mb-4 rounded-lg bg-gray-50 p-4">
+    <!-- Not a card, on purpose: the tinted panel visually separates the memo
+         (the meeting record / anchor) from the per-client CaseNote cards
+         below. -->
+    <section class="mb-4 rounded-lg bg-gray-50 p-4">
       <WriteUpSectionHeader
         title="Project Memo"
         class="mb-3"
@@ -360,24 +448,14 @@ watch(() => route.params.id, (id, old) => {
         :show-retry="memo.status === 'error'"
         @retry="retryMemo"
         @delete="deleteMemo"
-      >
-        <el-button v-if="canStartNewWriteUp" size="small" @click="startNewWriteUp">
-          New write-up
-        </el-button>
-      </WriteUpSectionHeader>
-
-      <el-alert v-if="memo.restoredAt" type="info" class="mb-3" :closable="true">
-        <template #title>
-          Draft restored from {{ formatDateTime(memo.restoredAt) }}
-        </template>
-      </el-alert>
+      />
 
       <el-input
         :model-value="memo.title"
         size="large"
         maxlength="150"
         show-word-limit
-        placeholder="Memo title — e.g. Monthly meeting with the contracting body"
+        :placeholder="autoTitle"
         class="mb-3"
         @update:model-value="onMemoTitleEdit"
       />
@@ -386,16 +464,6 @@ watch(() => route.params.id, (id, old) => {
         placeholder="Meeting description, attendees, location, topics, training delivered…"
         @update:model-value="onMemoContentEdit"
       />
-    </section>
-
-    <section v-else class="mb-4 flex flex-wrap items-center gap-3">
-      <el-button type="primary" plain @click="addMemo">
-        Add Project Memo
-      </el-button>
-      <el-text type="info" size="small">
-        Optional: information pertinent to the contracting body (meeting
-        description, attendees, topics, training delivered).
-      </el-text>
     </section>
 
     <h3>Case Notes</h3>
@@ -411,12 +479,6 @@ watch(() => route.params.id, (id, old) => {
         />
       </template>
 
-      <el-alert v-if="s.restoredAt" type="info" class="mb-3" :closable="true">
-        <template #title>
-          Draft restored from {{ formatDateTime(s.restoredAt) }}
-        </template>
-      </el-alert>
-
       <RichTextEditor
         :model-value="s.content"
         placeholder="Write up the notes for this client…"
@@ -426,28 +488,65 @@ watch(() => route.params.id, (id, old) => {
     </el-card>
 
     <el-card shadow="never">
-      <div class="flex flex-wrap items-center gap-3">
-        <span class="text-sm">Add a client section</span>
-        <el-select
-          v-model="selectedClientSqid"
-          filterable
-          remote
-          clearable
-          :reserve-keyword="false"
-          :remote-method="runSearch"
-          :loading="searching"
-          placeholder="Pick from recent clients or search…"
-          class="w-80"
-          @change="onClientSelected"
+      <div class="mb-3 text-sm font-medium">
+        Add Case Note for:
+      </div>
+      <!-- Recent clients as one-click tags; clients already written up are
+           greyed and inert. -->
+      <div v-if="recentClients.length" class="flex flex-wrap gap-2">
+        <el-tag
+          v-for="c in recentClients"
+          :key="c.sqid"
+          size="large"
+          :class="isClientAdded(c.sqid) ? 'client-tag--added' : 'client-tag'"
+          :type="isClientAdded(c.sqid) ? 'info' : 'primary'"
+          :effect="isClientAdded(c.sqid) ? 'plain' : 'light'"
+          @click="onClientTagClick(c, false)"
         >
-          <el-option
-            v-for="c in clientOptions"
+          <el-icon v-if="isClientAdded(c.sqid)" class="mr-1">
+            <Check />
+          </el-icon>
+          {{ c.display_name }}
+        </el-tag>
+      </div>
+      <el-text v-else size="small" type="info">
+        None yet — search to add one.
+      </el-text>
+
+      <el-input
+        v-model="clientSearch"
+        class="mt-3"
+        placeholder="Search all clients…"
+        clearable
+        @clear="runSearch('')"
+        @input="runSearch"
+      />
+
+      <div
+        v-if="searching || clientSearch.trim().length >= 2"
+        class="mt-3 flex flex-wrap items-center gap-2"
+      >
+        <el-text v-if="searching" size="small" type="info">
+          Searching…
+        </el-text>
+        <template v-else-if="searchResultOptions.length">
+          <el-tag
+            v-for="c in searchResultOptions"
             :key="c.sqid"
-            :label="c.display_name"
-            :value="c.sqid"
-            :disabled="c.disabled"
-          />
-        </el-select>
+            :class="isClientAdded(c.sqid) ? 'client-tag--added' : 'client-tag'"
+            :type="isClientAdded(c.sqid) ? 'info' : 'primary'"
+            :effect="isClientAdded(c.sqid) ? 'plain' : 'light'"
+            @click="onClientTagClick(c, true)"
+          >
+            <el-icon v-if="isClientAdded(c.sqid)" class="mr-1">
+              <Check />
+            </el-icon>
+            {{ c.display_name }}
+          </el-tag>
+        </template>
+        <el-text v-else size="small" type="info">
+          {{ searchResults.length ? 'Already listed above.' : 'No matches found.' }}
+        </el-text>
       </div>
     </el-card>
   </template>
@@ -462,5 +561,19 @@ watch(() => route.params.id, (id, old) => {
    section with overflow: visible.) */
 :deep(.ep-card__body) {
   overflow: hidden;
+}
+
+/* Clickable client tags in the "Add Case Note for:" card; clients already
+   written up are greyed and inert. */
+.client-tag {
+  cursor: pointer;
+}
+
+.client-tag:hover {
+  opacity: 0.8;
+}
+
+.client-tag--added {
+  cursor: default;
 }
 </style>
