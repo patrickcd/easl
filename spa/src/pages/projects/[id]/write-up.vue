@@ -353,38 +353,18 @@ watch(() => route.params.id, (id, old) => {
     <!-- Not a card, on purpose (issue #78): the tinted panel visually
          separates the memo from the per-client CaseNote cards below. -->
     <section v-if="memo.show" class="mb-4 rounded-lg bg-gray-50 p-4">
-      <div class="mb-3 flex items-center justify-between gap-2">
-        <span class="font-semibold">Project Memo</span>
-        <span class="flex items-center gap-2">
-          <el-tag
-            v-if="memoStatus().show"
-            :type="memoStatus().tag"
-            size="small"
-            effect="plain"
-          >
-            {{ memoStatus().text }}
-          </el-tag>
-          <el-button
-            v-if="canStartNewWriteUp"
-            size="small"
-            @click="startNewWriteUp"
-          >
-            New write-up
-          </el-button>
-          <el-button
-            v-if="memo.status === 'error'"
-            size="small"
-            type="danger"
-            plain
-            @click="retryMemo"
-          >
-            Retry
-          </el-button>
-          <el-button size="small" type="danger" text @click="deleteMemo">
-            Delete
-          </el-button>
-        </span>
-      </div>
+      <WriteUpSectionHeader
+        title="Project Memo"
+        class="mb-3"
+        :status="memoStatus()"
+        :show-retry="memo.status === 'error'"
+        @retry="retryMemo"
+        @delete="deleteMemo"
+      >
+        <el-button v-if="canStartNewWriteUp" size="small" @click="startNewWriteUp">
+          New write-up
+        </el-button>
+      </WriteUpSectionHeader>
 
       <el-alert v-if="memo.restoredAt" type="info" class="mb-3" :closable="true">
         <template #title>
@@ -419,31 +399,13 @@ watch(() => route.params.id, (id, old) => {
 
     <el-card v-for="s in sections" :key="s.key" shadow="never" class="mb-4">
       <template #header>
-        <div class="flex items-center justify-between gap-2">
-          <span class="font-semibold">{{ s.clientName }}</span>
-          <span class="flex items-center gap-2">
-            <el-tag
-              v-if="noteStatus(s).show"
-              :type="noteStatus(s).tag"
-              size="small"
-              effect="plain"
-            >
-              {{ noteStatus(s).text }}
-            </el-tag>
-            <el-button
-              v-if="s.status === 'error'"
-              size="small"
-              type="danger"
-              plain
-              @click="retrySection(s)"
-            >
-              Retry
-            </el-button>
-            <el-button size="small" type="danger" text @click="deleteSection(s)">
-              Delete
-            </el-button>
-          </span>
-        </div>
+        <WriteUpSectionHeader
+          :title="s.clientName"
+          :status="noteStatus(s)"
+          :show-retry="s.status === 'error'"
+          @retry="retrySection(s)"
+          @delete="deleteSection(s)"
+        />
       </template>
 
       <el-alert v-if="s.restoredAt" type="info" class="mb-3" :closable="true">

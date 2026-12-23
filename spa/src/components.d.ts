@@ -65,5 +65,6 @@ declare module 'vue' {
     RouterView: typeof import('vue-router')['RouterView']
     TargetProgressCard: typeof import('./components/targets/TargetProgressCard.vue')['default']
     TaskForm: typeof import('./components/tasks/TaskForm.vue')['default']
+    WriteUpSectionHeader: typeof import('./components/writeup/WriteUpSectionHeader.vue')['default']
   }
 }
