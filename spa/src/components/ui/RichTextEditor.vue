@@ -15,7 +15,7 @@ import Placeholder from '@tiptap/extension-placeholder'
 import StarterKit from '@tiptap/starter-kit'
 import { EditorContent, useEditor } from '@tiptap/vue-3'
 import { Markdown } from 'tiptap-markdown'
-import { reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import AppIcon from '~/components/ui/AppIcon.vue'
 
 interface Props {
@@ -31,6 +31,10 @@ const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 function getMarkdown(ed: Editor): string {
   return (ed.storage as { markdown?: MarkdownStorage }).markdown?.getMarkdown() ?? ''
 }
+
+// Whether the editor body currently has focus (issue #78): drives toolbar
+// visibility so unfocused text boxes stay clean.
+const editorFocused = ref(false)
 
 const editor = useEditor({
   content: props.modelValue,
@@ -57,6 +61,12 @@ const editor = useEditor({
   onUpdate: ({ editor: ed }) => emit('update:modelValue', getMarkdown(ed)),
   onSelectionUpdate: refreshToolbar,
   onTransaction: refreshToolbar,
+  onFocus: () => {
+    editorFocused.value = true
+  },
+  onBlur: () => {
+    editorFocused.value = false
+  },
 })
 
 // ---- v-model: sync inbound value into the editor -------------------------
@@ -106,10 +116,15 @@ function run(fn: (ed: Editor) => void) {
 }
 
 // ---- link popover --------------------------------------------------------
+// linkVisible keeps the toolbar up while the popover is open: focus then sits
+// in the (teleported) popover input, not the editor.
 const linkVisible = ref(false)
 const linkUrl = ref('')
 
+const showToolbar = computed(() => editorFocused.value || linkVisible.value)
+
 function onLinkPopoverShow() {
+  linkVisible.value = true
   linkUrl.value = (editor.value?.getAttributes('link').href as string | undefined) ?? ''
 }
 
@@ -133,7 +148,9 @@ function removeLink() {
 
 <template>
   <div class="rte">
-    <div v-if="editor" class="rte-toolbar">
+    <!-- mousedown.prevent (bubbles from every button) keeps focus in the
+         editor: without it the blur would hide the toolbar mid-click. -->
+    <div v-if="editor" v-show="showToolbar" class="rte-toolbar" @mousedown.prevent>
       <button type="button" class="rte-btn" :class="{ 'is-active': tb.bold }" title="Bold" aria-label="Bold" @click="run(ed => ed.chain().focus().toggleBold().run())">
         <span class="rte-bold">B</span>
       </button>
@@ -155,7 +172,7 @@ function removeLink() {
       <button type="button" class="rte-btn" :class="{ 'is-active': tb.orderedList }" title="Numbered list" aria-label="Numbered list" @click="run(ed => ed.chain().focus().toggleOrderedList().run())">
         1. List
       </button>
-      <el-popover :width="300" trigger="click" @show="onLinkPopoverShow">
+      <el-popover :width="300" trigger="click" @show="onLinkPopoverShow" @hide="linkVisible = false">
         <template #reference>
           <button type="button" class="rte-btn" :class="{ 'is-active': tb.link }" title="Link" aria-label="Link">
             <AppIcon name="Link" />

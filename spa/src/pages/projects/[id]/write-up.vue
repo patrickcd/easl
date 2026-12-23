@@ -117,10 +117,6 @@ const {
   reset: resetEngine,
 } = engine
 
-const subtitle = computed(() =>
-  `${projectName.value ? `${projectName.value} — ` : ''}write up meeting notes for the contracting body. Each section saves automatically as you type; nothing is lost if you go offline or close your laptop.`,
-)
-
 async function load() {
   loading.value = true
   loadError.value = ''
@@ -325,9 +321,9 @@ watch(() => route.params.id, (id, old) => {
       :closable="false"
     />
 
-    <p class="mb-4 text-sm text-gray-500">
-      {{ subtitle }}
-    </p>
+    <h2 v-if="projectName" class="mb-4 text-lg font-medium">
+      {{ projectName }}
+    </h2>
 
     <el-collapse class="mb-4">
       <el-collapse-item name="meeting-date">
@@ -354,41 +350,41 @@ watch(() => route.params.id, (id, old) => {
       </el-collapse-item>
     </el-collapse>
 
-    <el-card v-if="memo.show" shadow="never" class="mb-4">
-      <template #header>
-        <div class="flex items-center justify-between gap-2">
-          <span class="font-semibold">Project Memo</span>
-          <span class="flex items-center gap-2">
-            <el-tag
-              v-if="memoStatus().show"
-              :type="memoStatus().tag"
-              size="small"
-              effect="plain"
-            >
-              {{ memoStatus().text }}
-            </el-tag>
-            <el-button
-              v-if="canStartNewWriteUp"
-              size="small"
-              @click="startNewWriteUp"
-            >
-              New write-up
-            </el-button>
-            <el-button
-              v-if="memo.status === 'error'"
-              size="small"
-              type="danger"
-              plain
-              @click="retryMemo"
-            >
-              Retry
-            </el-button>
-            <el-button size="small" type="danger" text @click="deleteMemo">
-              Delete
-            </el-button>
-          </span>
-        </div>
-      </template>
+    <!-- Not a card, on purpose (issue #78): the tinted panel visually
+         separates the memo from the per-client CaseNote cards below. -->
+    <section v-if="memo.show" class="mb-4 rounded-lg bg-gray-50 p-4">
+      <div class="mb-3 flex items-center justify-between gap-2">
+        <span class="font-semibold">Project Memo</span>
+        <span class="flex items-center gap-2">
+          <el-tag
+            v-if="memoStatus().show"
+            :type="memoStatus().tag"
+            size="small"
+            effect="plain"
+          >
+            {{ memoStatus().text }}
+          </el-tag>
+          <el-button
+            v-if="canStartNewWriteUp"
+            size="small"
+            @click="startNewWriteUp"
+          >
+            New write-up
+          </el-button>
+          <el-button
+            v-if="memo.status === 'error'"
+            size="small"
+            type="danger"
+            plain
+            @click="retryMemo"
+          >
+            Retry
+          </el-button>
+          <el-button size="small" type="danger" text @click="deleteMemo">
+            Delete
+          </el-button>
+        </span>
+      </div>
 
       <el-alert v-if="memo.restoredAt" type="info" class="mb-3" :closable="true">
         <template #title>
@@ -409,19 +405,17 @@ watch(() => route.params.id, (id, old) => {
         placeholder="Meeting description, attendees, location, topics, training delivered…"
         @update:model-value="onMemoContentEdit"
       />
-    </el-card>
+    </section>
 
-    <el-card v-else shadow="never" class="mb-4">
-      <div class="flex flex-wrap items-center gap-3">
-        <el-button type="primary" plain @click="addMemo">
-          Add Project Memo
-        </el-button>
-        <el-text type="info" size="small">
-          Optional: information pertinent to the contracting body (meeting
-          description, attendees, topics, training delivered).
-        </el-text>
-      </div>
-    </el-card>
+    <section v-else class="mb-4 flex flex-wrap items-center gap-3">
+      <el-button type="primary" plain @click="addMemo">
+        Add Project Memo
+      </el-button>
+      <el-text type="info" size="small">
+        Optional: information pertinent to the contracting body (meeting
+        description, attendees, topics, training delivered).
+      </el-text>
+    </section>
 
     <el-card v-for="s in sections" :key="s.key" shadow="never" class="mb-4">
       <template #header>
