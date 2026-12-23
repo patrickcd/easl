@@ -29,6 +29,27 @@ code {
   pointer-events: none;
 }
 
+// Page headers on narrow screens: the back row plus the action buttons
+// (.ep-page-header__extra, an unstyled div) overflow the viewport. Let the
+// header wrap, and lay the extra actions out as a gapped flex row — bare
+// inline buttons otherwise wrap with a stray margin-left and no vertical
+// spacing.
+.ep-page-header__header {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+
+.ep-page-header__extra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+
+  .ep-button + .ep-button {
+    margin-left: 0;
+  }
+}
+
 #nprogress .bar {
   background: rgb(13, 148, 136);
   opacity: 0.75;

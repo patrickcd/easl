@@ -348,7 +348,7 @@ watch(() => route.params.id, (id, old) => {
     @back="router.push(`/projects/${projectId}`)"
   >
     <template #extra>
-      <el-tag :type="online ? 'success' : 'info'" effect="plain" class="mr-2">
+      <el-tag :type="online ? 'success' : 'info'" effect="plain">
         {{ online ? 'Online' : 'Offline' }}
       </el-tag>
       <!-- Staff-only, like the page itself: the API remains the backstop. -->
